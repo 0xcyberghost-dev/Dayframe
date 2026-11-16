@@ -67,3 +67,60 @@ test('normalizes harmless text without HTML interpreting it',()=>{
   const b=backup([{...task,title}]);const result=safety.normalizeImport(b);
   assert.equal(result.tasks[0].title,title);assert.equal(result.tasks[0].category,'learning');
 });
+
+test('an older tab refuses to overwrite more recent edits from another tab',()=>{
+  const old=JSON.stringify([task]);
+  const store=new MemoryStorage({'dayframe.tasks.v1':old});
+  const first=safety.createStore(store);const second=safety.createStore(store);
+  assert.equal(first.recover(),true);assert.equal(second.recover(),true);
+  const newer={...task,title:'Updated in first tab'};
+  assert.equal(first.write({'dayframe.tasks.v1':[newer]}),true);
+  assert.equal(second.write({'dayframe.tasks.v1':[{...task,title:'Stale edit'}]}),false);
+  assert.equal(second.conflict,true);
+  assert.equal(JSON.parse(store.getItem('dayframe.tasks.v1'))[0].title,'Updated in first tab');
+  assert.equal(second.discardInvalid(),false);
+});
+test('writing unrelated keys also detects changes from another tab',()=>{
+  const store=new MemoryStorage({'dayframe.tasks.v1':JSON.stringify([task])});
+  const first=safety.createStore(store);const second=safety.createStore(store);
+  assert.equal(first.recover(),true);assert.equal(second.recover(),true);
+  assert.equal(first.write({'dayframe.tasks.v1':[{...task,title:'New task name'}]}),true);
+  assert.equal(second.write({'dayframe.settings.v1':{clock:'24'}}),false);
+  assert.equal(store.getItem('dayframe.settings.v1'),null);
+});
+test('a failed explicit discard does not permanently erase only some damaged keys',()=>{
+  const brokenTasks='{not json';
+  const badEvents='not json';
+  const store=new MemoryStorage({'dayframe.tasks.v1':brokenTasks,'dayframe.events.v2':badEvents});
+  const s=safety.createStore(store);
+  assert.equal(s.recover(),true);
+  s.read('dayframe.tasks.v1',[]);s.read('dayframe.events.v2',[]);
+  const originalRemove=store.removeItem.bind(store);
+  let failOnce=true;
+  store.removeItem = key=>{
+    if(key==='dayframe.events.v2' && failOnce){failOnce=false;throw new Error('simulated storage I/O failure');}
+    originalRemove(key);
+  };
+  assert.equal(s.discardInvalid(),false);
+  assert.equal(store.getItem('dayframe.tasks.v1'),brokenTasks);
+  assert.equal(store.getItem('dayframe.events.v2'),badEvents);
+  store.removeItem=originalRemove;
+  assert.equal(s.discardInvalid(),true);
+  assert.equal(store.getItem('dayframe.tasks.v1'),null);
+  assert.equal(store.getItem('dayframe.events.v2'),null);
+});
+test('failed discard journal creation leaves all damaged records untouched',()=>{
+  const store=new MemoryStorage({'dayframe.tasks.v1':'{bad'});
+  const s=safety.createStore(store);s.recover();s.read('dayframe.tasks.v1',[]);
+  store.failKey=safety.JOURNAL_KEY;
+  assert.equal(s.discardInvalid(),false);
+  assert.equal(store.getItem('dayframe.tasks.v1'),'{bad');
+});
+test('recovering a pending delete transaction restores the deleted raw data',()=>{
+  const raw='{old invalid JSON';
+  const store=new MemoryStorage({[safety.JOURNAL_KEY]:JSON.stringify({version:1,before:{'dayframe.tasks.v1':raw}})});
+  const s=safety.createStore(store);
+  assert.equal(s.recover(),true);
+  assert.equal(store.getItem('dayframe.tasks.v1'),raw);
+  assert.equal(store.getItem(safety.JOURNAL_KEY),null);
+});

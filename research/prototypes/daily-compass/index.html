@@ -67,6 +67,20 @@
     .progressbar {height:8px;background:#edeef6;border-radius:999px;overflow:hidden;margin:16px 0 8px;}
     .progressbar > span {display:block;height:100%;width:0;background:#7465ec;transition:width .3s ease;}
     .stats {display:flex;justify-content:space-between;font-size:11px;color:#8a8fa5;gap:12px;}
+    .effort-header {display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;}
+    .effort-header h2 {margin:0;}
+    .effort-optin {display:flex;align-items:center;gap:9px;font-size:12px;color:#525b76;font-weight:650;cursor:pointer;}
+    .effort-optin input {width:17px;height:17px;accent-color:#6756e6;}
+    .effort-state {margin-top:14px;border:1px solid #e5e7f4;border-radius:12px;padding:14px;background:#fbfaff;}
+    .effort-state .effort-number {font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-.045em;color:#4e43b2;margin:4px 0;}
+    .effort-state .effort-hint {font-size:12px;color:#757e97;line-height:1.5;margin:7px 0 0;}
+    .effort-feedback {margin-top:14px;}
+    .effort-feedback .buttons {margin-top:8px;gap:6px;}
+    .effort-feedback button {padding:7px 10px;font-size:12px;}
+    .effort-feedback button[aria-pressed="true"] {background:#e8e5ff;border-color:#8b7ced;color:#3d3690;}
+    .effort-feedback p {font-size:12px;color:#626d87;}
+    .privacy-note {font-size:11px;color:#878ea3;line-height:1.5;margin:10px 0 0;}
+
     @media(max-width:950px){.app{grid-template-columns:1fr}aside{display:none}.grid{grid-template-columns:1fr}.area{padding:24px 20px 70px}}
     @media(max-width:550px){.card{padding:18px}.buttons{display:grid}.buttons button{width:100%}.top-row{margin-bottom:24px}.badge{font-size:10px}.area{padding:18px 14px 70px}}
     @media(prefers-reduced-motion:reduce){.progressbar>span{transition:none}}
@@ -91,6 +105,27 @@
         <div class="column">
           <section class="card"><div class="headrow"><h2>Today's reality</h2><span class="pill" id="day-label">Sample Monday</span></div><p class="muted">Appointments and protected rest come before flexible tasks.</p><div id="events"></div><div class="capacity" id="capacity"></div></section>
           <section class="card"><h2>Planning should feel lighter</h2><p class="muted">Keep breathing room instead of filling every available minute.</p><div class="progressbar" aria-label="Selected workload share"><span id="load-bar"></span></div><div class="stats"><span id="selected-stat">0 minutes chosen</span><span id="available-stat">0 minutes available</span></div><p id="load-message" class="notice" style="margin-top:15px">Choose tasks to see how much time you're asking of the day.</p></section>
+          <section class="card" aria-labelledby="effort-title">
+            <div class="effort-header"><h2 id="effort-title">Planning effort</h2><span class="pill">Optional · Research</span></div>
+            <p class="muted">How much effort does it take to reach your next task? We measure the process, not your productivity.</p>
+            <label class="effort-optin"><input type="checkbox" id="effort-optin" /> Measure this test session</label>
+            <div id="effort-result" class="effort-state" role="status" aria-live="polite" hidden>
+              <p class="eyebrow">Time to demo Focus handoff</p>
+              <div class="effort-number" id="effort-time">—</div>
+              <div class="stats"><span id="effort-actions">—</span><span>Demo only</span></div>
+              <p class="effort-hint">This measures a test workflow, not minutes spent doing real work.</p>
+              <div class="effort-feedback" id="effort-feedback" hidden>
+                <p style="margin:0">Compared with your current planning method, did this feel…</p>
+                <div class="buttons" role="group" aria-label="Planning effort feedback">
+                  <button class="secondary" data-feels="easier" aria-pressed="false">Easier</button>
+                  <button class="secondary" data-feels="same" aria-pressed="false">About the same</button>
+                  <button class="secondary" data-feels="harder" aria-pressed="false">Harder</button>
+                </div>
+                <p id="effort-reaction" role="status"></p>
+              </div>
+            </div>
+            <p class="privacy-note">Off by default. No network requests, analytics, or storage; results disappear when you reload.</p>
+          </section>
           <section class="card"><h2>What happens if plans change?</h2><p class="muted">The future Rescue My Day experience will suggest a new plan, never silently move fixed commitments.</p><button class="secondary" id="interrupt" style="width:100%">Add a 45-minute interruption</button><p id="interrupt-message" class="notice" style="margin:12px 0 0">Demo-only: an interruption can be previewed and removed.</p></section>
         </div>
       </div>
@@ -104,6 +139,32 @@
       disrupted:{name:'Disrupted day',window:[540,960],direction:'Plans change. Protect your commitments and choose a smaller next step.',fixed:[{start:600,end:690,name:'Fixed commitment'},{start:750,end:795,name:'Protected break',rest:true}],tasks:[{id:'i',name:'Progress on an urgent commitment',min:75,why:'High priority',checked:true},{id:'j',name:'Personal learning session',min:30,why:'Chosen goal',checked:true},{id:'k',name:'Prepare for tomorrow',min:40,why:'Due tomorrow',checked:true},{id:'l',name:'Optional creative work',min:60,why:'Flexible',checked:false}]}
     };
     const MIN_GAP = 10;
+    // Stage 0 consent-only measurement. No localStorage, cookies or network sends.
+    let effortEnabled=false, effortStarted=0, hiddenAt=null, hiddenDuration=0, actions=0, reachedFocus=false;
+    function clearEffort() {
+      effortStarted=performance.now();hiddenAt=document.hidden?effortStarted:null;
+      hiddenDuration=0;actions=0;reachedFocus=false;
+      $('effort-result').hidden=true;$('effort-feedback').hidden=true;
+      $('effort-reaction').textContent='';
+      document.querySelectorAll('[data-feels]').forEach(btn=>btn.setAttribute('aria-pressed','false'));
+    }
+    function countAction() { if(effortEnabled && !reachedFocus) actions++; }
+    document.addEventListener('visibilitychange',()=>{
+      if(!effortEnabled || reachedFocus)return;
+      const now=performance.now();
+      if(document.hidden)hiddenAt=now;
+      else if(hiddenAt!==null){hiddenDuration+=now-hiddenAt;hiddenAt=null;}
+    });
+    function finishEffort() {
+      if(!effortEnabled || reachedFocus)return;
+      countAction(); reachedFocus=true;
+      const now=performance.now();
+      const activeMs=Math.max(0,now-effortStarted-hiddenDuration-(hiddenAt!==null?now-hiddenAt:0));
+      const seconds=Math.floor(activeMs/1000);
+      $('effort-time').textContent=`${Math.floor(seconds/60)}m ${String(seconds%60).padStart(2,'0')}s`;
+      $('effort-actions').textContent=`${actions} interactions from opt-in to Focus handoff`;
+      $('effort-result').hidden=false;$('effort-feedback').hidden=false;
+    }
     let scenario = 'normal', interrupted = false, approved = false, proposal = null, directionVisible = true;
     const $ = id => document.getElementById(id);
     const fmt = mins => `${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`;
@@ -126,7 +187,7 @@
       active().tasks.forEach(t=>{
         const label=document.createElement('label'); label.className='task';
         const box=document.createElement('input');box.type='checkbox';box.checked=t.checked;box.setAttribute('aria-label',`Include ${t.name}`);
-        box.addEventListener('change',()=>{ const count=active().tasks.filter(t=>t.checked).length;if(count>3){box.checked=false;announce('Choose up to three priorities.');return;} t.checked=box.checked;proposal=null;approved=false;renderPlan();updateLoad();announce('Priorities updated. Preview a new plan to see the changes.');});
+        box.addEventListener('change',()=>{ countAction();const count=active().tasks.filter(t=>t.checked).length;if(count>3){box.checked=false;announce('Choose up to three priorities.');return;} t.checked=box.checked;proposal=null;approved=false;renderPlan();updateLoad();announce('Priorities updated. Preview a new plan to see the changes.');});
         const copy=document.createElement('span');copy.className='taskcopy';const title=document.createElement('strong');title.textContent=t.name;const detail=document.createElement('small');detail.textContent=`${t.min} min · ${t.why}`;copy.append(title,detail);label.append(box,copy);$('tasks').append(label);
       });
       $('events').replaceChildren();
@@ -150,14 +211,22 @@
       if(proposal.some(p=>p.unplaced)){const warn=document.createElement('p');warn.className='notice warn';warn.textContent='Some tasks do not fit. Dayframe would ask you to defer or change them, not silently fill the night.';$('plan').append(warn);}
       if(approved){const note=document.createElement('p');note.className='notice success';note.textContent='Accepted for this demo. No real tasks or calendar records were changed.';$('plan').append(note);}
     }
-    document.querySelectorAll('[data-scenario]').forEach(btn=>btn.addEventListener('click',()=>{scenario=btn.dataset.scenario;interrupted=false;proposal=null;approved=false;directionVisible=true;refresh();announce('Switched to '+active().name+'.');}));
-    $('preview').addEventListener('click',()=>{if(!selected().length)return announce('Select at least one priority to preview.');proposal=planDay();approved=false;renderPlan();announce('Proposal ready. Nothing has been saved or changed.');});
-    $('approve').addEventListener('click',()=>{approved=true;renderPlan();announce('Demo plan accepted. This prototype does not change Dayframe records.');});
-    $('undo').addEventListener('click',()=>{approved=false;renderPlan();announce('Acceptance undone in this demo.');});
-    $('focus').addEventListener('click',()=>announce('Demo only: the real MVP will open existing Focus Studio for your chosen task.'));
-    $('reset').addEventListener('click',()=>{active().tasks.forEach((t,i)=>t.checked=i<3);proposal=null;approved=false;refresh();announce('Priorities reset.');});
-    $('interrupt').addEventListener('click',()=>{interrupted=!interrupted;proposal=null;approved=false;refresh();announce('Fixed commitments updated. Review a new proposal.');});
-    $('hide-direction').addEventListener('click',()=>{directionVisible=false;$('direction').hidden=true;announce('Daily Direction hidden. In the real MVP you can disable it in settings.');});
+    document.querySelectorAll('[data-scenario]').forEach(btn=>btn.addEventListener('click',()=>{scenario=btn.dataset.scenario;if(effortEnabled)clearEffort();interrupted=false;proposal=null;approved=false;directionVisible=true;refresh();announce('Switched to '+active().name+'.');}));
+    $('preview').addEventListener('click',()=>{countAction();if(!selected().length)return announce('Select at least one priority to preview.');proposal=planDay();approved=false;renderPlan();announce('Proposal ready. Nothing has been saved or changed.');});
+    $('approve').addEventListener('click',()=>{countAction();approved=true;renderPlan();announce('Demo plan accepted. This prototype does not change Dayframe records.');});
+    $('undo').addEventListener('click',()=>{countAction();approved=false;renderPlan();announce('Acceptance undone in this demo.');});
+    $('focus').addEventListener('click',()=>{finishEffort();announce('Demo only: reached Focus Studio handoff; no real task was started.');});
+    $('reset').addEventListener('click',()=>{countAction();active().tasks.forEach((t,i)=>t.checked=i<3);proposal=null;approved=false;refresh();announce('Priorities reset.');});
+    $('interrupt').addEventListener('click',()=>{countAction();interrupted=!interrupted;proposal=null;approved=false;refresh();announce('Fixed commitments updated. Review a new proposal.');});
+    $('hide-direction').addEventListener('click',()=>{countAction();directionVisible=false;$('direction').hidden=true;announce('Daily Direction hidden. In the real MVP you can disable it in settings.');});
+    $('effort-optin').addEventListener('change',e=>{effortEnabled=e.currentTarget.checked;clearEffort();
+      announce(effortEnabled?'Research timer started; no data will be stored.':'Research timer disabled; result erased.');
+    });
+    document.querySelectorAll('[data-feels]').forEach(btn=>btn.addEventListener('click',()=>{
+      if(!effortEnabled||!reachedFocus)return;
+      document.querySelectorAll('[data-feels]').forEach(other=>other.setAttribute('aria-pressed',String(other===btn)));
+      $('effort-reaction').textContent='Thank you. This response stays in this browser tab only.';
+    }));
     refresh();
   </script>
 </body>

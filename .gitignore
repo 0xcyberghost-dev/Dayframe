@@ -1,0 +1,26 @@
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ChatGPT Sites local checkout and hosting metadata
+.openai/
+.sites-checkout/
+
+# Dependencies and local tooling
+node_modules/
+.cache/
+
+# Logs, temporary files, and local backups
+*.log
+*.tmp
+*.zip
+*.bundle
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# NOTE: Do not ignore dist/ — it contains Dayframe V1 application files.

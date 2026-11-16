@@ -110,12 +110,19 @@
     return false;
   }
   function recoveryBanner() {
-    if (!safeStore.issues.length && !storageFailure) return '';
+    if (!safeStore.issues.length && !storageFailure && !safeStore.conflict) return '';
+    const isConcurrent = safeStore.conflict;
     const isCorrupt = safeStore.issues.length > 0;
-    return `<section role="alert" class="data-recovery-banner"><strong>${isCorrupt ? 'Stored data needs attention' : 'Your latest change was not saved'}</strong>
-      <p>${isCorrupt ? 'Some saved Dayframe records could not be read. They have not been overwritten. Download a raw recovery copy before deciding whether to discard damaged values.' : 'Browser storage may be full or unavailable. Existing stored records were not intentionally replaced. Download a backup before making more changes.'}</p>
+    const title = isConcurrent ? 'Another Dayframe tab updated your data' :
+      isCorrupt ? 'Stored data needs attention' : 'Your latest change was not saved';
+    const message = isConcurrent ?
+      'This tab stopped saving to avoid overwriting newer changes. Close your other Dayframe tab and reload this page. You can download a raw recovery copy first if needed.' :
+      isCorrupt ? 'Some saved Dayframe records could not be read. They have not been overwritten. Download a raw recovery copy before deciding whether to discard damaged values.' :
+      'Browser storage may be full or unavailable. Existing stored records were not intentionally replaced. Download a backup before making more changes.';
+    return `<section role="alert" class="data-recovery-banner"><strong>${title}</strong>
+      <p>${message}</p>
       <button class="outline-button" data-export-recovery="1">Download raw recovery data</button>
-      ${isCorrupt ? `<button class="outline-button" data-reset-invalid="1">Discard damaged records…</button>` : ''}
+      ${isCorrupt && !isConcurrent ? `<button class="outline-button" data-reset-invalid="1">Discard damaged records…</button>` : ''}
     </section>`;
   }
   function downloadRecovery() {

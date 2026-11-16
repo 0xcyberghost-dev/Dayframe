@@ -83,5 +83,16 @@ with sync_playwright() as pw:
     assert not overflow, 'mobile horizontal overflow'
     assert not errors,errors
     print('PASS mobile viewport and no browser JS errors')
+    ctx.close()
+    # Simulate a second tab changing the shared origin storage after this tab loaded.
+    # The write must stop rather than overwrite newer data, and the UI must explain why.
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([task])})
+    external=[{**task,'title':'Updated in another tab'}]
+    p.evaluate("(raw) => localStorage.setItem('dayframe.tasks.v1', raw)", json.dumps(external))
+    p.locator('[data-toggle="t1"]').click()
+    assert p.get_by_text('Another Dayframe tab updated your data').count()==1
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.tasks.v1'))[0].title")== 'Updated in another tab'
+    assert not errors,errors
+    print('PASS stale-tab overwrite prevention and actionable recovery banner')
     ctx.close();browser.close()
 print('ALL DOM SMOKE CHECKS PASSED (test storage, not live deployment)')

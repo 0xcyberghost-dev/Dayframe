@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>Dayframe — Daily Compass research prototype</title>
+  <style>
+    :root { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color:#20233d; background:#f5f6fb; line-height:1.45; }
+    * { box-sizing:border-box; }
+    body { margin:0; }
+    button, select { font:inherit; }
+    button { cursor:pointer; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline:3px solid #9c94ff;outline-offset:3px; }
+    .app { display:grid; grid-template-columns:230px minmax(0,1fr); min-height:100vh; }
+    aside { padding:28px 18px; background:#fff; border-right:1px solid #e7e8ef; }
+    .logo { font-weight:800; letter-spacing:-.045em; font-size:26px; display:flex;align-items:center;gap:11px; }
+    .tiles { display:grid;grid-template-columns:repeat(2,10px);gap:4px; transform:rotate(-12deg); }
+    .tiles i { display:block; background:#6b5cf2;border-radius:4px;height:10px; }
+    .tiles i:nth-child(2), .tiles i:nth-child(3) { background:#a39aff; }
+    .side-section { color:#a5a9c0;font-size:11px;font-weight:800;letter-spacing:.14em;margin:50px 12px 16px; }
+    .navitem { display:flex;align-items:center;gap:11px;padding:12px 14px;border-radius:11px;margin-bottom:6px;color:#6d7086;font-size:14px; }
+    .navitem strong { background:#eeecff;color:#5944dd;border-radius:9px;padding:12px 14px;display:block;width:100%; }
+    .navitem .dot { width:9px;height:9px;border-radius:50%;background:#d5d7e6; }
+    .aside-note { margin-top:38px;padding:16px;background:#f7f6ff;border-radius:12px;color:#6b668c;font-size:12px; }
+    .area { max-width:1240px;padding:26px clamp(18px,4vw,58px) 90px; margin:auto; }
+    header { display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:34px; }
+    .crumb {color:#868ba3;font-size:13px;} .crumb strong { color:#292b48; }
+    .badge {display:inline-flex;align-items:center;gap:7px;padding:7px 10px;background:#fff4dc;color:#956426;border:1px solid #f9e9c0;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.02em;}
+    .eyebrow {font-size:11px;font-weight:800;letter-spacing:.18em;color:#705ef2;text-transform:uppercase;}
+    h1 {font-size:clamp(30px,3.7vw,46px);letter-spacing:-.05em;line-height:1.12;margin:10px 0 7px;} .subtitle {color:#858aa1;margin:0;max-width:700px;}
+    .top-row {display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:18px;margin-bottom:30px;}
+    .scenarios {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px;align-items:center;}
+    .scenario {border:1px solid #e5e6f0;background:#fff;color:#555b74;padding:9px 14px;border-radius:11px;font-size:13px;font-weight:650;}
+    .scenario[aria-pressed="true"] {background:#6454e8;color:#fff;border-color:#6454e8;box-shadow:0 5px 16px #6253e826;}
+    .grid {display:grid;grid-template-columns:minmax(0, 1.6fr) minmax(280px, .9fr);gap:20px;align-items:start;}
+    .column {display:grid;gap:20px;}
+    .card {background:#fff;border:1px solid #e8eaf2;border-radius:18px;box-shadow:0 10px 40px #15153707;padding:24px;}
+    .card h2 {font-size:18px;letter-spacing:-.03em;margin:0 0 5px;} .muted {color:#8990a5;font-size:13px;margin:0 0 18px;}
+    .pill {display:inline-block;background:#f0eeff;color:#6759d1;padding:5px 9px;font-size:11px;border-radius:8px;font-weight:700;}
+    .direction {background:linear-gradient(130deg,#f1efff,#f8f8ff 70%);border-color:#dfdbff;}
+    .direction .quote {font-size:18px;font-weight:720;letter-spacing:-.025em;max-width:600px;margin:10px 0 9px;}
+    .direction .hint {font-size:12px;color:#73758e;margin:0 0 15px;}
+    .linkbtn {border:0;padding:0;background:none;color:#6453da;font-size:12px;font-weight:700;}
+    .headrow {display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;}
+    .headrow h2 {margin:0;} .capacity {font-size:12px;color:#6e7288;}
+    .capacity strong {color:#5c4dd0;}
+    .task {padding:12px 0;display:flex;gap:12px;align-items:flex-start;border-top:1px solid #f0f0f5;cursor:pointer;}
+    .task:first-of-type {border-top:0;} .task input {margin:3px 0 0; width:18px;height:18px;accent-color:#6255df;flex-shrink:0;}
+    .task .taskcopy {flex:1;min-width:0;} .task strong {display:block;font-size:14px;font-weight:660;}
+    .task small {display:block;color:#8b90a4;margin-top:3px;font-size:11px;}
+    .buttons {display:flex;gap:10px;flex-wrap:wrap;margin-top:19px;}
+    .primary {background:#6252e5;color:white;border:1px solid #6252e5;padding:12px 16px;border-radius:11px;font-weight:720;font-size:13px;box-shadow:0 6px 17px #6252e52d;}
+    .secondary {background:#fff;color:#4b506b;border:1px solid #e2e3ee;padding:12px 16px;border-radius:11px;font-weight:650;font-size:13px;}
+    .primary:disabled,.secondary:disabled {opacity:.55;cursor:not-allowed;}
+    .event {display:flex;align-items:center;gap:10px;border:1px solid #e7e8f5;border-radius:12px;padding:12px;margin:8px 0;}
+    .event::before {content:'';width:4px;align-self:stretch;background:#9a8cf6;border-radius:9px;flex-shrink:0;}
+    .event strong {font-size:13px;display:block;} .event small {font-size:11px;color:#8b91a8;display:block;margin-top:3px;}
+    .event.rest::before {background:#81cbb5;}
+    .planrow {display:flex;gap:13px;padding:14px 3px;border-bottom:1px solid #f1f1f6;}
+    .planrow time {color:#7062d8;font-size:13px;font-weight:800;min-width:70px;}
+    .planrow strong {font-size:13px;display:block;} .planrow small {display:block;font-size:11px;color:#9196a8;margin-top:4px;}
+    .notice {padding:12px 14px;border-radius:10px;background:#f5f4ff;color:#5f5b88;font-size:12px;line-height:1.5;}
+    .notice.warn {background:#fff7e9;color:#8a682c;} .notice.success {background:#edfbf6;color:#25775e;}
+    .empty {color:#8b90a5;font-size:13px;padding:14px 0;}
+    #announcement {min-height:20px;margin-top:12px;font-size:12px;color:#656e83;}
+    .progressbar {height:8px;background:#edeef6;border-radius:999px;overflow:hidden;margin:16px 0 8px;}
+    .progressbar > span {display:block;height:100%;width:0;background:#7465ec;transition:width .3s ease;}
+    .stats {display:flex;justify-content:space-between;font-size:11px;color:#8a8fa5;gap:12px;}
+    @media(max-width:950px){.app{grid-template-columns:1fr}aside{display:none}.grid{grid-template-columns:1fr}.area{padding:24px 20px 70px}}
+    @media(max-width:550px){.card{padding:18px}.buttons{display:grid}.buttons button{width:100%}.top-row{margin-bottom:24px}.badge{font-size:10px}.area{padding:18px 14px 70px}}
+    @media(prefers-reduced-motion:reduce){.progressbar>span{transition:none}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside aria-label="Example Dayframe navigation"><div class="logo"><span class="tiles" aria-hidden="true"><i></i><i></i><i></i><i></i></span> dayframe.</div>
+      <div class="side-section">WORKSPACE</div><div class="navitem"><strong>✳ &nbsp; Daily Compass</strong></div><div class="navitem"><span class="dot"></span> My day</div><div class="navitem"><span class="dot"></span> Calendar</div><div class="navitem"><span class="dot"></span> Timetable</div><div class="navitem"><span class="dot"></span> Focus Studio</div><div class="navitem"><span class="dot"></span> My Areas</div>
+      <div class="aside-note"><strong>Research prototype only</strong><p>Not connected to your original Dayframe tasks, calendar, browser storage, or live website.</p></div>
+    </aside>
+    <main class="area">
+      <header><div class="crumb">Workspace &nbsp; / &nbsp; <strong>Daily Compass</strong></div><span class="badge">● Stage 0 · Fictional sample data</span></header>
+      <div class="top-row"><div><div class="eyebrow">Your daily command center</div><h1>Make today count.</h1><p class="subtitle">A realistic plan, the freedom to change it, and a simple place to begin.</p></div><span class="pill">Plan → Execute → Progress</span></div>
+      <div class="scenarios" role="group" aria-label="Test-day scenario"><strong style="font-size:12px;color:#777b94;margin-right:8px">Try a scenario</strong><button class="scenario" data-scenario="normal" aria-pressed="true">Normal day</button><button class="scenario" data-scenario="busy" aria-pressed="false">Busy day</button><button class="scenario" data-scenario="disrupted" aria-pressed="false">Disrupted day</button></div>
+      <div class="grid">
+        <div class="column">
+          <section id="direction" class="card direction" aria-labelledby="direction-heading"><div class="eyebrow">Daily Direction · Optional</div><p class="quote" id="direction-heading">Consistency over intensity. Focus on what matters, then leave room to live.</p><p class="hint">Guidance uses the scenario's stated priorities, not guesses about how you feel.</p><button id="hide-direction" class="linkbtn">Hide Daily Direction</button></section>
+          <section class="card" aria-labelledby="priorities-heading"><div class="headrow"><h2 id="priorities-heading">Your priorities</h2><span class="pill">You decide</span></div><p class="muted">Choose up to three tasks to include in today's proposal. Existing task records would stay unchanged.</p><div id="tasks"></div><div class="buttons"><button class="primary" id="preview">Preview my plan →</button><button class="secondary" id="reset">Reset choices</button></div><div id="announcement" aria-live="polite"></div></section>
+          <section class="card" aria-labelledby="plan-heading"><div class="headrow"><h2 id="plan-heading">Your proposed plan</h2><span id="plan-status" class="pill">Not generated</span></div><p class="muted">A proposal first. Nothing changes without your approval.</p><div id="plan"></div><div class="buttons"><button class="primary" id="approve" disabled>Accept plan</button><button class="secondary" id="undo" disabled>Undo acceptance</button><button class="secondary" id="focus" disabled>Start Focus Studio ↗</button></div></section>
+        </div>
+        <div class="column">
+          <section class="card"><div class="headrow"><h2>Today's reality</h2><span class="pill" id="day-label">Sample Monday</span></div><p class="muted">Appointments and protected rest come before flexible tasks.</p><div id="events"></div><div class="capacity" id="capacity"></div></section>
+          <section class="card"><h2>Planning should feel lighter</h2><p class="muted">Keep breathing room instead of filling every available minute.</p><div class="progressbar" aria-label="Selected workload share"><span id="load-bar"></span></div><div class="stats"><span id="selected-stat">0 minutes chosen</span><span id="available-stat">0 minutes available</span></div><p id="load-message" class="notice" style="margin-top:15px">Choose tasks to see how much time you're asking of the day.</p></section>
+          <section class="card"><h2>What happens if plans change?</h2><p class="muted">The future Rescue My Day experience will suggest a new plan, never silently move fixed commitments.</p><button class="secondary" id="interrupt" style="width:100%">Add a 45-minute interruption</button><p id="interrupt-message" class="notice" style="margin:12px 0 0">Demo-only: an interruption can be previewed and removed.</p></section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script>
+    'use strict';
+    const SCENARIOS = {
+      normal:{name:'Normal day',window:[540,1020],direction:'Consistency over intensity. Choose what matters, then make room for the rest.',fixed:[{start:690,end:750,name:'Fixed appointment'},{start:780,end:810,name:'Protected break',rest:true}],tasks:[{id:'a',name:'Move an important project forward',min:50,why:'High priority',checked:true},{id:'b',name:'Practice a personal skill',min:25,why:'Small, repeatable progress',checked:true},{id:'c',name:'Review an upcoming deadline',min:35,why:'Due soon',checked:true},{id:'d',name:'Optional admin task',min:30,why:'Flexible',checked:false}]},
+      busy:{name:'Busy day',window:[540,960],direction:'A busy day needs fewer promises, not more pressure.',fixed:[{start:570,end:690,name:'Fixed commitment'},{start:720,end:825,name:'Appointment'},{start:840,end:870,name:'Protected break',rest:true}],tasks:[{id:'e',name:'Finish a priority deliverable',min:80,why:'Due soon',checked:true},{id:'f',name:'Work on a longer-term goal',min:50,why:'Meaningful progress',checked:true},{id:'g',name:'Organize personal errands',min:45,why:'Flexible',checked:true},{id:'h',name:'Additional optional task',min:70,why:'Can wait',checked:false}]},
+      disrupted:{name:'Disrupted day',window:[540,960],direction:'Plans change. Protect your commitments and choose a smaller next step.',fixed:[{start:600,end:690,name:'Fixed commitment'},{start:750,end:795,name:'Protected break',rest:true}],tasks:[{id:'i',name:'Progress on an urgent commitment',min:75,why:'High priority',checked:true},{id:'j',name:'Personal learning session',min:30,why:'Chosen goal',checked:true},{id:'k',name:'Prepare for tomorrow',min:40,why:'Due tomorrow',checked:true},{id:'l',name:'Optional creative work',min:60,why:'Flexible',checked:false}]}
+    };
+    const MIN_GAP = 10;
+    let scenario = 'normal', interrupted = false, approved = false, proposal = null, directionVisible = true;
+    const $ = id => document.getElementById(id);
+    const fmt = mins => `${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`;
+    const active = () => SCENARIOS[scenario];
+    const fixed = () => [...active().fixed, ...(interrupted ? [{start:810,end:855,name:'Unexpected interruption'}] : [])].sort((a,b)=>a.start-b.start);
+    const selected = () => active().tasks.filter(t=>t.checked);
+    function freeMinutes() {
+      const all = fixed().filter(f=>f.end>active().window[0] && f.start<active().window[1]);
+      let occupied=0; for(const f of all) occupied += Math.min(f.end,active().window[1])-Math.max(f.start,active().window[0]);
+      return Math.max(0,active().window[1]-active().window[0]-occupied);
+    }
+    function announce(text){$('announcement').textContent=text;}
+    function refresh() {
+      document.querySelectorAll('[data-scenario]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scenario===scenario)));
+      $('day-label').textContent=active().name;
+      $('direction-heading').textContent=active().direction;
+      $('direction').hidden=!directionVisible;
+      $('hide-direction').textContent='Hide Daily Direction';
+      $('tasks').replaceChildren();
+      active().tasks.forEach(t=>{
+        const label=document.createElement('label'); label.className='task';
+        const box=document.createElement('input');box.type='checkbox';box.checked=t.checked;box.setAttribute('aria-label',`Include ${t.name}`);
+        box.addEventListener('change',()=>{ const count=active().tasks.filter(t=>t.checked).length;if(count>3){box.checked=false;announce('Choose up to three priorities.');return;} t.checked=box.checked;proposal=null;approved=false;renderPlan();updateLoad();announce('Priorities updated. Preview a new plan to see the changes.');});
+        const copy=document.createElement('span');copy.className='taskcopy';const title=document.createElement('strong');title.textContent=t.name;const detail=document.createElement('small');detail.textContent=`${t.min} min · ${t.why}`;copy.append(title,detail);label.append(box,copy);$('tasks').append(label);
+      });
+      $('events').replaceChildren();
+      fixed().forEach(f=>{const row=document.createElement('div');row.className='event'+(f.rest?' rest':''); const text=document.createElement('div');const title=document.createElement('strong');title.textContent=f.name;const time=document.createElement('small');time.textContent=`${fmt(f.start)} – ${fmt(f.end)}`;text.append(title,time);row.append(text);$('events').append(row);});
+      $('capacity').textContent=`Flexible planning window: ${fmt(active().window[0])}–${fmt(active().window[1])}`;
+      $('interrupt').textContent=interrupted?'Remove interruption':'Add a 45-minute interruption';
+      $('interrupt-message').textContent=interrupted?'An interruption is blocking 13:30–14:15. Preview again to see the revised proposal.':'Demo-only: an interruption can be previewed and removed.';
+      updateLoad();renderPlan();
+    }
+    function updateLoad(){const minutes=selected().reduce((n,t)=>n+t.min,0),capacity=freeMinutes(),share=capacity?Math.min(100,Math.round(minutes/capacity*100)):100;$('load-bar').style.width=share+'%';$('selected-stat').textContent=`${minutes} minutes selected`;$('available-stat').textContent=`${capacity} unblocked minutes`;$('load-message').textContent=minutes>capacity?'The selected workload exceeds available time. You can choose fewer priorities.':'Your selected workload may fit; preview to check actual time slots and buffers.';$('load-message').className='notice'+(minutes>capacity?' warn':'');}
+    function planDay() {
+      const planned=[],blocks=fixed().map(f=>({start:f.start,end:f.end}));
+      const tasks=selected();for(const t of tasks){let start=active().window[0],found=false; while(start+t.min<=active().window[1]){ const overlap=blocks.find(b=>start<b.end+MIN_GAP && start+t.min+MIN_GAP>b.start);if(!overlap){planned.push({task:t,start,end:start+t.min});blocks.push({start,end:start+t.min});found=true;break;}start=overlap?Math.max(start+5,overlap.end+MIN_GAP):start+5;}if(!found)planned.push({task:t,unplaced:true});}
+      return planned.sort((a,b)=>(a.unplaced?9999:a.start)-(b.unplaced?9999:b.start));
+    }
+    function renderPlan() {
+      $('plan').replaceChildren(); $('plan-status').textContent=approved?'Accepted · demo only':proposal?'Draft proposal':'Not generated';
+      $('approve').disabled=!proposal||approved; $('undo').disabled=!approved; $('focus').disabled=!approved||!proposal?.some(x=>!x.unplaced);
+      if(!proposal){const e=document.createElement('p');e.className='empty';e.textContent='Your suggested sessions will appear here when you click Preview my plan.';$('plan').append(e);return;}
+      proposal.forEach(p=>{const row=document.createElement('div');row.className='planrow';const time=document.createElement('time');time.textContent=p.unplaced?'No slot':fmt(p.start);const text=document.createElement('div');const title=document.createElement('strong');title.textContent=p.task.name;const reason=document.createElement('small');reason.textContent=p.unplaced?'Does not fit after fixed commitments and buffers. Reduce workload or adjust allowed time.':`${p.task.min} min · ${p.task.why} · Ends ${fmt(p.end)}`;text.append(title,reason);row.append(time,text);$('plan').append(row);});
+      if(proposal.some(p=>p.unplaced)){const warn=document.createElement('p');warn.className='notice warn';warn.textContent='Some tasks do not fit. Dayframe would ask you to defer or change them, not silently fill the night.';$('plan').append(warn);}
+      if(approved){const note=document.createElement('p');note.className='notice success';note.textContent='Accepted for this demo. No real tasks or calendar records were changed.';$('plan').append(note);}
+    }
+    document.querySelectorAll('[data-scenario]').forEach(btn=>btn.addEventListener('click',()=>{scenario=btn.dataset.scenario;interrupted=false;proposal=null;approved=false;directionVisible=true;refresh();announce('Switched to '+active().name+'.');}));
+    $('preview').addEventListener('click',()=>{if(!selected().length)return announce('Select at least one priority to preview.');proposal=planDay();approved=false;renderPlan();announce('Proposal ready. Nothing has been saved or changed.');});
+    $('approve').addEventListener('click',()=>{approved=true;renderPlan();announce('Demo plan accepted. This prototype does not change Dayframe records.');});
+    $('undo').addEventListener('click',()=>{approved=false;renderPlan();announce('Acceptance undone in this demo.');});
+    $('focus').addEventListener('click',()=>announce('Demo only: the real MVP will open existing Focus Studio for your chosen task.'));
+    $('reset').addEventListener('click',()=>{active().tasks.forEach((t,i)=>t.checked=i<3);proposal=null;approved=false;refresh();announce('Priorities reset.');});
+    $('interrupt').addEventListener('click',()=>{interrupted=!interrupted;proposal=null;approved=false;refresh();announce('Fixed commitments updated. Review a new proposal.');});
+    $('hide-direction').addEventListener('click',()=>{directionVisible=false;$('direction').hidden=true;announce('Daily Direction hidden. In the real MVP you can disable it in settings.');});
+    refresh();
+  </script>
+</body>
+</html>

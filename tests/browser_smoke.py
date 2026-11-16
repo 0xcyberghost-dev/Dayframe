@@ -1,0 +1,87 @@
+"""Browser DOM smoke tests with test-only memory storage (no live Dayframe access)."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ROOT=Path(__file__).resolve().parents[1]/'dist'
+HTML=(ROOT/'index.html').read_text().replace('<script src="./data-safety.js" defer></script>','').replace('<script src="./app.js" defer></script>','')
+CSS=(ROOT/'styles.css').read_text().replace("@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');",'')
+DATA=(ROOT/'data-safety.js').read_text()
+APP=(ROOT/'app.js').read_text()
+errors=[]
+memshim="""
+(()=>{
+ const records=new Map(Object.entries(window.__seed || {}));
+ Object.defineProperty(window,'localStorage',{configurable:true,value:{
+    getItem:k=>records.has(k)?records.get(k):null,
+    setItem:(k,v)=>records.set(k,String(v)),
+    removeItem:k=>records.delete(k),
+    clear:()=>records.clear(),
+    key:i=>[...records.keys()][i] || null,
+    get length(){return records.size}
+ }});
+ window.__records=records;
+})();
+"""
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(headless=True,executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-dev-shm-usage'])
+    def page(seed=None,viewport=None):
+        ctx=browser.new_context(viewport=viewport or {'width':1280,'height':900});p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)))
+        import json
+        full=(HTML.replace('<link rel="stylesheet" href="./styles.css" />','<style>'+CSS+'</style>')
+                   .replace('</body>','<script>window.__seed='+json.dumps(seed or {})+';</script><script>'+memshim+'</script><script>'+DATA+'</script><script>'+APP+'</script></body>'))
+        print('set content start', len(full), 'corrupt=',bool(seed),flush=True)
+        p.set_content(full,wait_until='commit' if False else 'domcontentloaded',timeout=8000)
+        print('set content end', flush=True)
+        return ctx,p
+    # Fresh navigation and Focus Studio
+    ctx,p=page();p.locator('h1').first.wait_for(timeout=10000)
+    assert 'Dayframe' in p.title()
+    assert p.locator('[data-auto-plan]').count()==1
+    p.locator('[data-view="focus"]').first.click()
+    assert p.locator('#timer-display').count()==1
+    assert not errors, errors
+    print('PASS initial render, existing Focus Studio and time display')
+    ctx.close()
+    # Pre-existing damaged record is never overwritten
+    ctx,p=page({'dayframe.tasks.v1':'{bad json'})
+    assert p.get_by_text('Stored data needs attention').count()==1
+    assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")== '{bad json'
+    p.locator('[data-reset-invalid]').click()
+    assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")== '{bad json'
+    assert not errors,errors
+    print('PASS invalid storage preserved, recovery banner visible')
+    ctx.close()
+    # Time-block preview must protect recurring templates and events
+    ctx0,p0=page();d=p0.evaluate("new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0')+'-'+String(new Date().getDate()).padStart(2,'0')");ctx0.close()
+    import json
+    task={'id':'t1','title':'Important assignment','category':'work','dueDate':d,'time':'','duration':30,'priority':'high','repeat':'none','notes':'','reminder':-1,'completed':False,'completedDates':[]}
+    recurrent={'id':'t2','title':'Daily practice','category':'learning','dueDate':d,'time':'','duration':20,'priority':'medium','repeat':'daily','notes':'','reminder':-1,'completed':False,'completedDates':[]}
+    event={'id':'e1','title':'Fixed meeting','date':d,'time':'09:00','duration':60,'reminder':-1,'location':''}
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([task,recurrent]),'dayframe.events.v2':json.dumps([event])})
+    p.locator('[data-auto-plan]').click()
+    assert p.get_by_text('Review suggested times').count()==1
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.tasks.v1'))[0].time")==''
+    p.locator('#confirm-proceed').click()
+    changed=p.evaluate("JSON.parse(localStorage.getItem('dayframe.tasks.v1'))")
+    assert changed[0]['time'] not in ('','09:00')
+    assert changed[1]['time']==''
+    p.locator('[data-undo-arrange]').click()
+    changed=p.evaluate("JSON.parse(localStorage.getItem('dayframe.tasks.v1'))")
+    assert changed[0]['time']=='' and changed[1]['time']==''
+    print('PASS review/accept/undo, fixed event collision, recurring template protection')
+    # Harmless markup-looking user content stays text, not new DOM elements.
+    ctx.close()
+    injection_task={**task,'id':'t-injection','title':'<img src=x onerror=alert(1)>','notes':'<b>note</b>'}
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([injection_task])})
+    assert p.get_by_text('<img src=x onerror=alert(1)>').count()>=1
+    assert p.locator('.task-row img').count()==0
+    assert not errors,errors
+    print('PASS HTML-looking task content rendered as text')
+    # Mobile layout no severe horizontal overflow
+    ctx.close()
+    ctx,p=page(viewport={'width':390,'height':844})
+    overflow=p.evaluate('document.documentElement.scrollWidth > window.innerWidth+5')
+    assert not overflow, 'mobile horizontal overflow'
+    assert not errors,errors
+    print('PASS mobile viewport and no browser JS errors')
+    ctx.close();browser.close()
+print('ALL DOM SMOKE CHECKS PASSED (test storage, not live deployment)')

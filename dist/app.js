@@ -76,14 +76,63 @@
   const hours = (minutes) => minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`;
   const timeToMins = (time) => { const [h, m] = String(time || '00:00').split(':').map(Number); return h * 60 + m; };
   const minsToTime = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
-  const loadJSON = (key, fallback) => { try { const value = JSON.parse(localStorage.getItem(key)); return value == null ? fallback : value; } catch { return fallback; } };
+  const safeStore = DayframeDataSafety.createStore(localStorage);
+  safeStore.recover(); // Roll back any interrupted multi-key write before reading records.
+  const loadJSON = (key, fallback) => safeStore.read(key, fallback);
+  let storageFailure = false;
+  let appReady = false;
+  let migrationPending = false;
+  let lastArrangeUndo = null;
+  let lastCommitted = null;
+  let rawRecoveryExported = false;
+  function currentSnapshot() {
+    return JSON.parse(JSON.stringify({ tasks:state.tasks, settings:state.settings, focusLog:state.focusLog,
+      events:state.events,timetable:state.timetable,areas:categories,hiddenAreas:[...hiddenAreas] }));
+  }
+  function restoreSnapshot(snapshot) {
+    if (!snapshot) return;
+    for (const key of ['tasks','settings','focusLog','events','timetable']) state[key]=snapshot[key];
+    for (const key of Object.keys(categories)) delete categories[key];
+    Object.assign(categories,snapshot.areas);
+    hiddenAreas.clear(); for (const id of snapshot.hiddenAreas) hiddenAreas.add(id);
+  }
+  function save() {
+    const values = { [STORE_KEY]:state.tasks,[SETTINGS_KEY]:state.settings,[FOCUS_KEY]:state.focusLog,
+      [AREAS_KEY]:categories,[HIDDEN_AREAS_KEY]:[...hiddenAreas],[EVENTS_KEY]:state.events,[TIMETABLE_KEY]:state.timetable };
+    if (migrationPending) values[MIGRATION_KEY]='1';
+    if (safeStore.write(values)) { migrationPending=false; storageFailure=false; lastCommitted=currentSnapshot(); return true; }
+    restoreSnapshot(lastCommitted);
+    storageFailure=true;
+    if (appReady) {
+      render();
+      toast('Your changes were NOT saved. Existing saved data was preserved; check browser storage.');
+    }
+    return false;
+  }
+  function recoveryBanner() {
+    if (!safeStore.issues.length && !storageFailure) return '';
+    const isCorrupt = safeStore.issues.length > 0;
+    return `<section role="alert" class="data-recovery-banner"><strong>${isCorrupt ? 'Stored data needs attention' : 'Your latest change was not saved'}</strong>
+      <p>${isCorrupt ? 'Some saved Dayframe records could not be read. They have not been overwritten. Download a raw recovery copy before deciding whether to discard damaged values.' : 'Browser storage may be full or unavailable. Existing stored records were not intentionally replaced. Download a backup before making more changes.'}</p>
+      <button class="outline-button" data-export-recovery="1">Download raw recovery data</button>
+      ${isCorrupt ? `<button class="outline-button" data-reset-invalid="1">Discard damaged records…</button>` : ''}
+    </section>`;
+  }
+  function downloadRecovery() {
+    const payload=JSON.stringify(safeStore.exportRaw(),null,2);
+    const blob=new Blob([payload],{type:'application/json'});
+    const link=document.createElement('a'); link.href=URL.createObjectURL(blob);link.download=`dayframe-raw-recovery-${today()}.json`;
+    link.click(); setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    rawRecoveryExported=true;
+    toast('Raw recovery downloaded. Keep it private: it may contain personal tasks and notes.');
+  }
+
   const hiddenAreas = new Set((Array.isArray(loadJSON(HIDDEN_AREAS_KEY, [])) ? loadJSON(HIDDEN_AREAS_KEY, []) : []).filter(id=>Object.hasOwn(defaultAreas,id)));
   for(const id of hiddenAreas) delete categories[id];
   const savedAreas = loadJSON(AREAS_KEY, {});
   if (savedAreas && typeof savedAreas === 'object' && !Array.isArray(savedAreas)) {
     for (const [id, area] of Object.entries(savedAreas)) if (!hiddenAreas.has(id) && /^[a-z0-9-]{1,70}$/.test(id) && area && typeof area.name === 'string' && area.name.length <= 32 && ['purple','orange','blue','green'].includes(area.color)) categories[id] = {...area,goal:String(area.goal || '').slice(0,240)};
   }
-  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state.tasks)); localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); localStorage.setItem(FOCUS_KEY, JSON.stringify(state.focusLog)); localStorage.setItem(AREAS_KEY, JSON.stringify(categories)); localStorage.setItem(HIDDEN_AREAS_KEY,JSON.stringify([...hiddenAreas])); localStorage.setItem(EVENTS_KEY, JSON.stringify(state.events)); localStorage.setItem(TIMETABLE_KEY, JSON.stringify(state.timetable)); } catch { toast('Storage is unavailable. Please export a backup.'); } };
   const makeTask = (title, category, at, duration, priority = 'medium', repeat = 'none', notes = '') => ({ id: uid(), title, category, dueDate: today(), time: at, duration, priority, repeat, notes, reminder: -1, completed: false, completedDates: [] });
   const sample = () => [
     makeTask('Choose my top three priorities', 'personal', '08:30', 15, 'low'),
@@ -92,7 +141,7 @@
     makeTask('Stretch, walk, or move a little', 'wellness', '17:30', 20, 'medium', 'daily'),
     makeTask('Evening reflection and reset', 'personal', '20:30', 15, 'low', 'daily')
   ];
-  const firstRun = localStorage.getItem(STORE_KEY) === null;
+  const firstRun = !safeStore.has(STORE_KEY);
   const loadedTasks = loadJSON(STORE_KEY, null);
   const state = {
     tasks: Array.isArray(loadedTasks) ? loadedTasks : sample(),
@@ -107,21 +156,22 @@
   const selectedTaskIds = new Set();
   let selectingTasks = false;
   // Keep real user-created tasks and past completion data while neutralizing the old sample content.
-  if (!firstRun && !localStorage.getItem(MIGRATION_KEY)) {
+  if (!firstRun && !safeStore.has(MIGRATION_KEY)) {
     for (const t of state.tasks) {
       if (t.title === 'Complete one web security lab') Object.assign(t, { title: 'Make progress on an important project', category: 'work', notes: '', duration: 50 });
       if (t.title === 'Research a security concept and write notes') Object.assign(t, { title: 'Study a topic and capture key notes', category: 'learning', duration: 30 });
       if (t.title === 'Language practice — 30 minutes') Object.assign(t, { title: 'Language practice — 20 minutes', duration: 20 });
     }
-    localStorage.setItem(MIGRATION_KEY, '1');
+    migrationPending = true;
   }
   if (state.tasks.some(t => t.category === 'cyber') && !categories.cyber) categories.cyber = { name: 'Cybersecurity', short: 'Cybersecurity', color: 'purple' };
-  if (firstRun) save();
-  else save();
+  lastCommitted=currentSnapshot();
+  if ((firstRun || migrationPending) && !safeStore.issues.length) save(); // Never overwrite damaged stored data on load.
   let toastHandle = null;
   let timerHandle = null;
 
   function toast(message) {
+    if (storageFailure) message = 'Your changes were NOT saved. Existing data was preserved. Check storage and export a recovery copy.';
     const el = $('#toast'); el.textContent = message; el.classList.add('show');
     clearTimeout(toastHandle); toastHandle = setTimeout(() => el.classList.remove('show'), 3100);
   }
@@ -136,7 +186,8 @@
   }
   function formatTime(time) {
     if (!time) return 'Anytime';
-    if (state.settings.clock === '24') return time;
+    if (!DayframeDataSafety.validTime(time)) return 'Unscheduled';
+    if (state.settings.clock === '24') return esc(time);
     const [h, m] = time.split(':').map(Number);
     return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
   }
@@ -209,7 +260,7 @@
     const selectedIsToday = date === today();
     return `<div class="content-grid"><div class="main-column"><section class="welcome"><div class="eyebrow">YOUR DAILY COMMAND CENTER</div><div class="welcome-row"><div><h1>${selectedIsToday ? `${getGreeting()}${state.settings.name ? `, ${esc(state.settings.name)}` : ''} <span aria-hidden="true">✳</span>` : dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric' })}</h1><p>${selectedIsToday ? "Let's make today feel a little more intentional." : 'A clearer view of what matters on this day.'}</p></div><button class="date-jump" data-pick-date="1">${ico('calendar')} ${dateLabel(date, { month: 'short', day: 'numeric', year: 'numeric' })}</button></div><input id="date-picker-inline" class="date-input" type="date" value="${date}" aria-label="Jump to date" />${weekStrip()}</section>${quickCapturePanel()}
       <div class="stats-grid">${statCard('Tasks completed', `${p.done}<small> / ${p.total}</small>`, 'Keep your momentum going', 'check-circle', 'lilac')}${statCard('Time planned', `${hours(planned)}`, 'Your scheduled commitment', 'clock', 'peach')}${statCard('Focus logged', `${hours(focusMins)}`, 'Finished focus sessions', 'sparkles', 'mint')}</div>
-      <div class="section-heading"><div><h2>${selectedIsToday ? "Today's agenda" : 'Daily agenda'}</h2><span>${tasks.length} activities ${state.category !== 'all' ? `· ${categories[state.category].name}` : ''}${state.search ? ' · Search results' : ''}</span></div><div class="section-tools">${selectionAction()}<button class="outline-button" data-auto-plan="1" title="Assign times to unscheduled tasks">${ico('sparkles')} Auto-arrange</button><button class="subtle-button" data-add="1">+ Add activity</button></div></div>${selectionToolbar()}${taskList(tasks, date, 'Add an activity or use a quick-start template to plan this day.')}
+      <div class="section-heading"><div><h2>${selectedIsToday ? "Today's agenda" : 'Daily agenda'}</h2><span>${tasks.length} activities ${state.category !== 'all' ? `· ${esc(categories[state.category]?.name || "Area")}` : ''}${state.search ? ' · Search results' : ''}</span></div><div class="section-tools">${selectionAction()}<button class="outline-button" data-auto-plan="1" title="Preview times for one-time unscheduled tasks">${ico('sparkles')} Auto-arrange</button>${lastArrangeUndo ? `<button class="outline-button" data-undo-arrange="1">Undo arrangement</button>` : ''}<button class="subtle-button" data-add="1">+ Add activity</button></div></div>${selectionToolbar()}${taskList(tasks, date, 'Add an activity or use a quick-start template to plan this day.')}
       ${dailyTimetable(date)}<div class="section-heading"><h2>Calendar events</h2><div class="section-tools"><button class="subtle-button" data-view="calendar">View calendar</button><button class="outline-button" data-add-event="1">${ico('plus')} Event</button></div></div>${eventsOn(date).length ? `<div class="card event-list">${eventsOn(date).map(eventRow).join('')}</div>` : `<div class="empty-event"><span>${ico('calendar')} No events on this date</span><button data-add-event="1">+ Add an event</button></div>`}
       <div class="planning-note"><div class="mini-sparkle">${ico('sparkles')}</div><div><strong>Make progress, not a perfect checklist.</strong><p>Start with your highest-impact task, leave space between sessions, and protect the routines you care about.</p></div></div>
     </div>${rightRail(date, all)}</div>`;
@@ -225,7 +276,7 @@
     const days = Array.from({length:42}, (_, i) => addDays(fmtDate(first), i-offset));
     const monthName = first.toLocaleDateString(undefined, {month:'long',year:'numeric'});
     return `<section class="page-intro"><div class="eyebrow">MAKE SPACE FOR LIFE</div><div class="page-header-row"><div><h1>Calendar</h1><p>Appointments, events, study sessions, and tasks—together.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section>
-      <div class="calendar-layout"><section class="card calendar-card"><div class="calendar-header"><h2>${monthName}</h2><div><button data-calendar-today="1" class="outline-button">Today</button><button class="icon-button" data-month-shift="-1" aria-label="Previous month">${ico('chevron')}</button><button class="icon-button" data-month-shift="1" aria-label="Next month">${ico('chevron')}</button></div></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="calendar-weekday">${d}</span>`).join('')}${days.map(date => { const tasks = dailyTasks(date,false), events = eventsOn(date); return `<button class="calendar-day ${date.slice(0,7) !== state.calendarMonth ? 'outside' : ''} ${date === state.selectedDate ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${dateLabel(date)}, ${tasks.length} tasks and ${events.length} events" aria-pressed="${date === state.selectedDate}"><strong>${parseDate(date).getDate()}</strong><span class="calendar-dots">${events.length ? '<i class="event-dot"></i>' : ''}${tasks.length ? '<i class="task-dot"></i>' : ''}</span></button>`; }).join('')}</div><div class="calendar-legend"><span><i class="event-dot"></i> Event</span><span><i class="task-dot"></i> Task</span></div></section><aside class="card selected-day"><div class="eyebrow">SELECTED DAY</div><h2>${dateLabel(state.selectedDate)}</h2><div class="selected-day-actions"><button class="outline-button" data-add-event="1">+ Event</button><button class="outline-button" data-add="1">+ Task</button></div><h3>Events</h3>${eventsOn(state.selectedDate).length ? eventsOn(state.selectedDate).map(eventRow).join('') : '<p class="compact-info">Nothing scheduled yet.</p>'}<h3>Tasks</h3>${dailyTasks(state.selectedDate,false).length ? dailyTasks(state.selectedDate,false).map(t => `<div class="calendar-task"><span class="space-dot ${categories[t.category]?.color || 'purple'}"></span><span>${esc(t.title)}</span><small>${formatTime(t.time)}</small></div>`).join('') : '<p class="compact-info">No tasks on this date.</p>'}</aside></div>`;
+      <div class="calendar-layout"><section class="card calendar-card"><div class="calendar-header"><h2>${monthName}</h2><div><button data-calendar-today="1" class="outline-button">Today</button><button class="icon-button" data-month-shift="-1" aria-label="Previous month">${ico('chevron')}</button><button class="icon-button" data-month-shift="1" aria-label="Next month">${ico('chevron')}</button></div></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="calendar-weekday">${d}</span>`).join('')}${days.map(date => { const tasks = dailyTasks(date,false), events = eventsOn(date); return `<button class="calendar-day ${date.slice(0,7) !== state.calendarMonth ? 'outside' : ''} ${date === state.selectedDate ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${dateLabel(date)}, ${tasks.length} tasks and ${events.length} events" aria-pressed="${date === state.selectedDate}"><strong>${parseDate(date).getDate()}</strong><span class="calendar-dots">${events.length ? '<i class="event-dot"></i>' : ''}${tasks.length ? '<i class="task-dot"></i>' : ''}</span></button>`; }).join('')}</div><div class="calendar-legend"><span><i class="event-dot"></i> Event</span><span><i class="task-dot"></i> Task</span></div></section><aside class="card selected-day"><div class="eyebrow">SELECTED DAY</div><h2>${dateLabel(state.selectedDate)}</h2><div class="selected-day-actions"><button class="outline-button" data-add-event="1">+ Event</button><button class="outline-button" data-add="1">+ Task</button></div><h3>Events</h3>${eventsOn(state.selectedDate).length ? eventsOn(state.selectedDate).map(eventRow).join('') : '<p class="compact-info">Nothing scheduled yet.</p>'}<h3>Tasks</h3>${dailyTasks(state.selectedDate,false).length ? dailyTasks(state.selectedDate,false).map(t => `<div class="calendar-task"><span class="space-dot ${esc(categories[t.category]?.color || 'purple')}"></span><span>${esc(t.title)}</span><small>${formatTime(t.time)}</small></div>`).join('') : '<p class="compact-info">No tasks on this date.</p>'}</aside></div>`;
   }
   function renderTimetable() {
     const weekdays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -308,7 +359,7 @@
   }
   function render() {
     const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'All tasks', timetable: 'Timetable', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', area:categories[state.activeArea]?.name || 'My area' };
-    $('#view-content').innerHTML = ({ today: renderToday, calendar: renderCalendar, upcoming: renderUpcoming, all: renderAll, timetable: renderTimetable, focus: renderFocus, resources: renderResources, workspace: renderWorkspace, area:renderAreaDashboard }[state.view] || renderToday)();
+    $('#view-content').innerHTML = recoveryBanner() + ({ today: renderToday, calendar: renderCalendar, upcoming: renderUpcoming, all: renderAll, timetable: renderTimetable, focus: renderFocus, resources: renderResources, workspace: renderWorkspace, area:renderAreaDashboard }[state.view] || renderToday)();
     $('#breadcrumb-current').textContent = titles[state.view];
     document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === state.view));
     $('#spaces-nav').innerHTML = Object.entries(categories).map(([id, c]) => `<div class="space-item"><button data-category="${esc(id)}" class="${state.view==='area'&&state.activeArea===id?'selected':''}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span></button><button class="space-edit" data-edit-area="${esc(id)}" aria-label="Customize ${esc(c.name)}" title="Customize area">${ico('edit')}</button></div>`).join('');
@@ -488,18 +539,47 @@
   }
   function autoArrange() {
     const date = state.selectedDate;
-    const all = dailyTasks(date, false), untimed = all.filter(t => !t.time).sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]);
-    if (!untimed.length) return toast('All activities already have start times.');
-    const intervals = all.filter(t => t.time).map(t => [timeToMins(t.time), timeToMins(t.time) + Number(t.duration)]);
-    let cursor = 9 * 60, count = 0;
+    // Never alter recurring task templates: occurrence-specific planning belongs to Daily Compass.
+    const all = dailyTasks(date, false);
+    const untimed = all.filter(t => !t.time && t.repeat === 'none').sort((a, b) => (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1));
+    if (!untimed.length) return toast('No one-time unscheduled tasks to arrange. Recurring templates remain unchanged.');
+    const intervals = all.filter(t => DayframeDataSafety.validTime(t.time)).map(t => [timeToMins(t.time), timeToMins(t.time) + Number(t.duration)]);
+    for (const event of eventsOn(date)) intervals.push([timeToMins(event.time),timeToMins(event.time)+Number(event.duration)]);
+    for (const period of periodsOn(date)) intervals.push([timeToMins(period.time),timeToMins(period.time)+Number(period.duration)]);
+    let cursor = 9 * 60;
+    const proposal = [];
     for (const task of untimed) {
-      const length = Number(task.duration) || 30;
-      let slot = cursor;
-      while (slot + length <= 21 * 60 && intervals.some(([a,b]) => slot < b + 15 && slot + length + 15 > a)) slot += 15;
+      const length=Number(task.duration);
+      if (!Number.isFinite(length) || length < 5 || length > 240) continue;
+      let slot=cursor;
+      while (slot + length <= 21 * 60 && intervals.some(([a,b]) => slot < b + 15 && slot + length + 15 > a)) slot+=15;
       if (slot + length > 21 * 60) continue;
-      task.time = minsToTime(slot); intervals.push([slot, slot + length]); cursor = slot + length + 15; count++;
+      proposal.push({id:task.id, title:task.title,time:minsToTime(slot)});
+      intervals.push([slot,slot+length]); cursor=slot+length+15;
     }
-    save(); render(); toast(count ? `Assigned times to ${count} activit${count === 1 ? 'y' : 'ies'}.` : 'No free time slots found between 9 AM and 9 PM.');
+    if (!proposal.length) return toast('No open slots between 9 AM and 9 PM without crossing commitments.');
+    const preview=proposal.slice(0,5).map(p=>`${p.time}: ${p.title}`).join(' • ');
+    requestConfirmation('Review suggested times',
+      `${proposal.length} one-time task${proposal.length===1?'':'s'} will be scheduled around existing tasks, calendar events and timetable periods. Recurring tasks will not change. ${preview}${proposal.length>5?' …':''}. You can undo immediately afterward.`,
+      'Accept proposed times', () => {
+        const undo=[];
+        for (const entry of proposal) {
+          const t=state.tasks.find(t=>t.id===entry.id && t.repeat==='none' && !t.time);
+          if (t) { undo.push({id:t.id, before:t.time, after:entry.time}); t.time=entry.time; }
+        }
+        if (!undo.length) return;
+        if (!save()) return;
+        lastArrangeUndo=undo;render();toast(`Scheduled ${undo.length} task${undo.length===1?'':'s'}. Use Undo arrangement to revert.`);
+      });
+  }
+  function undoArrange() {
+    if (!lastArrangeUndo) return;
+    for (const entry of lastArrangeUndo) {
+      const t=state.tasks.find(t=>t.id===entry.id);
+      if (t && t.time===entry.after) t.time=entry.before;
+    }
+    if (!save()) return;
+    lastArrangeUndo=null;render();toast('Arrangement undone.');
   }
   function setView(view) {
     clearTaskSelection();
@@ -556,37 +636,31 @@
     }
   }
   function exportData() {
+    if (!window.confirm('Your backup contains personal tasks, schedules and notes as readable JSON. Keep the downloaded file private. Continue?')) return;
     const payload = JSON.stringify({ format: 'dayframe-backup', version: 3, exportedAt: new Date().toISOString(), settings: state.settings, areas: categories, hiddenAreas:[...hiddenAreas], tasks: state.tasks, events: state.events, timetable: state.timetable, focusLog: state.focusLog }, null, 2);
     const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' })); link.download = `dayframe-backup-${today()}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); toast('Backup downloaded.');
   }
   async function importData(file) {
     if (!file) return;
     try {
-      if (file.size > 5_000_000) throw Error('The file is too large.');
-      const data = JSON.parse(await file.text());
-      if (data.format !== 'dayframe-backup' || ![1,2,3].includes(data.version) || !Array.isArray(data.tasks) || data.tasks.length > 10000) throw Error('This is not a valid Dayframe backup.');
-      const importedHidden = new Set((Array.isArray(data.hiddenAreas) ? data.hiddenAreas : []).filter(id=>Object.hasOwn(defaultAreas,id)));
-      const loaded = Object.fromEntries(Object.entries(defaultAreas).filter(([id])=>!importedHidden.has(id)));
-      if (data.areas && typeof data.areas === 'object' && !Array.isArray(data.areas)) for (const [id, area] of Object.entries(data.areas)) if (!importedHidden.has(id) && /^[a-z0-9-]{1,70}$/.test(id) && area && typeof area.name === 'string' && area.name.length <= 32 && ['purple','orange','blue','green'].includes(area.color)) loaded[id] = {...area,goal:String(area.goal || '').slice(0,240)};
-      if (data.tasks.some(t => t?.category === 'cyber')) loaded.cyber = { name: 'Cybersecurity', color: 'purple' };
-      if (!Object.keys(loaded).length || !data.tasks.every(t => t && typeof t.id === 'string' && typeof t.title === 'string' && t.title.length <= 120 && loaded[t.category] && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDate))) throw Error('The backup contains invalid tasks or areas.');
-      if (data.events && (!Array.isArray(data.events) || data.events.length > 10000 || !data.events.every(e => e && typeof e.title === 'string' && e.title.length <= 120 && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && /^\d{2}:\d{2}$/.test(e.time)))) throw Error('The backup contains invalid events.');
-      if (data.timetable && (!Array.isArray(data.timetable) || data.timetable.length > 2000 || !data.timetable.every(p=>p && typeof p.id === 'string' && typeof p.subject === 'string' && p.subject.length <= 90 && Array.isArray(p.weekdays) && p.weekdays.length >= 1 && p.weekdays.every(n=>Number.isInteger(n) && n>=0 && n<=6) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(p.time || '') && Number.isInteger(Number(p.duration)) && Number(p.duration)>=15 && Number(p.duration)<=480))) throw Error('The backup contains invalid timetable periods.');
-      requestConfirmation('Replace your planner data?', 'This backup will overwrite the tasks, events, and settings currently in this browser. Export a backup first if you want to keep them.', 'Import backup', () => {
-        for (const id of Object.keys(categories)) if (!defaultAreas[id]) delete categories[id];
-        Object.assign(categories, loaded);
-        for (const id of Object.keys(categories)) if(!loaded[id])delete categories[id];
-        hiddenAreas.clear();for(const id of importedHidden)hiddenAreas.add(id);
-        state.tasks = data.tasks.map(t => ({ ...t, notes: String(t.notes || '').slice(0, 500), time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '', duration: Number(t.duration)>=5 && Number(t.duration)<=240 ? Number(t.duration) : 30, priority: priorityRank[t.priority] !== undefined ? t.priority : 'medium', repeat: ['daily','weekly'].includes(t.repeat) ? t.repeat : 'none', reminder: [-1,0,5,10,30].includes(Number(t.reminder)) ? Number(t.reminder) : -1, completedDates: Array.isArray(t.completedDates) ? t.completedDates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)) : [] }));
-        state.events = Array.isArray(data.events) ? data.events.map(e => ({ id:String(e.id || uid()), title:e.title.slice(0,120), date:e.date, time:e.time, duration:Math.min(720, Math.max(5,Number(e.duration)||60)), reminder:Number(e.reminder) || 0, location:String(e.location || '').slice(0,180) })) : [];
-        state.timetable = Array.isArray(data.timetable) ? data.timetable.map(p=>({id:String(p.id),subject:p.subject.slice(0,90),weekdays:[...new Set(p.weekdays)].sort((a,b)=>a-b),time:p.time,duration:Number(p.duration),location:String(p.location || '').slice(0,90),color:['purple','orange','blue','green'].includes(p.color)?p.color:'blue',showInDay:p.showInDay !== false})) : [];
-        state.settings = { name: String(data.settings?.name || '').slice(0, 40), clock: data.settings?.clock === '24' ? '24' : '12' };
-        state.focusLog = Array.isArray(data.focusLog) ? data.focusLog.filter(s => s && /^\d{4}-\d{2}-\d{2}$/.test(s.date) && Number.isFinite(s.minutes)).slice(-5000) : [];
-        state.activeArea=Object.keys(categories)[0];state.category='all';clearTaskSelection();
-        save(); closeSettings(); render(); toast('Your backup was imported.');
-      });
-    } catch (error) { toast(error.message || 'Could not read backup.'); }
-    $('#import-file').value = '';
+      if (file.size > 5_000_000) throw Error('The backup file is too large.');
+      const parsed=JSON.parse(await file.text());
+      const data=DayframeDataSafety.normalizeImport(parsed);
+      if (safeStore.issues.length) throw Error('Resolve the damaged browser data first. Download a raw recovery backup.');
+      requestConfirmation('Replace your planner data?',
+        `This import contains ${data.tasks.length} tasks, ${data.events.length} events and ${data.timetable.length} timetable periods. It will replace current planner data in this browser. Export a backup before accepting; a failed storage operation will be rolled back.`,
+        'Import backup', () => {
+          for (const key of Object.keys(categories)) delete categories[key];
+          Object.assign(categories,data.areas);
+          hiddenAreas.clear();for(const id of data.hiddenAreas)hiddenAreas.add(id);
+          state.tasks=data.tasks;state.events=data.events;state.timetable=data.timetable;
+          state.settings=data.settings;state.focusLog=data.focusLog;
+          state.activeArea=Object.keys(categories)[0];state.category='all';clearTaskSelection();
+          if (!save()) return;
+          closeSettings();render();toast('Your backup was imported.');
+        });
+    } catch(error) { toast(error.message || 'Could not read the backup.'); }
+    $('#import-file').value='';
   }
   document.addEventListener('click', (event) => {
     const t = event.target.closest('button, a[data-template]'); if (!t) return;
@@ -637,6 +711,15 @@
     if (t.dataset.toggle) { toggleTask(t.dataset.toggle, t.dataset.date || today()); return; }
     if (t.dataset.template) { event.preventDefault(); addTemplate(t.dataset.template); return; }
     if (t.dataset.autoPlan) { autoArrange(); return; }
+    if (t.dataset.undoArrange) { undoArrange(); return; }
+    if (t.dataset.exportRecovery) { downloadRecovery(); return; }
+    if (t.dataset.resetInvalid) {
+      if (!rawRecoveryExported) return toast('Download raw recovery data before discarding damaged records.');
+      requestConfirmation('Discard unreadable saved records?', 'The damaged browser records will be permanently deleted. Your downloaded recovery JSON is the only remaining copy. No other records will be intentionally removed.', 'Discard damaged records', () => {
+        if (!safeStore.discardInvalid()) return toast('Could not discard damaged records. Please keep the recovery backup.');
+        location.reload();
+      });return;
+    }
     if (t.dataset.pickDate) { const pick = $('#date-picker-inline'); if (pick) { try { pick.showPicker(); } catch { pick.focus(); pick.click(); } } return; }
     if (t.dataset.timerPreset) { const n = Number(t.dataset.timerPreset); state.focus.duration = n * 60; state.focus.remaining = n * 60; render(); return; }
   });
@@ -778,5 +861,6 @@
   });
   setInterval(checkReminders,30000);
   render();
+  appReady=true;
   checkReminders();
 })();

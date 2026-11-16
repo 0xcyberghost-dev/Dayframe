@@ -42,12 +42,25 @@
   };
   function createStore(storage) {
     const issues = [];
+    let trackedRaw = null;
+    let conflict = false;
     const reportIssue = (key) => { if (!issues.includes(key)) issues.push(key); };
+    // Optimistic guard against a second tab overwriting data that changed after load.
+    function snapshot() {
+      const values = Object.create(null);
+      for (const key of DATA_KEYS) values[key] = storage.getItem(key);
+      return values;
+    }
+    const changedSinceRead = (current) => trackedRaw !== null &&
+      DATA_KEYS.some(key => current[key] !== trackedRaw[key]);
     function has(key) { try { return storage.getItem(key) !== null; } catch { reportIssue(key); return true; } }
     function recover() {
       let raw;
       try { raw = storage.getItem(JOURNAL_KEY); } catch { reportIssue(JOURNAL_KEY); return false; }
-      if (raw === null) return true;
+      if (raw === null) {
+        try { trackedRaw = snapshot(); return true; }
+        catch { reportIssue(JOURNAL_KEY); return false; }
+      }
       try {
         const journal = JSON.parse(raw);
         if (!plain(journal) || !plain(journal.before) || !Object.keys(journal.before).every(key => DATA_KEYS.includes(key))) throw Error('Unrecognized recovery journal');
@@ -58,6 +71,7 @@
           if (value === null) storage.removeItem(key); else storage.setItem(key, value);
         }
         storage.removeItem(JOURNAL_KEY);
+        trackedRaw = snapshot();
         return true;
       } catch { reportIssue(JOURNAL_KEY); return false; }
     }
@@ -69,12 +83,15 @@
       catch { reportIssue(key); return fallback; }
     }
     function write(values) {
-      if (issues.length) return false;
+      if (issues.length || conflict) return false;
       const keys = Object.keys(values);
       if (!keys.length || !keys.every(key=>DATA_KEYS.includes(key))) return false;
       const before = {};
       try {
-        for (const key of keys) before[key] = storage.getItem(key);
+        const current = snapshot();
+        if (changedSinceRead(current)) { conflict = true; return false; }
+        if (trackedRaw === null) trackedRaw = current;
+        for (const key of keys) before[key] = current[key];
         const after = {};
         for (const key of keys) {
           after[key] = JSON.stringify(values[key]);
@@ -85,6 +102,7 @@
         try {
           for (const key of keys) storage.setItem(key,after[key]);
           storage.removeItem(JOURNAL_KEY);
+          trackedRaw = Object.assign(Object.create(null), current, after);
           return true;
         } catch {
           // Best-effort rollback. If it fails, the journal remains for next startup.
@@ -106,11 +124,39 @@
       return data;
     }
     function discardInvalid() {
-      // Explicit user action only: never silently discard damaged records.
-      if (!issues.length || issues.includes(JOURNAL_KEY)) return false;
-      try { for (const key of issues) storage.removeItem(key); issues.length=0; return true; } catch { return false; }
+      // Explicit user action only. Journal deletion as well, so a failed erase
+      // cannot leave partially deleted user records behind.
+      if (!issues.length || issues.includes(JOURNAL_KEY) || conflict ||
+          !issues.every(key => DATA_KEYS.includes(key))) return false;
+      const keys = [...issues];
+      const before = {};
+      try {
+        const current = snapshot();
+        if (changedSinceRead(current)) { conflict = true; return false; }
+        for (const key of keys) before[key] = current[key];
+        storage.setItem(JOURNAL_KEY, JSON.stringify({version:1,before}));
+        try {
+          for (const key of keys) storage.removeItem(key);
+          storage.removeItem(JOURNAL_KEY);
+          trackedRaw = Object.assign(Object.create(null), current);
+          for (const key of keys) trackedRaw[key] = null;
+          issues.length = 0;
+          return true;
+        } catch {
+          let restored = true;
+          for (const key of keys) {
+            try { if (before[key] === null) storage.removeItem(key);
+              else storage.setItem(key, before[key]); }
+            catch { restored = false; }
+          }
+          if (restored) { try { storage.removeItem(JOURNAL_KEY); } catch { reportIssue(JOURNAL_KEY); } }
+          else reportIssue(JOURNAL_KEY);
+          return false;
+        }
+      } catch { return false; }
     }
-    return {issues,has,recover,read,write,exportRaw,discardInvalid};
+    return {issues,has,recover,read,write,exportRaw,discardInvalid,
+      get conflict() { return conflict; }};
   }
   function normalizeImport(data) {
     if (!plain(data) || data.format !== 'dayframe-backup' || ![1,2,3].includes(data.version)) throw Error('Not a recognized Dayframe backup.');

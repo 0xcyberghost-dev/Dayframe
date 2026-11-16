@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f6f7f8" />
+  <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
+  <title>Dayframe — Your daily command center</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.6 2.6L16 9"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5zM4 17.5A2.5 2.5 0 0 1 6.5 15H20"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 20 5v6c0 5-3 8.5-8 11-5-2.5-8-6-8-11V5z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.5 2.3 2 1 2.1-1.1 2.8 2.8-1.1 2.1 1 2 .7.2v4l-1.7.4-1 2 1.1 2.1-2.8 2.8-2.1-1.1-2 1-.5 1.5h-4l-.5-1.5-2-1-2.1 1.1-2.8-2.8 1.1-2.1-1-2L2 14v-4l1.6-.4 1-2-1.1-2.1 2.8-2.8 2.1 1.1 2-1z"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M13 5h6v6M19 5l-9 9"/><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 17v3h16v-3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zM19 17l.7 2.3L22 20l-2.3.7L19 23l-.7-2.3L16 20l2.3-.7z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 20 4.7-1 10.7-10.7a2 2 0 0 0-2.8-2.8L5.9 16.2zM14 7l3 3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 8-3 8-3 10h18c0-2-3-2-3-10M10 21h4"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20 5a5 5 0 0 0-7 0l-1 1-1-1a5 5 0 0 0-7 7l8 9 8-9a5 5 0 0 0 0-7z"/></symbol>
+    <symbol id="i-school" viewBox="0 0 24 24"><path d="m2 10 10-6 10 6-10 6zM6 12v6c4 3 8 3 12 0v-6M22 10v7"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  </svg>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><div class="brand-mark"><span></span><span></span><span></span><span></span></div><span>dayframe<span class="brand-dot">.</span></span></div>
+      <div class="sidebar-section-label">WORKSPACE</div>
+      <nav class="nav" id="primary-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="today"><svg><use href="#i-grid"/></svg><span>My day</span></button>
+        <button class="nav-item" data-view="calendar"><svg><use href="#i-calendar"/></svg><span>Calendar</span></button>
+        <button class="nav-item" data-view="upcoming"><svg><use href="#i-calendar"/></svg><span>Upcoming</span></button>
+        <button class="nav-item" data-view="all"><svg><use href="#i-check-circle"/></svg><span>All tasks</span></button>
+        <button class="nav-item" data-view="timetable"><svg><use href="#i-school"/></svg><span>Timetable</span></button>
+        <button class="nav-item" data-view="focus"><svg><use href="#i-clock"/></svg><span>Focus studio</span></button>
+        <button class="nav-item" data-view="resources"><svg><use href="#i-book"/></svg><span>Explore & learn</span></button>
+      </nav>
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-section-label with-action">MY AREAS <button id="add-area" class="area-add" aria-label="Add a custom area">+</button></div>
+      <nav class="spaces" id="spaces-nav" aria-label="Your customizable areas"></nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-tip"><div class="tip-icon"><svg><use href="#i-sparkles"/></svg></div><strong>Your life, your rhythm.</strong><p>Plan what matters to you. Every day can be different.</p></div>
+        <button id="settings-btn" class="settings-btn"><svg><use href="#i-settings"/></svg><span>Preferences & data</span></button>
+        <button class="profile" id="profile-btn" type="button" data-view="workspace" aria-label="Open your workspace"><div class="avatar" id="avatar">Y</div><div class="profile-copy"><strong id="profile-name">Your workspace</strong><span>View workspace</span></div><svg class="profile-chevron"><use href="#i-chevron"/></svg></button>
+      </div>
+    </aside>
+    <div class="main-shell">
+      <header class="topbar">
+        <div class="topbar-left"><button id="mobile-menu" class="icon-button mobile-menu" aria-label="Open navigation"><svg><use href="#i-menu"/></svg></button><span class="breadcrumb">Workspace</span><span class="breadcrumb-slash">/</span><strong id="breadcrumb-current">My day</strong></div>
+        <div class="topbar-actions"><span class="timezone-badge" id="timezone-badge"></span><div class="topbar-search"><svg><use href="#i-search"/></svg><input id="global-search" aria-label="Search tasks" placeholder="Search your tasks..." autocomplete="off" /><kbd>/</kbd></div><button class="primary-button top-add" id="add-task-top"><svg><use href="#i-plus"/></svg>New task</button></div>
+      </header>
+      <main id="view-content" class="view-content" tabindex="-1"></main>
+    </div>
+  </div>
+  <div id="mobile-overlay" class="mobile-overlay" hidden></div>
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head"><div><div class="eyebrow">YOUR WORKSPACE</div><h2 id="modal-title">Create a task</h2></div><button class="icon-button" id="close-modal" aria-label="Close dialog"><svg><use href="#i-close"/></svg></button></div>
+      <form id="task-form" class="task-form">
+        <input type="hidden" name="id" />
+        <label>What needs to get done?<input name="title" placeholder="e.g. Finish the SQL injection lab" maxlength="120" required autofocus /></label>
+        <div class="form-grid"><label>Area<select name="category" id="task-category"></select></label><label>Priority<select name="priority"><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select></label></div>
+        <div class="form-grid"><label>Date<input name="dueDate" type="date" required /></label><label>Start time <span class="muted">(optional)</span><input name="time" type="time" /></label></div>
+        <div class="form-grid"><label>Duration (minutes)<input name="duration" type="number" min="5" max="240" step="5" value="30" required /></label><label>Repeat<select name="repeat"><option value="none">Does not repeat</option><option value="daily">Every day</option><option value="weekly">Every week</option></select></label></div>
+        <label>Reminder<select name="reminder"><option value="-1">No reminder</option><option value="0">At start time</option><option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option></select></label>
+        <label>Notes <span class="muted">(optional)</span><textarea name="notes" rows="3" maxlength="500" placeholder="A quick note, checklist, or resource URL..."></textarea></label>
+        <div class="modal-actions"><button class="quiet-button" type="button" id="cancel-task">Cancel</button><button class="primary-button" type="submit">Save task <svg><use href="#i-arrow"/></svg></button></div>
+      </form>
+    </div>
+  </div>
+  <div id="event-backdrop" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="event-title">
+      <div class="modal-head"><div><div class="eyebrow">MARK THE MOMENT</div><h2 id="event-title">Add a calendar event</h2></div><button class="icon-button" id="close-event" aria-label="Close event"><svg><use href="#i-close"/></svg></button></div>
+      <form id="event-form" class="task-form">
+        <input type="hidden" name="id" />
+        <label>Event title<input name="title" maxlength="120" required placeholder="e.g. Study group, appointment, or family event" /></label>
+        <div class="form-grid"><label>Date<input name="date" type="date" required /></label><label>Start time<input name="time" type="time" required /></label></div>
+        <div class="form-grid"><label>Duration (minutes)<input name="duration" type="number" min="5" max="720" step="5" value="60" required /></label><label>Remind me<select name="reminder"><option value="-1">No reminder</option><option value="0">At start</option><option value="10" selected>10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label></div>
+        <label>Location or video link <span class="muted">(optional)</span><input name="location" maxlength="180" placeholder="Place, room, or meeting link" /></label>
+        <div class="modal-actions"><button type="button" class="quiet-button" id="cancel-event">Cancel</button><button type="submit" class="primary-button">Save event</button></div>
+      </form>
+    </div>
+  </div>
+  <div id="timetable-backdrop" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="timetable-entry-title">
+      <div class="modal-head"><div><div class="eyebrow">BUILD YOUR WEEKLY SCHEDULE</div><h2 id="timetable-entry-title">Add a class or activity</h2></div><button class="icon-button" id="close-timetable" type="button" aria-label="Close timetable editor"><svg><use href="#i-close"/></svg></button></div>
+      <form id="timetable-form" class="task-form">
+        <input type="hidden" name="id" />
+        <label>Subject or activity<input name="subject" maxlength="90" required placeholder="e.g. Mathematics, French, Team meeting" /></label>
+        <fieldset class="timetable-days"><legend>Repeat on these days</legend><div class="timetable-day-options"><label><input type="checkbox" name="weekday" value="0" /> Mon</label><label><input type="checkbox" name="weekday" value="1" /> Tue</label><label><input type="checkbox" name="weekday" value="2" /> Wed</label><label><input type="checkbox" name="weekday" value="3" /> Thu</label><label><input type="checkbox" name="weekday" value="4" /> Fri</label><label><input type="checkbox" name="weekday" value="5" /> Sat</label><label><input type="checkbox" name="weekday" value="6" /> Sun</label></div><small id="timetable-day-error" class="timetable-day-error" hidden>Choose at least one day.</small></fieldset>
+        <div class="form-grid"><label>Start time<input name="time" type="time" value="09:00" required /></label><label>Period length (minutes)<input name="duration" type="number" min="15" max="480" step="5" value="60" required /></label></div>
+        <div class="form-grid"><label>Room or location <span class="muted">(optional)</span><input name="location" maxlength="90" placeholder="e.g. Room B2" /></label><label>Color<select name="color"><option value="blue">Sky blue</option><option value="purple">Lavender</option><option value="orange">Peach</option><option value="green">Mint</option></select></label></div>
+        <label class="timetable-share"><input type="checkbox" name="showInDay" checked /><span><strong>Show in My Day</strong><small>Display this period alongside your daily plan without turning it into a to-do task.</small></span></label>
+        <div class="modal-actions"><button id="delete-timetable" class="quiet-button" type="button" hidden>Delete period</button><button id="cancel-timetable" class="quiet-button" type="button">Cancel</button><button class="primary-button" type="submit">Save period</button></div>
+      </form>
+    </div>
+  </div>
+  <div id="area-backdrop" class="modal-backdrop" hidden>
+    <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="area-title">
+      <div class="modal-head"><div><div class="eyebrow">MAKE ROOM FOR WHAT MATTERS</div><h2 id="area-title">Create an area</h2></div><button class="icon-button" id="close-area" aria-label="Close area dialog"><svg><use href="#i-close"/></svg></button></div>
+      <form id="area-form" class="task-form"><input type="hidden" name="id" /><label>Area name<input name="name" maxlength="32" placeholder="e.g. University, Music, Freelancing" required /></label><label>What would you like to achieve here? <span class="muted">(optional)</span><textarea name="goal" maxlength="240" rows="2" placeholder="e.g. Keep on top of assignments and exam revision"></textarea></label><label>Color<select name="color"><option value="purple">Lavender</option><option value="orange">Peach</option><option value="blue">Sky blue</option><option value="green">Mint</option></select></label><div class="modal-actions"><button class="quiet-button" type="button" id="delete-area" hidden>Delete area</button><button class="quiet-button" type="button" id="cancel-area">Cancel</button><button class="primary-button" type="submit" id="save-area">Create area</button></div></form>
+    </div>
+  </div>
+  <div id="settings-backdrop" class="modal-backdrop" hidden>
+    <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-head"><div><div class="eyebrow">MAKE IT YOURS</div><h2 id="settings-title">Preferences & data</h2></div><button class="icon-button" id="close-settings" aria-label="Close preferences"><svg><use href="#i-close"/></svg></button></div>
+      <form id="settings-form" class="task-form">
+        <label>Your name<input name="name" maxlength="40" placeholder="What should we call you?" /></label>
+        <label>Clock format<select name="clock"><option value="12">12-hour (3:30 PM)</option><option value="24">24-hour (15:30)</option></select></label>
+        <div class="settings-note"><svg><use href="#i-globe"/></svg><div><strong>Your local time zone</strong><p id="settings-timezone"></p></div></div>
+        <div class="modal-actions"><button class="quiet-button" type="button" id="cancel-settings">Cancel</button><button class="primary-button" type="submit">Save preferences</button></div>
+      </form>
+      <div class="data-section"><h3>Reminders in this browser</h3><p>Enable optional notifications for tasks and events while Dayframe is open. Background reminders and email/calendar synchronization are not yet available.</p><button id="enable-reminders" class="outline-button" type="button"><svg><use href="#i-bell"/></svg>Enable browser reminders</button><p id="reminder-status" class="compact-info"></p></div>
+      <div class="data-section"><h3>Connected accounts <span class="small-badge">PLANNED</span></h3><p>Future opt-in connections can help discover events in your email and calendar. No inbox or cloud drive is being read by this version.</p><div class="connection-pills"><span><svg><use href="#i-mail"/></svg> Email</span><span><svg><use href="#i-calendar"/></svg> Calendar</span><span><svg><use href="#i-book"/></svg> Drive</span></div></div>
+      <div class="data-section"><h3>Your data stays with you</h3><p>Tasks, timetable periods, and events are saved in this browser, not in an online account. Export a backup before clearing browser data or switching devices.</p><div class="data-actions"><button id="export-data" class="outline-button"><svg><use href="#i-download"/></svg>Export backup</button><button id="import-data" class="outline-button"><svg><use href="#i-upload"/></svg>Import backup</button><input id="import-file" type="file" accept="application/json,.json" hidden /></div></div>
+    </div>
+  </div>
+  <div id="confirmation-backdrop" class="modal-backdrop" hidden>
+    <div class="modal confirmation-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <div class="confirm-symbol"><svg><use href="#i-trash"/></svg></div>
+      <h2 id="confirm-title">Delete this task?</h2>
+      <p id="confirm-message">This action cannot be undone.</p>
+      <div id="area-move-wrap" class="area-move-wrap" hidden><label for="area-move-target">Move this area's tasks to</label><select id="area-move-target"></select></div>
+      <div class="modal-actions"><button type="button" class="quiet-button" id="confirm-cancel">Keep it</button><button type="button" class="danger-button" id="confirm-proceed">Delete task</button></div>
+    </div>
+  </div>
+  <div id="resource-backdrop" class="modal-backdrop" hidden>
+    <div class="modal resource-modal" role="dialog" aria-modal="true" aria-labelledby="resource-title" aria-describedby="resource-subtitle">
+      <div class="modal-head"><div><div class="eyebrow">FIND WHAT WORKS FOR YOU</div><h2 id="resource-title">Choose a learning platform</h2></div><button class="icon-button" id="close-resource" type="button" aria-label="Close resource options"><svg><use href="#i-close"/></svg></button></div>
+      <p id="resource-subtitle" class="resource-intro">Pick a website that matches your learning style.</p>
+      <div id="resource-options" class="resource-options"></div>
+      <div class="resource-modal-footer"><span>Websites open in a new tab so you can compare them.</span><a id="resource-more-link" class="resource-more-link" href="https://www.google.com/" target="_blank" rel="noopener noreferrer">Search more websites <svg><use href="#i-external"/></svg></a><button type="button" id="resource-done" class="quiet-button">Done</button></div>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js" defer></script>
+</body>
+</html>

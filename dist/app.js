@@ -1,0 +1,782 @@
+(() => {
+  'use strict';
+  const STORE_KEY = 'dayframe.tasks.v1';
+  const SETTINGS_KEY = 'dayframe.settings.v1';
+  const FOCUS_KEY = 'dayframe.focus.v1';
+  const AREAS_KEY = 'dayframe.areas.v2';
+  const HIDDEN_AREAS_KEY = 'dayframe.hiddenAreas.v1';
+  const EVENTS_KEY = 'dayframe.events.v2';
+  const TIMETABLE_KEY = 'dayframe.timetable.v1';
+  const MIGRATION_KEY = 'dayframe.generalized.v2';
+  const defaultAreas = {
+    learning: { name: 'Learning', short: 'Learning', color: 'orange' },
+    work: { name: 'Work & projects', short: 'Work', color: 'blue' },
+    personal: { name: 'Personal', short: 'Personal', color: 'purple' },
+    wellness: { name: 'Wellbeing', short: 'Wellbeing', color: 'green' }
+  };
+  const resourceCatalog = [
+    { id:'language', icon:'globe', color:'green', title:'Language learning', desc:'Practice a new language in small, repeatable sessions.', label:'Explore lessons', search:'best language learning resources and courses', options:[
+      {name:'Duolingo',style:'Short lessons',description:'Bite-sized language exercises that fit into a daily routine.',url:'https://www.duolingo.com/'},
+      {name:'Busuu',style:'Structured lessons',description:'Guided lessons and language practice focused on communication.',url:'https://www.busuu.com/'},
+      {name:'Language Transfer',style:'Audio learning',description:'Listen, think, and answer aloud through audio language courses.',url:'https://www.languagetransfer.org/courses'},
+      {name:'Memrise',style:'Vocabulary',description:'Learn words and phrases with listening and vocabulary activities.',url:'https://www.memrise.com/'}
+    ]},
+    { id:'school',icon:'school',color:'blue',title:'School & university',desc:'Work through subjects, tutorials, and self-paced lessons.',label:'Browse study platforms',search:'online school university courses study resources',options:[
+      {name:'Khan Academy',style:'Guided practice',description:'Subject lessons and practice for school-level learning.',url:'https://www.khanacademy.org/'},
+      {name:'MIT OpenCourseWare',style:'University materials',description:'Lecture notes, readings, and course materials from MIT.',url:'https://ocw.mit.edu/'},
+      {name:'OpenStax',style:'Textbooks',description:'Open educational textbooks across many subjects.',url:'https://openstax.org/subjects'},
+      {name:'edX',style:'Online courses',description:'Browse courses offered by universities and learning institutions.',url:'https://www.edx.org/'},
+      {name:'OpenLearn',style:'Self-paced courses',description:'Explore short courses and learning materials from The Open University.',url:'https://www.open.edu/openlearn/'}
+    ]},
+    { id:'academic',icon:'search',color:'orange',title:'Academic research',desc:'Find papers and articles related to a topic you are studying.',label:'Compare research sources',search:'academic papers scholarly articles search engines',options:[
+      {name:'Google Scholar',style:'Scholarly search',description:'Search across academic articles, books, and citations.',url:'https://scholar.google.com/'},
+      {name:'Semantic Scholar',style:'Research discovery',description:'Explore scientific papers and citation relationships.',url:'https://www.semanticscholar.org/'},
+      {name:'DOAJ',style:'Open-access journals',description:'Browse peer-reviewed open-access journals.',url:'https://doaj.org/'},
+      {name:'arXiv',style:'Research preprints',description:'Find preprints in science, mathematics, and computing.',url:'https://arxiv.org/'},
+      {name:'CORE',style:'Open-access papers',description:'Discover research papers available through open-access repositories.',url:'https://core.ac.uk/'}
+    ]},
+    { id:'wellness',icon:'heart',color:'green',title:'Movement & wellbeing',desc:'Create a little room for exercise, stretches, and healthy habits.',label:'See activity resources',search:'beginner movement stretching fitness exercise videos',options:[
+      {name:'NHS Exercise',style:'Guides & videos',description:'Movement guidance, walking ideas, and exercise videos.',url:'https://www.nhs.uk/live-well/exercise/'},
+      {name:'ACE Exercise Library',style:'Exercise reference',description:'Look up movements and exercise techniques.',url:'https://www.acefitness.org/resources/everyone/exercise-library/'},
+      {name:'CDC Physical Activity',style:'Health guidance',description:'Read public-health information about being physically active.',url:'https://www.cdc.gov/physical-activity-basics/'},
+      {name:'Yoga With Adriene',style:'Video practice',description:'Explore yoga videos and gentle movement routines.',url:'https://yogawithadriene.com/'}
+    ]},
+    { id:'web',icon:'book',color:'blue',title:'Web development',desc:'Research the web platform, JavaScript, browsers, and APIs.',label:'Choose a coding resource',search:'learn web development courses HTML CSS JavaScript',options:[
+      {name:'MDN Web Docs',style:'Documentation',description:'Clear guides and references for the web platform.',url:'https://developer.mozilla.org/en-US/docs/Learn_web_development'},
+      {name:'freeCodeCamp',style:'Hands-on lessons',description:'Practice coding through structured exercises and projects.',url:'https://www.freecodecamp.org/learn/'},
+      {name:'The Odin Project',style:'Project-based path',description:'Follow a full-stack curriculum built around projects.',url:'https://www.theodinproject.com/paths'},
+      {name:'web.dev',style:'Web platform courses',description:'Study modern web development and performance topics.',url:'https://web.dev/learn'},
+      {name:'W3Schools',style:'Quick tutorials',description:'Review examples and introductory web tutorials.',url:'https://www.w3schools.com/'}
+    ]},
+    { id:'discovery',icon:'clock',color:'orange',title:'Focused research',desc:'Make a specific question part of your schedule, then explore it.',label:'Find research websites',search:'general reference sources books archives research',options:[
+      {name:'Wikipedia',style:'Starting overview',description:'Get background and follow references to investigate further.',url:'https://www.wikipedia.org/'},
+      {name:'Internet Archive',style:'Digital archive',description:'Explore digitized books, media, and historical materials.',url:'https://archive.org/'},
+      {name:'Britannica',style:'Encyclopedia',description:'Read edited overviews of topics, people, and events.',url:'https://www.britannica.com/'},
+      {name:'Project Gutenberg',style:'Digital books',description:'Find a large collection of older public-domain books.',url:'https://www.gutenberg.org/'},
+      {name:'Google Books',style:'Book discovery',description:'Search within and discover books on your topic.',url:'https://books.google.com/'}
+    ]},
+    { id:'cyber',icon:'shield',color:'',title:'Cybersecurity practice',desc:'Practice safely in authorized, guided security learning labs.',label:'Compare training labs',search:'authorized cybersecurity training labs web security practice',options:[
+      {name:'PortSwigger Web Security Academy',style:'Interactive web labs',description:'Guided web security lessons and deliberately vulnerable labs.',url:'https://portswigger.net/web-security'},
+      {name:'TryHackMe',style:'Learning paths',description:'Hands-on security rooms and structured learning content.',url:'https://tryhackme.com/'},
+      {name:'CyLab Security Academy',style:'Security challenges',description:'Educational security exercises from the team behind picoCTF.',url:'https://www.picoctf.org/'},
+      {name:'OWASP WebGoat',style:'Local training app',description:'An intentionally insecure app for authorized learning exercises.',url:'https://owasp.org/www-project-webgoat/'}
+    ]}
+  ];
+  const categories = { ...defaultAreas };
+  const priorityRank = { high: 0, medium: 1, low: 2 };
+  const $ = (selector) => document.querySelector(selector);
+  const esc = (text) => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const ico = (name, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const uid = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const fmtDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const parseDate = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+  const today = () => fmtDate(new Date());
+  const addDays = (iso, days) => { const d = parseDate(iso); d.setDate(d.getDate() + days); return fmtDate(d); };
+  const dateLabel = (iso, options = { weekday: 'long', month: 'long', day: 'numeric' }) => parseDate(iso).toLocaleDateString(undefined, options);
+  const hours = (minutes) => minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`;
+  const timeToMins = (time) => { const [h, m] = String(time || '00:00').split(':').map(Number); return h * 60 + m; };
+  const minsToTime = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+  const loadJSON = (key, fallback) => { try { const value = JSON.parse(localStorage.getItem(key)); return value == null ? fallback : value; } catch { return fallback; } };
+  const hiddenAreas = new Set((Array.isArray(loadJSON(HIDDEN_AREAS_KEY, [])) ? loadJSON(HIDDEN_AREAS_KEY, []) : []).filter(id=>Object.hasOwn(defaultAreas,id)));
+  for(const id of hiddenAreas) delete categories[id];
+  const savedAreas = loadJSON(AREAS_KEY, {});
+  if (savedAreas && typeof savedAreas === 'object' && !Array.isArray(savedAreas)) {
+    for (const [id, area] of Object.entries(savedAreas)) if (!hiddenAreas.has(id) && /^[a-z0-9-]{1,70}$/.test(id) && area && typeof area.name === 'string' && area.name.length <= 32 && ['purple','orange','blue','green'].includes(area.color)) categories[id] = {...area,goal:String(area.goal || '').slice(0,240)};
+  }
+  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state.tasks)); localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); localStorage.setItem(FOCUS_KEY, JSON.stringify(state.focusLog)); localStorage.setItem(AREAS_KEY, JSON.stringify(categories)); localStorage.setItem(HIDDEN_AREAS_KEY,JSON.stringify([...hiddenAreas])); localStorage.setItem(EVENTS_KEY, JSON.stringify(state.events)); localStorage.setItem(TIMETABLE_KEY, JSON.stringify(state.timetable)); } catch { toast('Storage is unavailable. Please export a backup.'); } };
+  const makeTask = (title, category, at, duration, priority = 'medium', repeat = 'none', notes = '') => ({ id: uid(), title, category, dueDate: today(), time: at, duration, priority, repeat, notes, reminder: -1, completed: false, completedDates: [] });
+  const sample = () => [
+    makeTask('Choose my top three priorities', 'personal', '08:30', 15, 'low'),
+    makeTask('Make progress on an important project', 'work', '10:00', 50, 'high'),
+    makeTask('Study a topic and capture key notes', 'learning', '12:00', 30, 'medium'),
+    makeTask('Stretch, walk, or move a little', 'wellness', '17:30', 20, 'medium', 'daily'),
+    makeTask('Evening reflection and reset', 'personal', '20:30', 15, 'low', 'daily')
+  ];
+  const firstRun = localStorage.getItem(STORE_KEY) === null;
+  const loadedTasks = loadJSON(STORE_KEY, null);
+  const state = {
+    tasks: Array.isArray(loadedTasks) ? loadedTasks : sample(),
+    settings: { name: '', clock: '12', ...loadJSON(SETTINGS_KEY, {}) },
+    focusLog: Array.isArray(loadJSON(FOCUS_KEY, [])) ? loadJSON(FOCUS_KEY, []) : [],
+    events: Array.isArray(loadJSON(EVENTS_KEY, [])) ? loadJSON(EVENTS_KEY, []) : [],
+    timetable: Array.isArray(loadJSON(TIMETABLE_KEY, [])) ? loadJSON(TIMETABLE_KEY, []).filter(p => p && typeof p.id === 'string' && typeof p.subject === 'string' && Array.isArray(p.weekdays) && p.weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && /^\d{2}:\d{2}$/.test(p.time || '') && Number(p.duration) >= 15 && Number(p.duration) <= 480) : [],
+    view: 'today', selectedDate: today(), calendarMonth: today().slice(0, 7), category: 'all', activeArea:Object.keys(categories)[0] || 'personal', search: '',
+    focus: { duration: 25 * 60, remaining: 25 * 60, running: false, deadline: 0, linkedTaskId: '' }
+  };
+  // Temporary UI selection; never confused with completion or persisted.
+  const selectedTaskIds = new Set();
+  let selectingTasks = false;
+  // Keep real user-created tasks and past completion data while neutralizing the old sample content.
+  if (!firstRun && !localStorage.getItem(MIGRATION_KEY)) {
+    for (const t of state.tasks) {
+      if (t.title === 'Complete one web security lab') Object.assign(t, { title: 'Make progress on an important project', category: 'work', notes: '', duration: 50 });
+      if (t.title === 'Research a security concept and write notes') Object.assign(t, { title: 'Study a topic and capture key notes', category: 'learning', duration: 30 });
+      if (t.title === 'Language practice — 30 minutes') Object.assign(t, { title: 'Language practice — 20 minutes', duration: 20 });
+    }
+    localStorage.setItem(MIGRATION_KEY, '1');
+  }
+  if (state.tasks.some(t => t.category === 'cyber') && !categories.cyber) categories.cyber = { name: 'Cybersecurity', short: 'Cybersecurity', color: 'purple' };
+  if (firstRun) save();
+  else save();
+  let toastHandle = null;
+  let timerHandle = null;
+
+  function toast(message) {
+    const el = $('#toast'); el.textContent = message; el.classList.add('show');
+    clearTimeout(toastHandle); toastHandle = setTimeout(() => el.classList.remove('show'), 3100);
+  }
+  function isDone(task, date) { return task.repeat === 'daily' || task.repeat === 'weekly' ? (task.completedDates || []).includes(date) : !!task.completed; }
+  function occurs(task, date) { return task.repeat === 'daily' ? task.dueDate <= date : task.repeat === 'weekly' ? task.dueDate <= date && parseDate(task.dueDate).getDay() === parseDate(date).getDay() : task.dueDate === date; }
+  function dailyTasks(date, filtered = true) {
+    return state.tasks.filter(t => occurs(t, date) && (!filtered || state.category === 'all' || t.category === state.category) && (!filtered || !state.search || `${t.title} ${t.notes || ''} ${categories[t.category]?.name || ''}`.toLowerCase().includes(state.search.toLowerCase()))).sort((a, b) => {
+      if (!!a.time !== !!b.time) return a.time ? -1 : 1;
+      if (a.time && b.time && a.time !== b.time) return a.time.localeCompare(b.time);
+      return (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1);
+    });
+  }
+  function formatTime(time) {
+    if (!time) return 'Anytime';
+    if (state.settings.clock === '24') return time;
+    const [h, m] = time.split(':').map(Number);
+    return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+  }
+  function getGreeting() { const hour = new Date().getHours(); return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'; }
+  function progress(tasks, date) { const done = tasks.filter(t => isDone(t, date)).length; return { done, total: tasks.length, percent: tasks.length ? Math.round(done / tasks.length * 100) : 0 }; }
+  function taskRow(t, date) {
+    const done = isDone(t, date);
+    const cat = categories[t.category] || categories.personal;
+    const selected = selectedTaskIds.has(t.id);
+    return `<div class="task-row ${done ? 'done' : ''} ${selectingTasks && selected ? 'task-selected' : ''}">
+      ${selectingTasks ? `<button class="task-check selecting ${selected ? 'complete' : ''}" data-select-task="${esc(t.id)}" aria-label="${selected ? 'Deselect' : 'Select'} ${esc(t.title)} for deletion" aria-pressed="${selected}">${selected ? ico('check-circle') : ''}</button>` : `<button class="task-check ${done ? 'complete' : ''}" data-toggle="${esc(t.id)}" data-date="${date}" aria-label="${done ? 'Mark incomplete' : 'Mark complete'}: ${esc(t.title)}" aria-pressed="${done}">${done ? ico('check-circle') : ''}</button>`}
+      <div class="task-copy" title="${esc(t.notes || t.title)}"><span class="task-title">${esc(t.title)}</span><div class="task-meta"><span class="category-tag ${esc(cat.color)}">${esc(cat.name)}</span><span>${hours(Number(t.duration) || 30)}</span>${t.repeat !== 'none' ? `<span class="meta-dot"></span><span>${t.repeat === 'weekly' ? 'Weekly' : 'Daily'}</span>` : ''}<span class="meta-dot"></span><span class="priority-indicator ${esc(t.priority)}">${esc(t.priority)}</span></div></div>
+      <span class="task-time">${formatTime(t.time)}</span><button class="edit-task" data-edit="${esc(t.id)}" aria-label="Edit ${esc(t.title)}">${ico('edit')}</button>
+    </div>`;
+  }
+  const eventsOn = date => state.events.filter(e => e.date === date).sort((a,b) => a.time.localeCompare(b.time));
+  const weekdayIndex = date => (parseDate(date).getDay() + 6) % 7;
+  const periodsOn = (date, forDay = false) => state.timetable.filter(p => p.weekdays.includes(weekdayIndex(date)) && (!forDay || p.showInDay !== false)).sort((a,b) => a.time.localeCompare(b.time) || a.subject.localeCompare(b.subject));
+  function periodLabel(p) { return `${formatTime(p.time)} · ${hours(Number(p.duration))}${p.location ? ` · ${esc(p.location)}` : ''}`; }
+  function dailyTimetable(date) {
+    const periods = periodsOn(date, true);
+    if (!periods.length) return '';
+    return `<div class="section-heading"><div><h2>From your timetable</h2><span>Scheduled periods · separate from to-dos</span></div><button class="subtle-button" data-view="timetable">View timetable</button></div><div class="card daily-period-list">${periods.map(p=>`<div class="daily-period"><span class="period-line ${esc(p.color || 'blue')}"></span><div class="daily-period-copy"><strong>${esc(p.subject)}</strong><small>${periodLabel(p)}</small></div><button class="outline-button" data-period-task="${esc(p.id)}" data-period-date="${date}">+ Study task</button></div>`).join('')}</div>`;
+  }
+  function eventRow(e) {
+    return `<div class="event-row"><span class="event-time">${formatTime(e.time)}</span><span class="event-mark"></span><span class="event-copy"><strong>${esc(e.title)}</strong><small>${esc(e.location || `${hours(Number(e.duration))} event`)}</small></span><button class="edit-task" data-edit-event="${esc(e.id)}" aria-label="Edit event ${esc(e.title)}">${ico('edit')}</button></div>`;
+  }
+  function taskList(tasks, date, message = 'Nothing planned here yet.') {
+    if (!tasks.length) return `<div class="card task-empty"><div class="empty-icon">${ico('check-circle')}</div><strong>A little breathing room.</strong><p>${esc(message)}</p><button data-add="1">Add a task ${ico('plus')}</button></div>`;
+    return `<div class="card task-list">${tasks.map(t => taskRow(t, date)).join('')}</div>`;
+  }
+  function selectionAction() {
+    return `<button class="outline-button select-tasks-btn" data-selection-mode="${selectingTasks ? 'off' : 'on'}">${ico('check-circle')} ${selectingTasks ? 'Cancel selection' : 'Select tasks'}</button>`;
+  }
+  function selectionToolbar() {
+    if (!selectingTasks) return '';
+    const count = selectedTaskIds.size;
+    return `<div class="selection-toolbar" role="status"><span>${ico('check-circle')} <strong>${count} selected</strong><small>Tap task circles to select items for deletion.</small></span><button class="danger-button" data-delete-selected="1" ${count ? '' : 'disabled'}>${ico('trash')} Delete selected${count ? ` (${count})` : ''}</button></div>`;
+  }
+  function clearTaskSelection() { selectingTasks = false; selectedTaskIds.clear(); }
+  function weekDays(iso) {
+    const d = parseDate(iso); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => { const next = new Date(d); next.setDate(d.getDate() + i); return fmtDate(next); });
+  }
+  function weekStrip() {
+    return `<div class="week-strip" aria-label="Choose a day">${weekDays(state.selectedDate).map(iso => `<button class="day-chip ${iso === state.selectedDate ? 'active' : ''} ${iso === today() ? 'today' : ''} ${dailyTasks(iso, false).length ? 'has-tasks' : ''}" data-date-select="${iso}" aria-pressed="${iso === state.selectedDate}"><span>${dateLabel(iso, { weekday: 'short' })}</span><strong>${parseDate(iso).getDate()}</strong><i></i></button>`).join('')}</div>`;
+  }
+  function quickCapturePanel() {
+    return `<form id="quick-form" class="quick-capture"><span class="quick-capture-icon">${ico('sparkles')}</span><input id="quick-input" aria-label="Describe a task in your own words" placeholder="Try “Learn Spanish every day for 20 minutes”" maxlength="200" required /><button type="button" class="voice-button" id="voice-capture" aria-label="Speak a task" title="Speak a task">${ico('mic')}</button><button class="primary-button" type="submit">Plan it ${ico('arrow')}</button></form><p class="quick-hint">Type or speak naturally. Review the suggested details before saving.</p>`;
+  }
+  function statCard(label, value, sub, icon, color) { return `<div class="stat-card"><div class="stat-top"><span class="stat-label">${label}</span><span class="stat-icon ${color}">${ico(icon)}</span></div><div class="stat-value">${value}</div><div class="stat-foot">${sub}</div></div>`; }
+  function rightRail(date, all) {
+    const prog = progress(all, date), minutes = all.filter(t => isDone(t, date)).reduce((sum, t) => sum + Number(t.duration || 0), 0);
+    const routines = all.filter(t => t.repeat === 'daily').slice(0, 3);
+    return `<aside class="right-column" aria-label="Daily insights">
+      <section class="card right-card"><h2>Daily progress <span class="small-badge">TODAY'S FLOW</span></h2><p class="card-subtitle">Every step forward counts.</p><div class="progress-circle" style="--progress:${prog.percent}%"><div class="progress-center"><strong>${prog.percent}%</strong><span>completed</span></div></div><div class="progress-footer"><span>Tasks done</span><strong>${prog.done} / ${prog.total}</strong></div><div class="progress-footer" style="border:0;padding-top:7px"><span>Time completed</span><strong>${hours(minutes)}</strong></div></section>
+      <section class="card right-card focus-card"><h2>Focus studio ${ico('clock')}</h2><p class="card-subtitle">Protect time for deep work.</p><div class="focus-time">25:00</div><div class="focus-caption">Your next focus session</div><button data-view="focus">${ico('play')} Start focusing</button></section>
+      <section class="card right-card"><h2>Daily rituals ${ico('check-circle')}</h2><p class="card-subtitle">Consistency builds momentum.</p><div class="routine-list">${routines.length ? routines.map(t => `<div class="routine-item"><span class="routine-icon ${t.category === 'learning' ? 'gold' : ''}">${ico(t.category === 'learning' ? 'book' : 'check-circle')}</span><div class="routine-item-copy"><strong>${esc(t.title)}</strong><span>${hours(Number(t.duration))} · Every day</span></div><button class="tiny-check ${isDone(t, date) ? 'complete' : ''}" data-toggle="${esc(t.id)}" data-date="${date}" aria-label="Toggle ${esc(t.title)}">${isDone(t, date) ? ico('check-circle') : ''}</button></div>`).join('') : `<p class="compact-info">Create a task and set Repeat to Every day to build your routine.</p>`}</div></section>
+      <section class="card right-card templates-card"><h2>Quick-start activities</h2><p class="card-subtitle">Add a session in one click.</p>${[
+        ['learning', 'Language practice', '20 min · Daily habit', 'book', 'orange'],
+        ['study', 'Study session', '45 min · Focused learning', 'school', 'blue'],
+        ['wellness', 'Movement break', '15 min · Light exercise', 'heart', '']
+      ].map(([key, name, sub, icon, color]) => `<button class="template-row" data-template="${key}"><span class="template-icon ${color}">${ico(icon)}</span><span><strong>${name}</strong><small>${sub}</small></span>${ico('chevron', 'arrow')}</button>`).join('')}</section>
+    </aside>`;
+  }
+  function renderToday() {
+    const date = state.selectedDate, tasks = dailyTasks(date), all = dailyTasks(date, false), p = progress(tasks, date);
+    const planned = tasks.reduce((n, t) => n + Number(t.duration || 0), 0) + periodsOn(date, true).reduce((n, p) => n + Number(p.duration || 0), 0);
+    const focusMins = state.focusLog.filter(s => s.date === date).reduce((n, s) => n + s.minutes, 0);
+    const selectedIsToday = date === today();
+    return `<div class="content-grid"><div class="main-column"><section class="welcome"><div class="eyebrow">YOUR DAILY COMMAND CENTER</div><div class="welcome-row"><div><h1>${selectedIsToday ? `${getGreeting()}${state.settings.name ? `, ${esc(state.settings.name)}` : ''} <span aria-hidden="true">✳</span>` : dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric' })}</h1><p>${selectedIsToday ? "Let's make today feel a little more intentional." : 'A clearer view of what matters on this day.'}</p></div><button class="date-jump" data-pick-date="1">${ico('calendar')} ${dateLabel(date, { month: 'short', day: 'numeric', year: 'numeric' })}</button></div><input id="date-picker-inline" class="date-input" type="date" value="${date}" aria-label="Jump to date" />${weekStrip()}</section>${quickCapturePanel()}
+      <div class="stats-grid">${statCard('Tasks completed', `${p.done}<small> / ${p.total}</small>`, 'Keep your momentum going', 'check-circle', 'lilac')}${statCard('Time planned', `${hours(planned)}`, 'Your scheduled commitment', 'clock', 'peach')}${statCard('Focus logged', `${hours(focusMins)}`, 'Finished focus sessions', 'sparkles', 'mint')}</div>
+      <div class="section-heading"><div><h2>${selectedIsToday ? "Today's agenda" : 'Daily agenda'}</h2><span>${tasks.length} activities ${state.category !== 'all' ? `· ${categories[state.category].name}` : ''}${state.search ? ' · Search results' : ''}</span></div><div class="section-tools">${selectionAction()}<button class="outline-button" data-auto-plan="1" title="Assign times to unscheduled tasks">${ico('sparkles')} Auto-arrange</button><button class="subtle-button" data-add="1">+ Add activity</button></div></div>${selectionToolbar()}${taskList(tasks, date, 'Add an activity or use a quick-start template to plan this day.')}
+      ${dailyTimetable(date)}<div class="section-heading"><h2>Calendar events</h2><div class="section-tools"><button class="subtle-button" data-view="calendar">View calendar</button><button class="outline-button" data-add-event="1">${ico('plus')} Event</button></div></div>${eventsOn(date).length ? `<div class="card event-list">${eventsOn(date).map(eventRow).join('')}</div>` : `<div class="empty-event"><span>${ico('calendar')} No events on this date</span><button data-add-event="1">+ Add an event</button></div>`}
+      <div class="planning-note"><div class="mini-sparkle">${ico('sparkles')}</div><div><strong>Make progress, not a perfect checklist.</strong><p>Start with your highest-impact task, leave space between sessions, and protect the routines you care about.</p></div></div>
+    </div>${rightRail(date, all)}</div>`;
+  }
+  function renderUpcoming() {
+    const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i));
+    const groups = days.map(date => ({ date, tasks: dailyTasks(date), events: eventsOn(date) })).filter(g => g.tasks.length || g.events.length);
+    return `<div class="list-page"><section class="page-intro"><div class="eyebrow">LOOKING AHEAD</div><div class="page-header-row"><div><h1>Upcoming days</h1><p>See your tasks and events for the next two weeks.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section><div class="task-manage-row">${selectionAction()}</div>${selectionToolbar()}${groups.length ? groups.map(g => `<div class="group-header"><h2>${g.date === today() ? 'Today' : dateLabel(g.date)}</h2><span>${g.tasks.length} tasks · ${g.events.length} events</span></div>${g.events.length ? `<div class="card event-list upcoming-events">${g.events.map(eventRow).join('')}</div>` : ''}${g.tasks.length ? taskList(g.tasks, g.date) : ''}`).join('') : taskList([], state.selectedDate, 'There are no tasks or events in the next two weeks.')}</div>`;
+  }
+  function renderCalendar() {
+    const first = parseDate(`${state.calendarMonth}-01`), daysInMonth = new Date(first.getFullYear(), first.getMonth()+1, 0).getDate();
+    const offset = (first.getDay() + 6) % 7;
+    const days = Array.from({length:42}, (_, i) => addDays(fmtDate(first), i-offset));
+    const monthName = first.toLocaleDateString(undefined, {month:'long',year:'numeric'});
+    return `<section class="page-intro"><div class="eyebrow">MAKE SPACE FOR LIFE</div><div class="page-header-row"><div><h1>Calendar</h1><p>Appointments, events, study sessions, and tasks—together.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section>
+      <div class="calendar-layout"><section class="card calendar-card"><div class="calendar-header"><h2>${monthName}</h2><div><button data-calendar-today="1" class="outline-button">Today</button><button class="icon-button" data-month-shift="-1" aria-label="Previous month">${ico('chevron')}</button><button class="icon-button" data-month-shift="1" aria-label="Next month">${ico('chevron')}</button></div></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="calendar-weekday">${d}</span>`).join('')}${days.map(date => { const tasks = dailyTasks(date,false), events = eventsOn(date); return `<button class="calendar-day ${date.slice(0,7) !== state.calendarMonth ? 'outside' : ''} ${date === state.selectedDate ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${dateLabel(date)}, ${tasks.length} tasks and ${events.length} events" aria-pressed="${date === state.selectedDate}"><strong>${parseDate(date).getDate()}</strong><span class="calendar-dots">${events.length ? '<i class="event-dot"></i>' : ''}${tasks.length ? '<i class="task-dot"></i>' : ''}</span></button>`; }).join('')}</div><div class="calendar-legend"><span><i class="event-dot"></i> Event</span><span><i class="task-dot"></i> Task</span></div></section><aside class="card selected-day"><div class="eyebrow">SELECTED DAY</div><h2>${dateLabel(state.selectedDate)}</h2><div class="selected-day-actions"><button class="outline-button" data-add-event="1">+ Event</button><button class="outline-button" data-add="1">+ Task</button></div><h3>Events</h3>${eventsOn(state.selectedDate).length ? eventsOn(state.selectedDate).map(eventRow).join('') : '<p class="compact-info">Nothing scheduled yet.</p>'}<h3>Tasks</h3>${dailyTasks(state.selectedDate,false).length ? dailyTasks(state.selectedDate,false).map(t => `<div class="calendar-task"><span class="space-dot ${categories[t.category]?.color || 'purple'}"></span><span>${esc(t.title)}</span><small>${formatTime(t.time)}</small></div>`).join('') : '<p class="compact-info">No tasks on this date.</p>'}</aside></div>`;
+  }
+  function renderTimetable() {
+    const weekdays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+    const slots = [...new Set(state.timetable.map(p=>p.time))].sort();
+    const subjects = new Set(state.timetable.map(p=>p.subject.trim().toLowerCase())).size;
+    const sessions = state.timetable.reduce((total,p)=>total+p.weekdays.length,0);
+    const table = `<div class="timetable-scroll"><table class="school-timetable"><thead><tr><th scope="col">Time</th>${weekdays.map(d=>`<th scope="col">${d}</th>`).join('')}</tr></thead><tbody>${slots.map(time=>`<tr><th scope="row"><strong>${formatTime(time)}</strong></th>${weekdays.map((day,index)=>{const periods=state.timetable.filter(p=>p.time===time&&p.weekdays.includes(index));return `<td>${periods.length?periods.map(p=>`<button class="class-period ${esc(p.color || 'blue')}" data-edit-period="${esc(p.id)}" aria-label="Edit ${esc(p.subject)} on ${day}"><strong>${esc(p.subject)}</strong><span>${hours(Number(p.duration))}${p.location ? ` · ${esc(p.location)}` : ''}</span><small>Edit period ${ico('edit')}</small></button>`).join(''):'<span class="empty-period" aria-label="No period">—</span>'}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return `<section class="page-intro"><div class="eyebrow">A PLACE FOR YOUR WEEKLY ROUTINE</div><div class="page-header-row"><div><h1>My timetable</h1><p>Build a school-style schedule for subjects, classes, work shifts, or recurring activities.</p></div><button class="primary-button" data-add-period="1">${ico('plus')} Add period</button></div></section><div class="timetable-summary"><span>${ico('school')} <strong>${subjects}</strong> subjects or activities</span><span>${ico('clock')} <strong>${sessions}</strong> weekly periods</span><span>${ico('calendar')} Repeats every week</span></div>${slots.length?table:`<div class="card timetable-welcome"><div class="timetable-welcome-icon">${ico('school')}</div><h2>Let's set up your weekly timetable.</h2><p>Add Mathematics on Monday at 9 AM, French on Wednesday, or any regular class or activity. Choose one or more weekdays for each period.</p><button class="primary-button" data-add-period="1">${ico('plus')} Add your first period</button></div>`}<div class="timetable-help"><div>${ico('check-circle')} <strong>Timetable ≠ tasks.</strong> These periods are saved separately from your to-do list.</div><p>Choose “Show in My Day” on a period to see it with your daily plan. From there, you can create a one-time study or homework task.</p></div>`;
+  }
+  function renderAll() {
+    const base = state.tasks.filter(t => (state.category === 'all' || t.category === state.category) && (!state.search || `${t.title} ${t.notes || ''} ${categories[t.category]?.name || ''}`.toLowerCase().includes(state.search.toLowerCase())));
+    const tasks = [...base].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1));
+    return `<div class="list-page"><section class="page-intro"><div class="eyebrow">THE BIG PICTURE</div><div class="page-header-row"><div><h1>All your tasks</h1><p>Everything you're moving forward, in one place.</p></div><button class="primary-button" data-add="1">${ico('plus')} New task</button></div></section><div class="filter-tabs">${[['all','All areas'], ...Object.entries(categories).map(([id, c]) => [id, c.name])].map(([id, label]) => `<button class="filter-tab ${state.category === id ? 'selected' : ''}" data-filter="${id}">${esc(label)}</button>`).join('')}</div><div class="search-results-label">${tasks.length} total tasks · Repeating activities appear once here and on every matching calendar day</div><div class="task-manage-row">${selectionAction()}</div>${selectionToolbar()}${tasks.length ? `<div class="card task-list">${tasks.map(t => taskRow(t, t.repeat !== 'none' && t.dueDate <= today() ? today() : t.dueDate)).join('')}</div>` : taskList([], today(), 'No tasks match these filters.')}</div>`;
+  }
+  function renderFocus() {
+    const date = today(), total = state.focusLog.filter(s => s.date === date).reduce((n, s) => n + s.minutes, 0);
+    const recent = [...state.focusLog].reverse().slice(0, 5);
+    return `<section class="page-intro"><div class="eyebrow">DEEP WORK, MADE SIMPLE</div><h1>Focus studio</h1><p>One thing at a time. Choose a task, set a timer, and give it your attention.</p></section><div class="focus-layout"><section class="timer-panel"><div class="eyebrow">YOUR FOCUS SPACE</div><div class="timer-ring" id="timer-ring"><div class="timer-ring-inner"><div id="timer-display" class="timer-display">25:00</div><div id="timer-state" class="timer-state">Ready to begin</div></div></div><div class="timer-presets">${[15,20,25,30,45,60].map(m => `<button class="timer-preset ${state.focus.duration === m * 60 ? 'selected' : ''}" data-timer-preset="${m}" ${state.focus.running ? 'disabled' : ''}>${m} min</button>`).join('')}</div><div class="timer-actions"><button class="primary-button" id="timer-toggle">${ico(state.focus.running ? 'pause' : 'play')} ${state.focus.running ? 'Pause' : 'Start focus'}</button><button class="outline-button" id="timer-reset">Reset</button></div><p class="compact-info">Sessions log after the full timer finishes. Keep this tab open while focusing.</p></section><aside class="card timer-context"><h3>Bring purpose to your session</h3><p>Whether you're preparing for an exam, practicing a language, or making progress on a project, a focused session is a real win.</p><label for="focus-task">Focus on</label><select id="focus-task"><option value="">An open work session</option>${dailyTasks(date, false).filter(t => !isDone(t, date)).map(t => `<option value="${esc(t.id)}" ${state.focus.linkedTaskId === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select><div class="group-header"><h2>Today's focus</h2><span>${hours(total)} logged</span></div><div class="session-list">${recent.length ? recent.map(s => `<div class="session-item"><span>${esc(s.date)} · ${esc(s.label || 'Focus session')}</span><strong>${hours(s.minutes)}</strong></div>`).join('') : '<p class="compact-info">Your completed sessions will appear here.</p>'}</div></aside></div>`;
+  }
+  function renderResources() {
+    const hasCyberInterest = state.tasks.some(t => t.category === 'cyber' || /cybersecurity|penetration test|web security/i.test(t.title));
+    const resources = resourceCatalog.filter(r => r.id !== 'cyber' || hasCyberInterest);
+    const topics = [...new Set(state.tasks.filter(t => !t.completed).slice(-4).map(t => t.title))].slice(0, 3);
+    state.resourceTopics = topics;
+    return `<section class="page-intro"><div class="eyebrow">CURIOSITY IS A SUPERPOWER</div><h1>Explore & learn</h1><p>Compare resources and choose what suits the way you like to learn.</p></section><form id="research-form" class="research-bar"><input id="research-query" type="search" name="q" aria-label="Research search" maxlength="200" placeholder="What would you like to research today?" required /><button class="primary-button" type="submit">${ico('search')} Search web</button></form>${topics.length ? `<div class="topic-section"><h2>Inspired by your tasks</h2><div class="topic-chips">${topics.map((topic,i) => `<button data-topic-choice="${i}">${ico('search')} ${esc(topic)} ${ico('chevron')}</button>`).join('')}</div></div>` : ''}<div class="resource-grid">${resources.map(r => `<article class="card resource-card"><span class="resource-card-icon ${r.color}">${ico(r.icon)}</span><h3>${r.title}</h3><p>${r.desc}</p><button class="resource-open" data-resource="${r.id}">${r.label} ${ico('arrow')}</button></article>`).join('')}</div><div class="learning-banner"><div><div class="eyebrow" style="color:#c1bdff">YOUR GROWTH, ON THE CALENDAR</div><h3>Turn curiosity into a daily habit.</h3><p>Plan language practice, study, or exercise around your life. The next small step is what counts.</p></div><button data-template="learning">+ Add 20-minute habit</button></div>`;
+  }
+  function openResourceChoices(resource) {
+    if (!resource) return;
+    $('#resource-title').textContent = `Explore ${resource.title.toLowerCase()}`;
+    $('#resource-subtitle').textContent = resource.desc || 'Choose one of the following websites to explore.';
+    $('#resource-options').innerHTML = resource.options.map(option => `<a class="provider-option" href="${esc(option.url)}" target="_blank" rel="noopener noreferrer"><div class="provider-main"><strong>${esc(option.name)}</strong><span class="provider-style">${esc(option.style)}</span></div><p>${esc(option.description)}</p><span class="provider-open">Visit website ${ico('external')}</span></a>`).join('');
+    $('#resource-more-link').href = `https://www.google.com/search?q=${encodeURIComponent(resource.search || resource.title + ' learning resources')}`;
+    $('#resource-backdrop').hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('#close-resource').focus();
+  }
+  function openTopicChoices(topic) {
+    const q = encodeURIComponent(topic);
+    openResourceChoices({title:topic, desc:'Pick the kind of source you want to explore for this task.', search:`${topic} tutorials resources`, options:[
+      {name:'Google Search',style:'Web resources',description:'See tutorials and guides from different websites.',url:`https://www.google.com/search?q=${q}`},
+      {name:'YouTube',style:'Videos',description:'Look for video lessons and demonstrations.',url:`https://www.youtube.com/results?search_query=${q}`},
+      {name:'Google Scholar',style:'Academic sources',description:'Look for papers and scholarly articles on this topic.',url:`https://scholar.google.com/scholar?q=${q}`},
+      {name:'Wikipedia',style:'Background overview',description:'Begin with an overview and follow references.',url:`https://en.wikipedia.org/w/index.php?search=${q}`}
+    ]});
+  }
+  function closeResourceChoices() { $('#resource-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function renderWorkspace() {
+    const count = state.tasks.length, completed = state.tasks.filter(t => t.completed || (t.completedDates || []).length).length;
+    const upcomingEvents = [...state.events].filter(e=>e.date>=today()).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).slice(0,3);
+    return `<section class="page-intro"><div class="eyebrow">YOUR PERSONAL CORNER</div><h1>Your workspace</h1><p>One place to see the things you are organizing in Dayframe.</p></section>
+      <div class="workspace-hero card"><div class="workspace-avatar">${esc((state.settings.name || 'Y').charAt(0).toUpperCase())}</div><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2>${state.settings.name ? `${esc(state.settings.name)}'s space` : 'Your space'}</h2><p>Customize your routine, keep track of your activities, and make it yours.</p></div><button class="outline-button" data-open-settings="1">${ico('settings')} Edit preferences</button></div>
+      <div class="workspace-overview"><div class="card workspace-stat"><span>My tasks</span><strong>${count}</strong><button data-view="all">View all ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Tasks with progress</span><strong>${completed}</strong><button data-view="today">Open My day ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Calendar events</span><strong>${state.events.length}</strong><button data-view="calendar">View calendar ${ico('arrow')}</button></div></div>
+      <div class="workspace-panels"><section class="card workspace-panel"><div class="section-heading"><h2>My areas</h2><button class="subtle-button" data-open-area="1">+ Add area</button></div><p>These are your categories. You decide what belongs in your planner.</p><div class="workspace-area-list">${Object.entries(categories).map(([id,c])=>`<button data-category="${esc(id)}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span>${ico('chevron')}</button>`).join('')}</div></section><section class="card workspace-panel"><div class="section-heading"><h2>Upcoming events</h2><button class="subtle-button" data-view="calendar">Calendar</button></div>${upcomingEvents.length ? upcomingEvents.map(e=>`<div class="workspace-event"><span>${dateLabel(e.date,{month:'short',day:'numeric'})}</span><strong>${esc(e.title)}</strong><small>${formatTime(e.time)}</small></div>`).join('') : '<p>No upcoming events yet. Add your next appointment in Calendar.</p>'}<div class="workspace-note"><strong>Private by default</strong><p>Your tasks and events are currently stored in this browser. Account sync and connected services are planned for later.</p></div></section></div>`;
+  }
+  const areaIdeas = {
+    learning: [ ['20-minute language practice','Practice a language for 20 minutes',20,'daily'], ['Study a chapter','Study one chapter and write notes',45,'none'], ['Weekly revision','Review what I learned this week',30,'weekly'] ],
+    work: [ ['Next project milestone','Make progress on the next project milestone',45,'none'], ['Plan tomorrow’s work','Choose tomorrow’s work priorities',15,'daily'], ['Weekly review','Review project progress and next steps',30,'weekly'] ],
+    personal: [ ['Daily reset','Plan errands and personal priorities',15,'daily'], ['Make an appointment','Arrange an upcoming appointment',20,'none'], ['Weekly life admin','Review personal plans for the week',30,'weekly'] ],
+    wellness: [ ['Movement break','Take a gentle movement break',15,'daily'], ['Walk outside','Go for a walk',20,'daily'], ['Weekly wellbeing check-in','Review my wellbeing habits',20,'weekly'] ]
+  };
+  function ideasForArea(id) {
+    const name = categories[id]?.name || 'this area';
+    const normalized = name.toLowerCase();
+    const key = areaIdeas[id] ? id : /school|university|language|study|learn|exam/.test(normalized) ? 'learning' : /fitness|health|exercise|gym/.test(normalized) ? 'wellness' : /office|project|client|business|work/.test(normalized) ? 'work' : null;
+    return key ? areaIdeas[key] : [[`Make progress in ${name}`,`Spend focused time on ${name}`,30,'none'],['Plan the next step',`Plan my next step in ${name}`,15,'none'],['Build a weekly routine',`Review my progress in ${name}`,20,'weekly']];
+  }
+  function renderAreaDashboard() {
+    const id = state.activeArea, area = categories[id];
+    if (!area) return `<div class="card task-empty"><strong>This area is no longer available.</strong><button data-view="workspace">View your workspace</button></div>`;
+    const tasks = state.tasks.filter(t=>t.category===id).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||(a.time||'').localeCompare(b.time||''));
+    const completed = tasks.filter(t=>occurs(t,today())&&isDone(t,today())).length;
+    const next = [];
+    for(let d=0;d<7;d++){const date=addDays(today(),d);for(const t of tasks)if(occurs(t,date))next.push({t,date});}
+    next.sort((a,b)=>a.date.localeCompare(b.date)||(a.t.time||'99:99').localeCompare(b.t.time||'99:99'));
+    const ideas=ideasForArea(id);
+    return `<div class="area-dashboard"><section class="card area-hero"><div class="area-heading"><span class="area-hero-icon ${esc(area.color)}">${ico('grid')}</span><div><div class="eyebrow">MY AREAS / YOUR FOCUS SPACE</div><h1>${esc(area.name)}</h1><p>${area.goal ? esc(area.goal) : 'Give this part of your life its own plans and progress. Add a goal to make this space more personal.'}</p></div></div><div class="area-hero-buttons"><button class="outline-button" data-edit-area="${esc(id)}">${ico('edit')} Customize</button><button class="outline-button" data-delete-area="${esc(id)}">${ico('trash')} Delete area</button><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} New task</button></div></section>
+      <div class="area-stats"><div class="card"><span>Total tasks</span><strong>${tasks.length}</strong><small>In this area</small></div><div class="card"><span>Completed today</span><strong>${completed}</strong><small>Keep up the momentum</small></div><div class="card"><span>Next 7 days</span><strong>${next.length}</strong><small>Planned sessions</small></div></div>
+      <div class="area-sections"><section class="card area-section"><div class="section-heading"><div><h2>Ideas to get started</h2><p>Small suggestions for ${esc(area.name)}. Nothing is added until you save it.</p></div></div><div class="area-ideas">${ideas.map((idea,i)=>`<button data-area-idea="${i}"><span>${ico('sparkles')}</span><strong>${esc(idea[0])}</strong>${ico('plus')}</button>`).join('')}</div></section><section class="card area-section"><div class="section-heading"><div><h2>Coming up</h2><p>What is already on your calendar in this area.</p></div></div>${next.length?`<div class="area-upcoming">${next.slice(0,6).map(({t,date})=>`<div><span>${dateLabel(date,{month:'short',day:'numeric'})}</span><strong>${esc(t.title)}</strong><small>${formatTime(t.time)}</small></div>`).join('')}</div>`:'<p class="compact-info">Nothing coming up yet. Use New task or a suggestion to begin.</p>'}</section></div>
+      <div class="section-heading area-task-heading"><div><h2>Tasks in ${esc(area.name)}</h2><span>${tasks.length} total · manage each task here</span></div><button class="subtle-button" data-add-area-task="${esc(id)}">+ Add task</button></div>${tasks.length?`<div class="card task-list">${tasks.map(t=>taskRow(t,t.repeat!=='none'&&t.dueDate<=today()?today():t.dueDate)).join('')}</div>`:`<div class="card area-empty"><p>No tasks in ${esc(area.name)} yet. Start with a small action.</p><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} Add your first task</button></div>`}</div>`;
+  }
+  function render() {
+    const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'All tasks', timetable: 'Timetable', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', area:categories[state.activeArea]?.name || 'My area' };
+    $('#view-content').innerHTML = ({ today: renderToday, calendar: renderCalendar, upcoming: renderUpcoming, all: renderAll, timetable: renderTimetable, focus: renderFocus, resources: renderResources, workspace: renderWorkspace, area:renderAreaDashboard }[state.view] || renderToday)();
+    $('#breadcrumb-current').textContent = titles[state.view];
+    document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === state.view));
+    $('#spaces-nav').innerHTML = Object.entries(categories).map(([id, c]) => `<div class="space-item"><button data-category="${esc(id)}" class="${state.view==='area'&&state.activeArea===id?'selected':''}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span></button><button class="space-edit" data-edit-area="${esc(id)}" aria-label="Customize ${esc(c.name)}" title="Customize area">${ico('edit')}</button></div>`).join('');
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time';
+    $('#timezone-badge').textContent = tz.split('/').pop().replaceAll('_', ' ') + ' time';
+    $('#profile-name').textContent = state.settings.name ? `${state.settings.name}'s workspace` : 'Your workspace';
+    $('#avatar').textContent = state.settings.name ? state.settings.name.charAt(0).toUpperCase() : 'Y';
+    if (state.view === 'focus') updateTimerDisplay();
+  }
+  function openTask(id = '', preset = null) {
+    const t = state.tasks.find(t => t.id === id);
+    const form = $('#task-form'); form.reset();
+    $('#task-category').innerHTML = Object.entries(categories).map(([key, area]) => `<option value="${esc(key)}">${esc(area.name)}</option>`).join('');
+    form.elements.id.value = t?.id || '';
+    form.elements.title.value = t?.title || preset?.title || '';
+    const requestedArea=t?.category || preset?.category || (state.category === 'all' ? 'personal' : state.category);
+    form.elements.category.value = categories[requestedArea] ? requestedArea : (categories[state.activeArea] ? state.activeArea : Object.keys(categories)[0]);
+    form.elements.priority.value = t?.priority || preset?.priority || 'medium';
+    form.elements.dueDate.value = t?.dueDate || preset?.dueDate || state.selectedDate;
+    form.elements.time.value = t?.time || preset?.time || '';
+    form.elements.duration.value = t?.duration || preset?.duration || '30';
+    form.elements.repeat.value = t?.repeat || preset?.repeat || 'none';
+    form.elements.reminder.value = t?.reminder ?? preset?.reminder ?? -1;
+    form.elements.notes.value = t?.notes || preset?.notes || '';
+    $('#modal-title').textContent = t ? 'Edit your task' : 'Create a task';
+    $('#modal-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+    setTimeout(() => form.elements.title.focus(), 30);
+    $('#modal-backdrop').dataset.editId = id;
+    if (t && !$('#delete-task')) {
+      const btn = document.createElement('button'); btn.id = 'delete-task'; btn.className = 'quiet-button'; btn.type = 'button'; btn.innerHTML = `${ico('trash')} Delete`;
+      btn.style.marginRight = 'auto'; $('#task-form .modal-actions').prepend(btn);
+    }
+    const del = $('#delete-task'); if (del) del.hidden = !t;
+  }
+  function closeTask() { $('#modal-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function openSettings() {
+    $('#settings-form').elements.name.value = state.settings.name;
+    $('#settings-form').elements.clock.value = state.settings.clock;
+    $('#settings-timezone').textContent = `${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Browser local time'} · Automatically detected`;
+    $('#reminder-status').textContent = typeof Notification === 'undefined' ? 'Notifications are not supported by this browser.' : `Current permission: ${Notification.permission}`;
+    $('#settings-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+  }
+  function closeSettings() { $('#settings-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function toggleTask(id, date) {
+    const t = state.tasks.find(t => t.id === id); if (!t) return;
+    if (t.repeat === 'daily' || t.repeat === 'weekly') {
+      const dates = new Set(t.completedDates || []); dates.has(date) ? dates.delete(date) : dates.add(date);
+      t.completedDates = [...dates].sort();
+    } else t.completed = !t.completed;
+    save(); render();
+  }
+  function addTemplate(key) {
+    const templates = {
+      learning: ['Language practice — 20 minutes', 'learning', '', 20, 'medium', 'daily', 'Choose a language and practice vocabulary, listening, or speaking.'],
+      study: ['Focused study session', 'learning', '', 45, 'medium', 'none', 'Choose a topic, read or practice, and write a short summary.'],
+      wellness: ['Stretch or take a walk', 'wellness', '', 15, 'low', 'daily', 'An optional movement break; adjust to your comfort and ability.']
+    };
+    const values = templates[key]; if (!values) return;
+    const t = makeTask(...values); if(!categories[t.category])t.category=categories[state.activeArea]?state.activeArea:Object.keys(categories)[0]; t.dueDate = state.selectedDate; state.tasks.push(t); save(); render(); toast('Activity added to your plan.');
+  }
+  function openEvent(id = '') {
+    const e = state.events.find(e => e.id === id), f = $('#event-form'); f.reset();
+    f.elements.id.value = e?.id || '';
+    f.elements.title.value = e?.title || '';
+    f.elements.date.value = e?.date || state.selectedDate;
+    f.elements.time.value = e?.time || '10:00';
+    f.elements.duration.value = e?.duration || 60;
+    f.elements.reminder.value = e?.reminder ?? 10;
+    f.elements.location.value = e?.location || '';
+    $('#event-title').textContent = e ? 'Edit calendar event' : 'Add a calendar event';
+    $('#event-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+    $('#event-backdrop').dataset.editId = id;
+    if (e && !$('#delete-event')) {
+      const btn = document.createElement('button'); btn.id = 'delete-event'; btn.type = 'button'; btn.className = 'quiet-button'; btn.style.marginRight = 'auto'; btn.innerHTML = `${ico('trash')} Delete`;
+      $('#event-form .modal-actions').prepend(btn);
+    }
+    if ($('#delete-event')) $('#delete-event').hidden = !e;
+    setTimeout(() => f.elements.title.focus(), 30);
+  }
+  function closeEvent() { $('#event-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function openPeriod(id = '') {
+    const period = state.timetable.find(p => p.id === id), form = $('#timetable-form');
+    form.reset(); form.elements.id.value = period?.id || '';
+    form.elements.subject.value = period?.subject || '';
+    form.elements.time.value = period?.time || '09:00';
+    form.elements.duration.value = period?.duration || 60;
+    form.elements.location.value = period?.location || '';
+    form.elements.color.value = period?.color || 'blue';
+    form.elements.showInDay.checked = period?.showInDay !== false;
+    const days = period?.weekdays || [weekdayIndex(state.selectedDate)];
+    form.querySelectorAll('input[name="weekday"]').forEach(box => {box.checked = days.includes(Number(box.value));});
+    $('#timetable-day-error').hidden = true;
+    $('#timetable-entry-title').textContent = period ? 'Edit timetable period' : 'Add a class or activity';
+    $('#delete-timetable').hidden = !period;
+    $('#timetable-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+    setTimeout(() => form.elements.subject.focus(), 30);
+  }
+  function closePeriod() { $('#timetable-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function periodToTask(id, date) {
+    const period = state.timetable.find(p => p.id === id);
+    if (!period || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !period.weekdays.includes(weekdayIndex(date))) return;
+    openTask('', {title:`Prepare for ${period.subject}`,category:categories.learning?'learning':state.activeArea,dueDate:date,time:period.time,duration:Math.min(240,Number(period.duration)),repeat:'none',notes:period.location ? `Timetable: ${period.subject} · ${period.location}` : `Timetable: ${period.subject}`});
+  }
+  function openArea(id = '') {
+    const area=categories[id], form=$('#area-form'); form.reset();
+    form.elements.id.value = area ? id : '';
+    form.elements.name.value = area?.name || '';
+    form.elements.goal.value = area?.goal || '';
+    form.elements.color.value = area?.color || 'purple';
+    $('#area-title').textContent = area ? `Customize ${area.name}` : 'Create an area';
+    $('#save-area').textContent = area ? 'Save changes' : 'Create area';
+    $('#delete-area').hidden = !area;
+    $('#area-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+    setTimeout(() => form.elements.name.focus(), 30);
+  }
+  function closeArea() { $('#area-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function requestDeleteArea(id) {
+    const area=categories[id]; if(!area)return;
+    const others=Object.entries(categories).filter(([key])=>key!==id);
+    if(!others.length)return toast('Create another area before deleting your last one.');
+    const count=state.tasks.filter(t=>t.category===id).length;
+    requestConfirmation(`Delete ${area.name}?`, count ? `${count} task${count===1?'':'s'} in this area will be moved to another area you choose. No tasks will be lost.` : 'This area will be removed from your workspace. No tasks will be deleted.', 'Delete area',()=>{
+      const destination=$('#area-move-target').value;
+      if(count&&!categories[destination])return toast('Choose another area for your tasks.');
+      state.tasks.forEach(task=>{if(task.category===id)task.category=destination;});
+      if(Object.hasOwn(defaultAreas,id))hiddenAreas.add(id);
+      delete categories[id];
+      state.activeArea=categories[destination]?destination:Object.keys(categories)[0];
+      state.category='all';state.view='workspace';clearTaskSelection();
+      save();closeArea();render();toast(`${area.name} deleted. ${count?`${count} task${count===1?'':'s'} moved.`:''}`);
+    });
+    $('#area-move-wrap').hidden=!count;
+    $('#area-move-target').innerHTML=others.map(([key,entry])=>`<option value="${esc(key)}">${esc(entry.name)}</option>`).join('');
+  }
+  let confirmationAction = null;
+  function requestConfirmation(title, message, buttonLabel, action) {
+    confirmationAction = action;
+    $('#area-move-wrap').hidden = true;
+    $('#confirm-title').textContent = title;
+    $('#confirm-message').textContent = message;
+    $('#confirm-proceed').textContent = buttonLabel;
+    $('#confirmation-backdrop').hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('#confirm-cancel').focus();
+  }
+  function closeConfirmation() {
+    $('#confirmation-backdrop').hidden = true;
+    confirmationAction = null;
+    const anotherModalOpen = ['#modal-backdrop','#event-backdrop','#area-backdrop','#settings-backdrop','#timetable-backdrop'].some(selector => !$(selector).hidden);
+    document.body.style.overflow = anotherModalOpen ? 'hidden' : '';
+  }
+  function nextWeekday(dayIndex) { let date = today(); for (let i=0;i<7;i++) { if (parseDate(date).getDay() === dayIndex) return date; date=addDays(date,1); } return today(); }
+  function parseQuickTask(text) {
+    const asksReminder = /^\s*(?:remind me|set (?:a )?reminder)/i.test(text);
+    const phrase = text.trim().replace(/^(?:remind me to|i (?:want|need|have) to|please|add (?:a )?task to)\s+/i, '').trim();
+    const durationMatch = phrase.match(/\b(?:for\s+)?(\d{1,3})\s*(?:minutes?|mins?|m)\b/i);
+    const duration = durationMatch ? Math.min(240, Math.max(5, Math.round(Number(durationMatch[1]) / 5) * 5)) : 30;
+    const repeat = /\b(?:every\s*day|daily|each\s*day)\b/i.test(phrase) ? 'daily' : /\bevery\s+(?:mon|tue|wed|thu|fri|sat|sun)/i.test(phrase) ? 'weekly' : 'none';
+    const weekday = phrase.match(/\b(?:on\s+|every\s+)(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
+    const dayIndex = weekday ? ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'].indexOf(weekday[1].toLowerCase()) : -1;
+    const clock = phrase.match(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i);
+    let time = '';
+    if (clock) { let h=Number(clock[1]); const min=Number(clock[2]||0); if (h>=1 && h<=24 && min<60) { if (clock[3]) { h=h%12+(clock[3].toLowerCase()==='pm'?12:0); } time=minsToTime(h*60+min); } }
+    const category = /\b(?:walk|exercise|workout|gym|stretch|yoga|run|fitness)\b/i.test(phrase) ? 'wellness' : /\b(?:study|learn|practice|read|exam|language|spanish|french|german|school|university|class)\b/i.test(phrase) ? 'learning' : /\b(?:meeting|project|client|work|report)\b/i.test(phrase) ? 'work' : 'personal';
+    const title = phrase.replace(/\b(?:every\s*day|each\s*day|daily|tomorrow|today)\b/ig, '').replace(/\b(?:for\s+)?\d{1,3}\s*(?:minutes?|mins?|m)\b/ig,'').replace(/\bat\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b/ig,'').replace(/\b(?:every\s+|on\s+)(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/ig,'').replace(/\s+/g,' ').trim().replace(/[.,;]+$/,'') || phrase;
+    const dueDate = /\btomorrow\b/i.test(phrase) ? addDays(today(),1) : /\btoday\b/i.test(phrase) ? today() : dayIndex>=0 ? nextWeekday(dayIndex) : state.selectedDate;
+    return {title: title.charAt(0).toUpperCase()+title.slice(1), duration, repeat, category:categories[category]?category:(categories[state.activeArea]?state.activeArea:Object.keys(categories)[0]), dueDate, time, reminder:asksReminder && time ? 10 : -1};
+  }
+  function capturePhrase(value) { const phrase = value.trim(); if (!phrase) return; openTask('', parseQuickTask(phrase)); toast('Review the details, then save your activity.'); }
+  function startVoice() {
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Speech) return toast('Voice capture is not supported in this browser. You can type your task instead.');
+    const speech = new Speech(); speech.lang = navigator.language || 'en-US'; speech.interimResults = false; speech.maxAlternatives = 1;
+    speech.onresult = e => { const phrase = e.results?.[0]?.[0]?.transcript || ''; capturePhrase(phrase); };
+    speech.onerror = e => toast(e.error === 'not-allowed' ? 'Microphone permission was declined.' : 'Voice capture did not complete. Please try typing.');
+    try { speech.start(); toast('Listening… say your task naturally.'); } catch { toast('Could not start voice capture.'); }
+  }
+  function autoArrange() {
+    const date = state.selectedDate;
+    const all = dailyTasks(date, false), untimed = all.filter(t => !t.time).sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]);
+    if (!untimed.length) return toast('All activities already have start times.');
+    const intervals = all.filter(t => t.time).map(t => [timeToMins(t.time), timeToMins(t.time) + Number(t.duration)]);
+    let cursor = 9 * 60, count = 0;
+    for (const task of untimed) {
+      const length = Number(task.duration) || 30;
+      let slot = cursor;
+      while (slot + length <= 21 * 60 && intervals.some(([a,b]) => slot < b + 15 && slot + length + 15 > a)) slot += 15;
+      if (slot + length > 21 * 60) continue;
+      task.time = minsToTime(slot); intervals.push([slot, slot + length]); cursor = slot + length + 15; count++;
+    }
+    save(); render(); toast(count ? `Assigned times to ${count} activit${count === 1 ? 'y' : 'ies'}.` : 'No free time slots found between 9 AM and 9 PM.');
+  }
+  function setView(view) {
+    clearTaskSelection();
+    state.view = view; if (view !== 'all') state.category = 'all';
+    closeMobile(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function closeMobile() { $('#sidebar').classList.remove('open'); $('#mobile-overlay').hidden = true; }
+  function timerStart() {
+    if (state.focus.running) {
+      state.focus.remaining = Math.max(0, Math.ceil((state.focus.deadline - Date.now()) / 1000));
+      state.focus.running = false; clearInterval(timerHandle);
+    } else {
+      if (state.focus.remaining <= 0) state.focus.remaining = state.focus.duration;
+      state.focus.deadline = Date.now() + state.focus.remaining * 1000;
+      state.focus.running = true;
+      clearInterval(timerHandle); timerHandle = setInterval(tickTimer, 250);
+    }
+    if (state.view === 'focus') render();
+  }
+  function tickTimer() {
+    if (!state.focus.running) return;
+    state.focus.remaining = Math.max(0, Math.ceil((state.focus.deadline - Date.now()) / 1000));
+    updateTimerDisplay();
+    if (state.focus.remaining === 0) {
+      state.focus.running = false; clearInterval(timerHandle);
+      const t = state.tasks.find(x => x.id === state.focus.linkedTaskId);
+      state.focusLog.push({ date: today(), minutes: Math.round(state.focus.duration / 60), label: t?.title || 'Focus session' });
+      save(); toast('Focus session complete. Beautiful work!'); render();
+    }
+  }
+  function updateTimerDisplay() {
+    const el = $('#timer-display'); if (!el) return;
+    const m = Math.floor(state.focus.remaining / 60), s = state.focus.remaining % 60;
+    const label = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    el.textContent = label;
+    $('#timer-state').textContent = state.focus.running ? 'Stay with it' : state.focus.remaining === state.focus.duration ? 'Ready to begin' : 'Paused';
+    $('#timer-ring').style.setProperty('--ring', `${Math.round((1 - state.focus.remaining / state.focus.duration) * 100)}%`);
+    document.title = state.focus.running ? `${label} · Dayframe focus` : 'Dayframe — Your daily command center';
+  }
+  const seenReminders = new Set();
+  function checkReminders() {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const now = Date.now(), day = today(), tomorrow = addDays(day, 1);
+    const possible = [
+      ...dailyTasks(day, false).filter(t => t.time && Number(t.reminder) >= 0 && !isDone(t, day)).map(t => ({...t, date:day, key:`task-${t.id}-${day}`})),
+      ...state.events.filter(e => e.date === day || e.date === tomorrow).map(e => ({...e, key:`event-${e.id}`}))
+    ];
+    for (const item of possible) {
+      if (!item.time || Number(item.reminder) < 0) continue;
+      const dueAt = parseDate(item.date).getTime() + timeToMins(item.time)*60000 - Number(item.reminder)*60000;
+      if (now < dueAt || now - dueAt > 180000 || seenReminders.has(item.key)) continue;
+      seenReminders.add(item.key);
+      try { new Notification('Dayframe reminder', { body: item.title, tag: item.key }); } catch { toast(`Reminder: ${item.title}`); }
+    }
+  }
+  function exportData() {
+    const payload = JSON.stringify({ format: 'dayframe-backup', version: 3, exportedAt: new Date().toISOString(), settings: state.settings, areas: categories, hiddenAreas:[...hiddenAreas], tasks: state.tasks, events: state.events, timetable: state.timetable, focusLog: state.focusLog }, null, 2);
+    const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' })); link.download = `dayframe-backup-${today()}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); toast('Backup downloaded.');
+  }
+  async function importData(file) {
+    if (!file) return;
+    try {
+      if (file.size > 5_000_000) throw Error('The file is too large.');
+      const data = JSON.parse(await file.text());
+      if (data.format !== 'dayframe-backup' || ![1,2,3].includes(data.version) || !Array.isArray(data.tasks) || data.tasks.length > 10000) throw Error('This is not a valid Dayframe backup.');
+      const importedHidden = new Set((Array.isArray(data.hiddenAreas) ? data.hiddenAreas : []).filter(id=>Object.hasOwn(defaultAreas,id)));
+      const loaded = Object.fromEntries(Object.entries(defaultAreas).filter(([id])=>!importedHidden.has(id)));
+      if (data.areas && typeof data.areas === 'object' && !Array.isArray(data.areas)) for (const [id, area] of Object.entries(data.areas)) if (!importedHidden.has(id) && /^[a-z0-9-]{1,70}$/.test(id) && area && typeof area.name === 'string' && area.name.length <= 32 && ['purple','orange','blue','green'].includes(area.color)) loaded[id] = {...area,goal:String(area.goal || '').slice(0,240)};
+      if (data.tasks.some(t => t?.category === 'cyber')) loaded.cyber = { name: 'Cybersecurity', color: 'purple' };
+      if (!Object.keys(loaded).length || !data.tasks.every(t => t && typeof t.id === 'string' && typeof t.title === 'string' && t.title.length <= 120 && loaded[t.category] && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDate))) throw Error('The backup contains invalid tasks or areas.');
+      if (data.events && (!Array.isArray(data.events) || data.events.length > 10000 || !data.events.every(e => e && typeof e.title === 'string' && e.title.length <= 120 && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && /^\d{2}:\d{2}$/.test(e.time)))) throw Error('The backup contains invalid events.');
+      if (data.timetable && (!Array.isArray(data.timetable) || data.timetable.length > 2000 || !data.timetable.every(p=>p && typeof p.id === 'string' && typeof p.subject === 'string' && p.subject.length <= 90 && Array.isArray(p.weekdays) && p.weekdays.length >= 1 && p.weekdays.every(n=>Number.isInteger(n) && n>=0 && n<=6) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(p.time || '') && Number.isInteger(Number(p.duration)) && Number(p.duration)>=15 && Number(p.duration)<=480))) throw Error('The backup contains invalid timetable periods.');
+      requestConfirmation('Replace your planner data?', 'This backup will overwrite the tasks, events, and settings currently in this browser. Export a backup first if you want to keep them.', 'Import backup', () => {
+        for (const id of Object.keys(categories)) if (!defaultAreas[id]) delete categories[id];
+        Object.assign(categories, loaded);
+        for (const id of Object.keys(categories)) if(!loaded[id])delete categories[id];
+        hiddenAreas.clear();for(const id of importedHidden)hiddenAreas.add(id);
+        state.tasks = data.tasks.map(t => ({ ...t, notes: String(t.notes || '').slice(0, 500), time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '', duration: Number(t.duration)>=5 && Number(t.duration)<=240 ? Number(t.duration) : 30, priority: priorityRank[t.priority] !== undefined ? t.priority : 'medium', repeat: ['daily','weekly'].includes(t.repeat) ? t.repeat : 'none', reminder: [-1,0,5,10,30].includes(Number(t.reminder)) ? Number(t.reminder) : -1, completedDates: Array.isArray(t.completedDates) ? t.completedDates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)) : [] }));
+        state.events = Array.isArray(data.events) ? data.events.map(e => ({ id:String(e.id || uid()), title:e.title.slice(0,120), date:e.date, time:e.time, duration:Math.min(720, Math.max(5,Number(e.duration)||60)), reminder:Number(e.reminder) || 0, location:String(e.location || '').slice(0,180) })) : [];
+        state.timetable = Array.isArray(data.timetable) ? data.timetable.map(p=>({id:String(p.id),subject:p.subject.slice(0,90),weekdays:[...new Set(p.weekdays)].sort((a,b)=>a-b),time:p.time,duration:Number(p.duration),location:String(p.location || '').slice(0,90),color:['purple','orange','blue','green'].includes(p.color)?p.color:'blue',showInDay:p.showInDay !== false})) : [];
+        state.settings = { name: String(data.settings?.name || '').slice(0, 40), clock: data.settings?.clock === '24' ? '24' : '12' };
+        state.focusLog = Array.isArray(data.focusLog) ? data.focusLog.filter(s => s && /^\d{4}-\d{2}-\d{2}$/.test(s.date) && Number.isFinite(s.minutes)).slice(-5000) : [];
+        state.activeArea=Object.keys(categories)[0];state.category='all';clearTaskSelection();
+        save(); closeSettings(); render(); toast('Your backup was imported.');
+      });
+    } catch (error) { toast(error.message || 'Could not read backup.'); }
+    $('#import-file').value = '';
+  }
+  document.addEventListener('click', (event) => {
+    const t = event.target.closest('button, a[data-template]'); if (!t) return;
+    if (t.dataset.resource) { openResourceChoices(resourceCatalog.find(r => r.id === t.dataset.resource)); return; }
+    if (t.dataset.topicChoice !== undefined) { const topic = state.resourceTopics?.[Number(t.dataset.topicChoice)]; if (topic) openTopicChoices(topic); return; }
+    if (t.dataset.openSettings) { openSettings(); return; }
+    if (t.dataset.openArea) { openArea(); return; }
+    if (t.dataset.editArea) { openArea(t.dataset.editArea); return; }
+    if (t.dataset.deleteArea) { requestDeleteArea(t.dataset.deleteArea); return; }
+    if (t.dataset.addAreaTask) { if(categories[t.dataset.addAreaTask])openTask('',{category:t.dataset.addAreaTask}); return; }
+    if (t.dataset.areaIdea !== undefined) {
+      const area=state.activeArea, idea=ideasForArea(area)[Number(t.dataset.areaIdea)];
+      if(idea&&categories[area])openTask('',{title:idea[1],category:area,duration:idea[2],repeat:idea[3]});
+      return;
+    }
+    if (t.dataset.addPeriod !== undefined) { openPeriod(); return; }
+    if (t.dataset.editPeriod) { openPeriod(t.dataset.editPeriod); return; }
+    if (t.dataset.periodTask) { periodToTask(t.dataset.periodTask, t.dataset.periodDate || state.selectedDate); return; }
+    if (t.dataset.selectionMode) { selectingTasks = t.dataset.selectionMode === 'on'; selectedTaskIds.clear(); render(); return; }
+    if (t.dataset.selectTask) {
+      if (!selectingTasks) return;
+      selectedTaskIds.has(t.dataset.selectTask) ? selectedTaskIds.delete(t.dataset.selectTask) : selectedTaskIds.add(t.dataset.selectTask);
+      render(); return;
+    }
+    if (t.dataset.deleteSelected) {
+      const ids = [...selectedTaskIds].filter(id => state.tasks.some(item => item.id === id));
+      if (!ids.length) return;
+      const label = ids.length === 1 ? state.tasks.find(item => item.id === ids[0]).title : `${ids.length} selected tasks`;
+      requestConfirmation(ids.length === 1 ? 'Delete this task?' : `Delete ${ids.length} tasks?`, `“${label}” will be permanently removed from your planner, including any repeating schedule. This cannot be undone.`, ids.length === 1 ? 'Delete task' : `Delete ${ids.length} tasks`, () => {
+        const toDelete = new Set(ids);
+        state.tasks = state.tasks.filter(item => !toDelete.has(item.id));
+        clearTaskSelection(); save(); render(); toast(`${ids.length} task${ids.length === 1 ? '' : 's'} deleted.`);
+      }); return;
+    }
+    if (t.dataset.view) { setView(t.dataset.view); return; }
+    if (t.dataset.category) { if(!categories[t.dataset.category])return;clearTaskSelection();state.activeArea=t.dataset.category;state.category='all';state.view='area';closeMobile();render();return; }
+    if (t.dataset.filter) { clearTaskSelection(); state.category = t.dataset.filter; render(); return; }
+    if (t.dataset.dateSelect) { clearTaskSelection(); state.selectedDate = t.dataset.dateSelect; render(); return; }
+    if (t.dataset.calendarDate) { state.selectedDate = t.dataset.calendarDate; state.calendarMonth = t.dataset.calendarDate.slice(0,7); render(); return; }
+    if (t.dataset.monthShift) { const d = parseDate(`${state.calendarMonth}-01`); d.setMonth(d.getMonth()+Number(t.dataset.monthShift)); state.calendarMonth = fmtDate(d).slice(0,7); render(); return; }
+    if (t.dataset.calendarToday) { state.selectedDate=today(); state.calendarMonth=today().slice(0,7); render(); return; }
+    if (t.dataset.weekShift) { state.selectedDate=addDays(state.selectedDate, Number(t.dataset.weekShift)); render(); return; }
+    if (t.dataset.addWeekly) { openTask('', {category:'learning',repeat:'weekly',duration:60}); return; }
+    if (t.dataset.addEvent) { openEvent(); return; }
+    if (t.dataset.editEvent) { openEvent(t.dataset.editEvent); return; }
+    if (t.dataset.add !== undefined) { openTask(); return; }
+    if (t.dataset.edit) { openTask(t.dataset.edit); return; }
+    if (t.dataset.toggle) { toggleTask(t.dataset.toggle, t.dataset.date || today()); return; }
+    if (t.dataset.template) { event.preventDefault(); addTemplate(t.dataset.template); return; }
+    if (t.dataset.autoPlan) { autoArrange(); return; }
+    if (t.dataset.pickDate) { const pick = $('#date-picker-inline'); if (pick) { try { pick.showPicker(); } catch { pick.focus(); pick.click(); } } return; }
+    if (t.dataset.timerPreset) { const n = Number(t.dataset.timerPreset); state.focus.duration = n * 60; state.focus.remaining = n * 60; render(); return; }
+  });
+  $('#view-content').addEventListener('change', (e) => {
+    if (e.target.id === 'date-picker-inline') { state.selectedDate = e.target.value || today(); render(); }
+    if (e.target.id === 'focus-task') state.focus.linkedTaskId = e.target.value;
+  });
+  $('#view-content').addEventListener('click', (e) => {
+    if (e.target.closest('#timer-toggle')) timerStart();
+    if (e.target.closest('#timer-reset')) { state.focus.running = false; clearInterval(timerHandle); state.focus.remaining = state.focus.duration; render(); }
+    if (e.target.closest('#voice-capture')) startVoice();
+  });
+  $('#view-content').addEventListener('submit', (e) => {
+    if (e.target.id === 'quick-form') { e.preventDefault(); capturePhrase($('#quick-input').value); return; }
+    if (e.target.id === 'research-form') {
+      e.preventDefault(); const q = $('#research-query').value.trim(); if (!q) return;
+      openTopicChoices(q);
+    }
+  });
+  $('#task-form').addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.currentTarget.elements;
+    const title = f.title.value.trim(), date = f.dueDate.value;
+    if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    const id = f.id.value; const old = state.tasks.find(t => t.id === id);
+    const values = { title: title.slice(0, 120), category: f.category.value, priority: f.priority.value, dueDate: date, time: f.time.value, duration: Math.max(5, Math.min(240, Number(f.duration.value) || 30)), repeat: f.repeat.value, reminder:Number(f.reminder.value), notes: f.notes.value.trim().slice(0, 500) };
+    if (old) Object.assign(old, values);
+    else state.tasks.push({ id: uid(), ...values, completed: false, completedDates: [] });
+    save(); closeTask(); render(); toast(old ? 'Task updated.' : 'New task added.');
+  });
+  $('#task-form').addEventListener('click', (e) => {
+    if (e.target.closest('#delete-task')) {
+      const id = $('#modal-backdrop').dataset.editId, t = state.tasks.find(t => t.id === id);
+      if (t) requestConfirmation('Delete this task?', `“${t.title}” will be removed from your planner. This cannot be undone.`, 'Delete task', () => {
+        state.tasks = state.tasks.filter(item => item.id !== id);
+        save(); closeTask(); render(); toast('Task deleted.');
+      });
+    }
+  });
+  $('#event-form').addEventListener('submit', (e) => {
+    e.preventDefault(); const f=e.currentTarget.elements, title=f.title.value.trim(), date=f.date.value;
+    if (!title || !date || !f.time.value) return;
+    const values={title:title.slice(0,120),date,time:f.time.value,duration:Math.max(5,Math.min(720,Number(f.duration.value)||60)),reminder:Number(f.reminder.value),location:f.location.value.trim().slice(0,180)};
+    const old=state.events.find(ev=>ev.id===f.id.value);
+    if(old) Object.assign(old,values); else state.events.push({id:uid(),...values});
+    state.selectedDate=date; state.calendarMonth=date.slice(0,7);
+    save(); closeEvent(); render(); toast(old?'Event updated.':'Event added to your calendar.');
+  });
+  $('#event-form').addEventListener('click', e=>{
+    if(e.target.closest('#delete-event')) {
+      const id=$('#event-backdrop').dataset.editId, ev=state.events.find(ev=>ev.id===id);
+      if(ev) requestConfirmation('Delete this event?', `“${ev.title}” will be removed from your calendar. This cannot be undone.`, 'Delete event', () => {
+        state.events=state.events.filter(item=>item.id!==id);
+        save(); closeEvent(); render(); toast('Event deleted.');
+      });
+    }
+  });
+  $('#timetable-form').addEventListener('submit', e=>{
+    e.preventDefault();
+    const form = e.currentTarget;
+    const weekdays = [...form.querySelectorAll('input[name="weekday"]:checked')].map(box => Number(box.value)).sort((a,b)=>a-b);
+    $('#timetable-day-error').hidden = weekdays.length > 0;
+    if (!weekdays.length) return;
+    const subject = form.elements.subject.value.trim(), time = form.elements.time.value;
+    const duration = Number(form.elements.duration.value);
+    if (!subject || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) || !Number.isInteger(duration) || duration < 15 || duration > 480) return;
+    const values = {subject:subject.slice(0,90),weekdays,time,duration,location:form.elements.location.value.trim().slice(0,90),color:form.elements.color.value,showInDay:form.elements.showInDay.checked};
+    const existing = state.timetable.find(p => p.id === form.elements.id.value);
+    if(existing) Object.assign(existing,values);
+    else state.timetable.push({id:uid(),...values});
+    save(); closePeriod(); render(); toast(existing ? 'Timetable period updated.' : 'Period added to your timetable.');
+  });
+  $('#delete-timetable').addEventListener('click',()=>{
+    const id = $('#timetable-form').elements.id.value, period = state.timetable.find(p=>p.id===id);
+    if(!period)return;
+    requestConfirmation('Remove this period?', `“${period.subject}” will be removed from your weekly timetable on all selected days. Your to-do tasks will stay unchanged.`, 'Remove period',()=>{
+      state.timetable=state.timetable.filter(p=>p.id!==id);
+      save(); closePeriod(); render(); toast('Timetable period removed.');
+    });
+  });
+  $('#area-form').addEventListener('submit', e=>{
+    e.preventDefault(); const f=e.currentTarget.elements,name=f.name.value.trim(),id=f.id.value; if(!name)return;
+    if(Object.entries(categories).some(([key,a])=>key!==id&&a.name.toLowerCase()===name.toLowerCase()))return toast('An area with this name already exists.');
+    const key=categories[id]?id:`area-${Math.random().toString(36).slice(2,10)}`;
+    const existing=!!categories[id];
+    categories[key]={name:name.slice(0,32),short:name.slice(0,32),color:f.color.value,goal:f.goal.value.trim().slice(0,240)};
+    state.activeArea=key;state.category='all';state.view='area';clearTaskSelection();
+    save();closeArea();render();toast(existing?'Area updated.':`${name} area created.`);
+  });
+  $('#delete-area').addEventListener('click',()=>requestDeleteArea($('#area-form').elements.id.value));
+  $('#add-task-top').addEventListener('click', () => openTask());
+  $('#close-modal').addEventListener('click', closeTask);
+  $('#cancel-task').addEventListener('click', closeTask);
+  $('#modal-backdrop').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeTask(); });
+  $('#confirm-cancel').addEventListener('click', closeConfirmation);
+  $('#confirm-proceed').addEventListener('click', () => {
+    const action = confirmationAction;
+    closeConfirmation();
+    if (action) action();
+  });
+  $('#confirmation-backdrop').addEventListener('click', e => { if (e.target === e.currentTarget) closeConfirmation(); });
+  $('#close-resource').addEventListener('click', closeResourceChoices);
+  $('#resource-done').addEventListener('click', closeResourceChoices);
+  $('#resource-backdrop').addEventListener('click', e => { if (e.target === e.currentTarget) closeResourceChoices(); });
+  $('#close-event').addEventListener('click',closeEvent);
+  $('#cancel-event').addEventListener('click',closeEvent);
+  $('#event-backdrop').addEventListener('click',e=>{if(e.target===e.currentTarget)closeEvent();});
+  $('#close-timetable').addEventListener('click',closePeriod);
+  $('#cancel-timetable').addEventListener('click',closePeriod);
+  $('#timetable-backdrop').addEventListener('click',e=>{if(e.target===e.currentTarget)closePeriod();});
+  $('#add-area').addEventListener('click',()=>openArea());
+  $('#close-area').addEventListener('click',closeArea);
+  $('#cancel-area').addEventListener('click',closeArea);
+  $('#area-backdrop').addEventListener('click',e=>{if(e.target===e.currentTarget)closeArea();});
+  $('#settings-btn').addEventListener('click', openSettings);
+  $('#close-settings').addEventListener('click', closeSettings);
+  $('#cancel-settings').addEventListener('click', closeSettings);
+  $('#settings-backdrop').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeSettings(); });
+  $('#settings-form').addEventListener('submit', (e) => { e.preventDefault(); state.settings.name = e.currentTarget.elements.name.value.trim().slice(0, 40); state.settings.clock = e.currentTarget.elements.clock.value; save(); closeSettings(); render(); toast('Preferences saved.'); });
+  $('#enable-reminders').addEventListener('click',async()=>{
+    if(typeof Notification==='undefined')return toast('Browser notifications are unavailable here.');
+    try { const permission=await Notification.requestPermission(); $('#reminder-status').textContent=`Current permission: ${permission}`; if(permission==='granted'){toast('Reminders enabled while Dayframe is open.'); checkReminders();} else toast('Notifications were not enabled.'); } catch {toast('Could not enable notifications in this browser.');}
+  });
+  $('#export-data').addEventListener('click', exportData);
+  $('#import-data').addEventListener('click', () => $('#import-file').click());
+  $('#import-file').addEventListener('change', (e) => importData(e.target.files?.[0]));
+  $('#global-search').addEventListener('input', (e) => { state.search = e.target.value.trim(); if (state.search && state.view !== 'all') state.view = 'all'; render(); });
+  $('#mobile-menu').addEventListener('click', () => { $('#sidebar').classList.toggle('open'); $('#mobile-overlay').hidden = !$('#sidebar').classList.contains('open'); });
+  $('#mobile-overlay').addEventListener('click', closeMobile);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (!$('#confirmation-backdrop').hidden) closeConfirmation();
+      else if (!$('#resource-backdrop').hidden) closeResourceChoices();
+      else { closeTask(); closeSettings(); closeEvent(); closePeriod(); closeArea(); closeMobile(); }
+    }
+    const isEditing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+    const noModal=['#modal-backdrop','#settings-backdrop','#event-backdrop','#timetable-backdrop','#area-backdrop','#confirmation-backdrop','#resource-backdrop'].every(s=>$(s).hidden);
+    if (e.key === '/' && !isEditing && noModal) { e.preventDefault(); $('#global-search').focus(); }
+    if (e.key.toLowerCase() === 'n' && !isEditing && noModal) { e.preventDefault(); openTask(); }
+  });
+  setInterval(checkReminders,30000);
+  render();
+  checkReminders();
+})();

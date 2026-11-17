@@ -169,5 +169,35 @@ with sync_playwright() as pw:
     assert p.locator('.selected-day .calendar-due-task').count()==1
     assert not errors,errors
     print('PASS calendar selected-day readability on mobile without page overflow')
+    ctx.close()
+
+    # V2 day-plan approval writes a separate plan key, never rewrites task or event records.
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([task]),'dayframe.events.v2':json.dumps([event])})
+    original_tasks=p.evaluate("localStorage.getItem('dayframe.tasks.v1')")
+    original_events=p.evaluate("localStorage.getItem('dayframe.events.v2')")
+    p.locator('[data-compass-open="yes"]').click()
+    p.locator('[data-compass-choice="t1"]').check()
+    p.locator('[data-compass-preview="yes"]').click()
+    assert p.locator('[data-compass-accept="1"]').count()==1
+    assert p.evaluate("localStorage.getItem('dayframe.plans.v1')") is None
+    p.locator('[data-compass-accept="1"]').click()
+    plans=p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1'))")
+    assert len(plans)==1 and plans[0]['date']==d and plans[0]['priorityTaskIds']==['t1']
+    assert plans[0]['sessions'][0]['taskId']=='t1'
+    assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==original_tasks
+    assert p.evaluate("localStorage.getItem('dayframe.events.v2')")==original_events
+    assert p.locator('[data-compass-undo="1"]').count()==1
+    p.locator('[data-compass-undo="1"]').click()
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1'))")==[]
+    assert not errors,errors
+    print('PASS day-specific save/undo, zero task and event mutations')
+    ctx.close()
+    # Imported malformed saved plans show a recovery warning; unrelated records stay intact.
+    ctx,p=page({'dayframe.plans.v1':'{invalid plans','dayframe.tasks.v1':json.dumps([task])})
+    assert p.get_by_text('Stored data needs attention').count()==1
+    assert p.evaluate("localStorage.getItem('dayframe.plans.v1')")=='{invalid plans'
+    assert not errors,errors
+    print('PASS invalid approved-plan storage is preserved')
+    ctx.close()
     ctx.close();browser.close()
 print('ALL DOM SMOKE CHECKS PASSED (test storage, not live deployment)')

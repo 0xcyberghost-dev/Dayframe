@@ -272,7 +272,8 @@
   // A change-detection hint, not a security primitive. Stale plans are never silently applied.
   function compassSourceHash(date) {
     const raw=JSON.stringify({
-      tasks:state.tasks.filter(t=>occurs(t,date)).map(t=>[t.id,t.title,t.time,t.duration,t.dueDate,t.repeat,t.priority,t.completed,t.completedDates]),
+      // Completion is progress, not a schedule change; finishing a task must not invalidate an approved plan.
+      tasks:state.tasks.filter(t=>occurs(t,date)).map(t=>[t.id,t.title,t.time,t.duration,t.dueDate,t.repeat,t.priority]),
       events:eventsOn(date).map(e=>[e.id,e.date,e.time,e.duration,e.title]),
       timetable:periodsOn(date,true).map(p=>[p.id,p.time,p.duration,p.subject,p.weekdays,p.showInDay])
     });
@@ -321,9 +322,23 @@
       for(const id of approvedCompassPlan(date)?.priorityTaskIds || []) compassChosen.add(id);
     }
     const open=compassOpen;
+    const approved=approvedCompassPlan(date);
+    const approvedFresh=!!approved && approved.sourceHash===compassSourceHash(date);
+    const completedPriorities=approved ? approved.priorityTaskIds.filter(id=>{
+      const task=state.tasks.find(t=>t.id===id);
+      return task && occurs(task,date) && isDone(task,date);
+    }).length : 0;
+    const savedSession=approved?.sessions?.[0];
+    const savedSessionTask=savedSession && state.tasks.find(t=>t.id===savedSession.taskId);
+    const collapsedSummary=approved ? `<div class='compass-saved-peek' aria-label='Saved daily plan summary'>
+      <div><strong>${approvedFresh?'Plan saved':'Plan needs review'}</strong>
+        <span>${completedPriorities} of ${approved.priorityTaskIds.length} priorities completed</span></div>
+      ${!approvedFresh?'<p class="compass-warn">Your schedule changed. Review this plan before following its times.</p>':
+        savedSessionTask?`<small>${formatTime(savedSession.start)} · ${esc(savedSessionTask.title)} · Suggested session</small>`:''}
+    </div>` : '';
     const basic=`<div class="compass-heading"><div><span class="eyebrow">DAILY COMPASS · EARLY PREVIEW</span>
       <h2>Make today feel lighter.</h2><p>Choose a few priorities. Review an achievable plan before you start.</p></div>
-      <button class="${open ? 'outline-button' : 'primary-button'}" data-compass-open="${open?'no':'yes'}">${open?'Close':'Plan my day'} ${open?'':'→'}</button></div>`;
+      <button class="${open ? 'outline-button' : 'primary-button'}" data-compass-open="${open?'no':'yes'}">${open?'Close':approved?'Review saved plan':'Plan my day'} ${open?'':'→'}</button></div>`;
 
     // Important work is visible on My Day without opening another planning screen.
     // Selection is local until the user reviews and approves a plan.
@@ -340,15 +355,13 @@
         </label>`).join('')}</div>
         ${candidates.length>3?'<p class="compass-muted">More tasks? Choose <strong>Plan my day</strong> to see the rest.</p>':''}
       </div>` : '<div class="compass-quick-priorities"><p class="compass-muted">Add a task for this date to choose your priorities.</p></div>';
-      return `<section class="card compass-card" aria-label="Daily Compass">${basic}${quick}</section>`;
+      return `<section class="card compass-card" aria-label="Daily Compass">${basic}${collapsedSummary}${quick}</section>`;
     }
     const actualTasks=[...compassChosen].map(id=>candidates.find(t=>t.id===id)).filter(Boolean);
     const commitments=DayframeCompass.fixedCommitments({date,tasks:state.tasks,events:state.events,timetable:state.timetable});
     const externalCommitments=commitments.filter(c=>c.kind!=='scheduled-task');
     const scheduledTaskCount=commitments.length-externalCommitments.length;
     const planned=compassDraft && compassDraft.date===date ? compassDraft : null;
-    const approved=approvedCompassPlan(date);
-    const approvedFresh=!!approved && approved.sourceHash===compassSourceHash(date);
 
     const directionText = compassChosen.size ? `You've chosen ${compassChosen.size} important ${compassChosen.size === 1 ? 'task' : 'tasks'}. Start with one achievable step and protect your existing commitments.` : commitments.length ? `You already have ${commitments.length} timed ${commitments.length===1?'commitment':'commitments'} today. Choose a priority that fits around them.` : 'Choose one meaningful step and leave yourself room for the unexpected.';
     const direction = compassDirectionVisible ? `<div class="compass-direction"><div><small>DAILY DIRECTION · OPTIONAL</small>

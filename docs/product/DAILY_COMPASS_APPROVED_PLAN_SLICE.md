@@ -26,9 +26,9 @@ Within the existing My Day → Plan my day panel:
 ## Tests and current evidence
 
 - Reviewed JavaScript syntax of the changed app and data-safety modules.
-- Ran **28 module/unit cases** against the source fetched directly from this branch using a V8 assertion harness (18 storage + 10 scheduling), all passed. This is not a Node or full-browser run.
+- GitHub Actions **Node 22 unit tests: 28/28 passed** (18 storage + 10 scheduling); JavaScript syntax passed. Earlier the same cases also passed in a V8 assertion harness.
 - Added Chromium browser smoke tests for preview → save → verify separate storage → undo, plus invalid stored plans. Added a native-origin browser suite covering persisted plans across reload and V4 exports/imports.
-- **Outstanding:** The new Chromium and native-origin end-to-end suites have not been executed in this conversation environment (loopback browser requests were previously blocked). Do not mark them passed until independently run. User device testing remains essential.
+- GitHub Actions [run 44029172725](https://github.com/raheemquham-prog/Dayframe/actions/runs/44029172725) **passed** Chromium simulated-storage UI smoke tests and **11/11 real localhost-origin browser checks**, including plan approval persisting after refresh, V1–V4 synthetic backup imports, and two-tab stale-write protection. The conversation's isolated browser runtime blocked localhost, so a GitHub-hosted Ubuntu runner was used instead. **Real device testing, genuine historical backup samples, and user research still remain.**
 
 ## Important limitations
 
@@ -41,7 +41,7 @@ Within the existing My Day → Plan my day panel:
 
 ## Regression gate before merging
 
-Verify browser-native localStorage, two tabs, storage-full simulation, corrupted-data backup/recovery, V1–V4 import/export, mobile display and day-specific approval behavior. Test with 10–15 real volunteers (the previous 12-person report used simulated profiles). Keep draft PR #1 unmerged and original `V1.0.0` untouched.
+Automated Chromium real-origin tests are green. Next verify actual Windows/Android/iOS behavior, edge cases for storage-full conditions and migration from genuine historical backups, plus a full accessibility/security review. Test the planning experience with 10–15 real volunteers (the previous 12-person report used simulated profiles). Keep draft PR #1 unmerged and original `V1.0.0` untouched.
 
 ## How to try the dev build (fictional data)
 

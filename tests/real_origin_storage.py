@@ -142,11 +142,12 @@ def run(browser,url):
     results.append('PASS consented browser backup export and JSON contents')
     ctx.close()
     # Acceptance is persisted in a distinct native localStorage key and survives navigation.
-    from datetime import date as _date
-    testdate=_date.today().isoformat()
-    taskplan=fake_task('plan-actual')
+    from datetime import date as _date, timedelta
+    testdate=(_date.today()+timedelta(days=1)).isoformat()
+    taskplan={**fake_task('plan-actual'),'dueDate':testdate}
     ctx,p,errors=fresh_context(browser,url,{TASK_KEY:json.dumps([taskplan])})
     tasks_original=p.evaluate("localStorage.getItem('dayframe.tasks.v1')")
+    p.locator('#date-picker-inline').fill(testdate)
     p.locator('[data-compass-open="yes"]').click()
     p.locator('[data-compass-choice="plan-actual"]').check()
     p.locator('[data-compass-preview="yes"]').click()

@@ -79,3 +79,19 @@
 .compass-warn{border:1px solid #f4dbab;background:#fff8ec;border-radius:9px;padding:10px;color:#80500d;font-size:12px;margin:10px 0;overflow-wrap:anywhere}
 @media(max-width:690px){.compass-grid{grid-template-columns:1fr;gap:18px}.compass-heading{align-items:flex-start}.compass-heading .primary-button,.compass-heading .outline-button{font-size:11px;padding:10px 11px}}
 @media(max-width:420px){.compass-card{padding:15px}.compass-heading{flex-direction:column}.compass-heading .primary-button,.compass-heading .outline-button{align-self:flex-start}.compass-session{align-items:flex-start;flex-direction:column}.compass-session button{width:100%}}
+
+
+/* V2 calendar readability — retain month grid, distinguish commitments from one-time tasks. */
+.calendar-dots .task-dot,.calendar-legend .task-dot{border-radius:1.5px;transform:rotate(45deg)}
+.calendar-day:focus-visible{outline:3px solid #675bea;outline-offset:-3px;z-index:1}
+.selected-day .event-copy strong{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35}
+.selected-day .event-row{min-width:0}
+.selected-day .event-time{white-space:nowrap;min-width:56px}
+.selected-day .event-mark.task-mark{background:#7770e7}
+.selected-day h3{margin:21px 0 8px}
+.calendar-due-task{width:100%;border:0;border-bottom:1px solid #f1f2f4;background:transparent;color:inherit;text-align:left;cursor:pointer;min-height:42px}
+.calendar-due-task:hover,.calendar-due-task:focus-visible{background:#f7f7ff}
+.calendar-due-task span:nth-child(2){min-width:0;overflow-wrap:anywhere;line-height:1.45}
+.calendar-due-task small{flex:none}
+.calendar-ritual-note{margin:16px 0 0;border-radius:9px;background:#f5f4ff;padding:11px 12px;font-size:11px;line-height:1.55;color:#5e6382}
+@media(max-width:420px){.selected-day .event-time{min-width:49px}.calendar-due-task{flex-wrap:wrap}.calendar-due-task small{margin-left:14px}.calendar-legend{flex-wrap:wrap}}

@@ -275,7 +275,7 @@
       <h2>Make today feel lighter.</h2><p>Choose a few priorities. Review an achievable plan before you start.</p></div>
       <button class="${open ? 'outline-button' : 'primary-button'}" data-compass-open="${open?'no':'yes'}">${open?'Close':'Plan my day'} ${open?'':'→'}</button></div>`;
     if (!open) return `<section class="card compass-card" aria-label="Daily Compass">${basic}</section>`;
-    const candidates=dailyTasks(date,false).filter(t=>!isDone(t,date) && !t.time);
+    const candidates=dailyTasks(date,false).filter(t=>!isDone(t,date));
     for(const id of [...compassChosen]) if(!candidates.some(t=>t.id===id))compassChosen.delete(id);
     const actualTasks=[...compassChosen].map(id=>candidates.find(t=>t.id===id)).filter(Boolean);
     const commitments=DayframeCompass.fixedCommitments({date,tasks:state.tasks,events:state.events,timetable:state.timetable});
@@ -287,17 +287,20 @@
       <small>Planning window is your choice. Suggestions for today will not start in the past. A 10-minute buffer separates sessions.</small></div>`;
     const candidateCards = candidates.length ? `<fieldset class="compass-choices"><legend>Choose up to three priorities</legend>
       ${candidates.slice(0,12).map(t=>`<label class="compass-choice"><input type="checkbox" data-compass-choice="${esc(t.id)}" ${compassChosen.has(t.id)?'checked':''}>
-      <span><strong>${esc(t.title)}</strong><small>${Number.isInteger(Number(t.duration))&&Number(t.duration)>0?`${Number(t.duration)} minutes`:'Duration not confirmed'} · ${esc(categories[t.category]?.name || 'Personal')} · ${esc(t.priority||'medium')} priority</small></span></label>`).join('')}
-      ${candidates.length>12?'<p class="compass-muted">Showing the first 12 unscheduled activities for this day.</p>':''}</fieldset>` : `<p class="compass-muted">No unscheduled tasks for this day. You can start working on existing scheduled tasks or add something new.</p>`;
+      <span><strong>${esc(t.title)}</strong><small>${Number.isInteger(Number(t.duration))&&Number(t.duration)>0?`${Number(t.duration)} minutes`:'Duration not confirmed'} · ${t.time?'Scheduled '+formatTime(t.time):'Flexible'} · ${esc(categories[t.category]?.name || 'Personal')} · ${esc(t.priority||'medium')} priority</small></span></label>`).join('')}
+      ${candidates.length>12?'<p class="compass-muted">Showing the first 12 open activities for this day.</p>':''}</fieldset>` : `<p class="compass-muted">No unfinished tasks for this day. Add a task to get started.</p>`;
     const proposed=planned ? `<section class="compass-proposal" aria-live="polite"><h3>Suggested day <span>Preview only</span></h3>
       ${planned.error ? `<p class="compass-warn">${esc(planned.error)}</p>` : `
-      <p class="compass-muted">${planned.selectedMinutes} minutes selected · ${planned.availableMinutes} minutes open before buffers</p>
+      <p class="compass-muted">${planned.selectedMinutes} flexible minutes to place · ${planned.availableMinutes} minutes open before buffers</p>
       ${planned.overloadMinutes?`<p class="compass-warn">Your choices need at least ${planned.overloadMinutes} more minutes than are open. Remove a priority or extend your planning window.</p>`:''}
+
+      ${(planned.pinned||[]).map(row=>`<div class="compass-session compass-already-set"><div><strong>${esc(row.title)}</strong><small>${DayframeCompass.fromMin(row.start)} · Already on your schedule, unchanged</small></div>
+        ${date===today()?`<button class="outline-button" data-compass-focus="${esc(row.id)}">Focus on this →</button>`:''}</div>`).join('')}
       ${planned.sessions.map(row=>`<div class="compass-session"><div><strong>${esc(row.title)}</strong><small>${DayframeCompass.fromMin(row.start)}–${DayframeCompass.fromMin(row.end)} · ${esc(row.reason)}</small></div>
         ${date===today()?`<button class="outline-button" data-compass-focus="${esc(row.id)}">Focus on this →</button>`:''}</div>`).join('')}
       ${planned.unplaced.map(row=>`<p class="compass-warn"><strong>${esc(row.title)}:</strong> ${esc(row.reason)}</p>`).join('')}
       ${(planned.unplaced.length || planned.overloadMinutes) && compassChosen.size>1 ? '<button class="outline-button" data-compass-adjust="1">Try a lighter plan →</button>' : ''}
-      ${!planned.sessions.length&&!planned.unplaced.length?'<p class="compass-muted">Choose a task to see an available time.</p>':''}
+      ${!planned.sessions.length&&!planned.unplaced.length&&!(planned.pinned||[]).length?'<p class="compass-muted">Choose a task to see an available time.</p>':''}
       <p class="compass-muted">These are suggestions only. No tasks, recurring routines, or appointments were moved or saved.</p>`}
     </section>` : '';
     return `<section class="card compass-card" aria-label="Daily Compass">${basic}${direction}
@@ -767,7 +770,7 @@
       render();return;
     }
     if (t.dataset.compassFocus) {
-      if(state.selectedDate!==today() || !compassDraft || !compassDraft.sessions.some(p=>p.id===t.dataset.compassFocus)) return;
+      if(state.selectedDate!==today() || !compassDraft || ![...compassDraft.sessions,...(compassDraft.pinned||[])].some(p=>p.id===t.dataset.compassFocus)) return;
       state.focus.linkedTaskId=t.dataset.compassFocus;
       setView('focus');toast('Your task is ready. Start focus when you are ready.');return;
     }

@@ -172,9 +172,14 @@ with sync_playwright() as pw:
     ctx.close()
 
     # V2 day-plan approval writes a separate plan key, never rewrites task or event records.
-    ctx,p=page({'dayframe.tasks.v1':json.dumps([task]),'dayframe.events.v2':json.dumps([event])})
+    from datetime import date as _date,timedelta
+    future=(_date.today()+timedelta(days=1)).isoformat()
+    future_task={**task,'dueDate':future}
+    future_event={**event,'date':future}
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([future_task]),'dayframe.events.v2':json.dumps([future_event])})
     original_tasks=p.evaluate("localStorage.getItem('dayframe.tasks.v1')")
     original_events=p.evaluate("localStorage.getItem('dayframe.events.v2')")
+    p.locator('#date-picker-inline').fill(future)
     p.locator('[data-compass-open="yes"]').click()
     p.locator('[data-compass-choice="t1"]').check()
     p.locator('[data-compass-preview="yes"]').click()
@@ -182,7 +187,7 @@ with sync_playwright() as pw:
     assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1') || '[]').length")==0
     p.locator('[data-compass-accept="1"]').click()
     plans=p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1'))")
-    assert len(plans)==1 and plans[0]['date']==d and plans[0]['priorityTaskIds']==['t1']
+    assert len(plans)==1 and plans[0]['date']==future and plans[0]['priorityTaskIds']==['t1']
     assert plans[0]['sessions'][0]['taskId']=='t1'
     assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==original_tasks
     assert p.evaluate("localStorage.getItem('dayframe.events.v2')")==original_events

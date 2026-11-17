@@ -844,6 +844,13 @@
       }); return;
     }
 
+    if(t.dataset.compassAccept){acceptCompassPlan();return;}
+    if(t.dataset.compassUndo){undoCompassPlan();return;}
+    if(t.dataset.compassRemove){
+      requestConfirmation('Remove this saved day plan?',
+        'Your saved daily plan will be removed. Original tasks, events and recurring routines will remain unchanged.',
+        'Remove plan', removeCompassPlan);return;
+    }
     if (t.dataset.compassOpen) { compassOpen=t.dataset.compassOpen==='yes';compassDraft=null;render();return; }
     if (t.dataset.compassHide) { compassDirectionVisible=false;render();return; }
     if (t.dataset.compassPreview || t.dataset.compassAdjust) {
@@ -861,7 +868,11 @@
       render();return;
     }
     if (t.dataset.compassFocus) {
-      if(state.selectedDate!==today() || !compassDraft || ![...compassDraft.sessions,...(compassDraft.pinned||[])].some(p=>p.id===t.dataset.compassFocus)) return;
+      const saved=approvedCompassPlan(state.selectedDate);
+      const fromDraft=!!compassDraft&&[...compassDraft.sessions,...(compassDraft.pinned||[])].some(p=>p.id===t.dataset.compassFocus);
+      const fromSaved=!!saved && saved.sourceHash===compassSourceHash(state.selectedDate) &&
+        (saved.priorityTaskIds||[]).includes(t.dataset.compassFocus);
+      if(state.selectedDate!==today() || (!fromDraft&&!fromSaved)) return;
       state.focus.linkedTaskId=t.dataset.compassFocus;
       setView('focus');toast('Your task is ready. Start focus when you are ready.');return;
     }

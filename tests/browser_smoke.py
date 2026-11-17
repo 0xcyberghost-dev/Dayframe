@@ -165,8 +165,13 @@ with sync_playwright() as pw:
     next_day=p.evaluate("d => {let x=new Date(d+'T12:00:00');x.setDate(x.getDate()+1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}",d)
     assert p.locator(f'.calendar-day[data-calendar-date="{next_day}"] .task-dot').count()==0
     assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==saved_tasks
+    assert p.locator('[data-calendar-plan="1"]').count()==1
+    p.locator('[data-calendar-plan="1"]').click()
+    assert p.locator('.compass-choices').count()==1
+    assert p.locator('[data-compass-choice="deadline-once"]').count()==1
+    assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==saved_tasks
     assert not errors,errors
-    print('PASS one-time calendar dots, readable agenda and no ritual noise')
+    print('PASS one-time calendar dots, readable agenda, and direct priority navigation')
     ctx.close()
     ctx,p=page({'dayframe.tasks.v1':json.dumps([scheduled,oneoff,ritual,weekly]),'dayframe.events.v2':json.dumps([earlier])},viewport={'width':390,'height':844})
     p.locator('[data-view="calendar"]').first.evaluate('(el) => el.click()')

@@ -115,6 +115,22 @@ with sync_playwright() as pw:
     assert not errors,errors
     print('PASS integrated Compass preview, zero data writes and Focus Studio handoff')
     ctx.close()
+
+    scheduled={**task,'id':'scheduled-1','title':'Already on calendar','time':'09:45'}
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([scheduled])})
+    original=p.evaluate("localStorage.getItem('dayframe.tasks.v1')")
+    p.locator('[data-compass-open="yes"]').click()
+    assert p.locator('[data-compass-choice="scheduled-1"]').count()==1
+    p.locator('[data-compass-choice="scheduled-1"]').check()
+    p.locator('[data-compass-preview]').click()
+    assert p.locator('.compass-already-set').count()==1
+    assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==original
+    p.locator('[data-compass-focus="scheduled-1"]').click()
+    assert p.locator('#focus-task').input_value()=='scheduled-1'
+    assert not errors,errors
+    print('PASS existing timed tasks are selectable and stay unchanged')
+    ctx.close()
+
     ctx,p=page({'dayframe.tasks.v1':json.dumps([task,another])},viewport={'width':390,'height':844})
     p.locator('[data-compass-open="yes"]').click()
     assert p.evaluate('document.documentElement.scrollWidth<=window.innerWidth+5')

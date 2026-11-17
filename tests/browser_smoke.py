@@ -2,9 +2,10 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]/'dist'
-HTML=(ROOT/'index.html').read_text().replace('<script src="./data-safety.js" defer></script>','').replace('<script src="./app.js" defer></script>','')
+HTML=(ROOT/'index.html').read_text().replace('<script src="./data-safety.js" defer></script>','').replace('<script src="./app.js" defer></script>','').replace('<script src="./compass-planner.js" defer></script>','')
 CSS=(ROOT/'styles.css').read_text().replace("@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');",'')
 DATA=(ROOT/'data-safety.js').read_text()
+COMPASS=(ROOT/'compass-planner.js').read_text()
 APP=(ROOT/'app.js').read_text()
 errors=[]
 memshim="""
@@ -27,7 +28,7 @@ with sync_playwright() as pw:
         ctx=browser.new_context(viewport=viewport or {'width':1280,'height':900});p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)))
         import json
         full=(HTML.replace('<link rel="stylesheet" href="./styles.css" />','<style>'+CSS+'</style>')
-                   .replace('</body>','<script>window.__seed='+json.dumps(seed or {})+';</script><script>'+memshim+'</script><script>'+DATA+'</script><script>'+APP+'</script></body>'))
+                   .replace('</body>','<script>window.__seed='+json.dumps(seed or {})+';</script><script>'+memshim+'</script><script>'+DATA+'</script><script>'+COMPASS+'</script><script>'+APP+'</script></body>'))
         print('set content start', len(full), 'corrupt=',bool(seed),flush=True)
         p.set_content(full,wait_until='commit' if False else 'domcontentloaded',timeout=8000)
         print('set content end', flush=True)
@@ -94,5 +95,30 @@ with sync_playwright() as pw:
     assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.tasks.v1'))[0].title")== 'Updated in another tab'
     assert not errors,errors
     print('PASS stale-tab overwrite prevention and actionable recovery banner')
+    ctx.close()
+
+    # Daily Compass is embedded in the original My Day view but reads data without writing it.
+    another={**task,'id':'t3','title':'Study next topic','priority':'medium','duration':35}
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([task,another]),'dayframe.events.v2':json.dumps([event])})
+    before_tasks=p.evaluate("localStorage.getItem('dayframe.tasks.v1')")
+    p.locator('[data-compass-open="yes"]').click()
+    assert p.locator('[data-compass-choice]').count()==2
+    p.locator('[data-compass-choice="t1"]').check()
+    p.locator('[data-compass-choice="t3"]').check()
+    p.locator('[data-compass-preview]').click()
+    assert p.get_by_text('Suggested day').count()>=1
+    assert p.locator('[data-compass-focus="t1"]').count()==1
+    assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==before_tasks
+    p.locator('[data-compass-focus="t1"]').click()
+    assert p.locator('#focus-task').input_value()=='t1'
+    assert p.locator('#timer-display').count()==1
+    assert not errors,errors
+    print('PASS integrated Compass preview, zero data writes and Focus Studio handoff')
+    ctx.close()
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([task,another])},viewport={'width':390,'height':844})
+    p.locator('[data-compass-open="yes"]').click()
+    assert p.evaluate('document.documentElement.scrollWidth<=window.innerWidth+5')
+    assert not errors,errors
+    print('PASS opened Compass on mobile viewport without horizontal overflow')
     ctx.close();browser.close()
 print('ALL DOM SMOKE CHECKS PASSED (test storage, not live deployment)')

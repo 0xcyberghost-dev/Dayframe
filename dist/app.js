@@ -7,6 +7,7 @@
   const HIDDEN_AREAS_KEY = 'dayframe.hiddenAreas.v1';
   const EVENTS_KEY = 'dayframe.events.v2';
   const TIMETABLE_KEY = 'dayframe.timetable.v1';
+  const PLANS_KEY = 'dayframe.plans.v1';
   const MIGRATION_KEY = 'dayframe.generalized.v2';
   const defaultAreas = {
     learning: { name: 'Learning', short: 'Learning', color: 'orange' },
@@ -87,15 +88,16 @@
   let rawRecoveryExported = false;
   // Daily Compass V2: opt-in, read-only session preview. No migrations or writes.
   let compassOpen = false, compassDirectionVisible = true, compassDraft = null;
+  let lastPlanUndo = null;
   let compassDate = '', compassWindow = { start:'09:00', end:'18:00' };
   const compassChosen = new Set();
   function currentSnapshot() {
     return JSON.parse(JSON.stringify({ tasks:state.tasks, settings:state.settings, focusLog:state.focusLog,
-      events:state.events,timetable:state.timetable,areas:categories,hiddenAreas:[...hiddenAreas] }));
+      events:state.events,timetable:state.timetable,plans:state.plans,areas:categories,hiddenAreas:[...hiddenAreas] }));
   }
   function restoreSnapshot(snapshot) {
     if (!snapshot) return;
-    for (const key of ['tasks','settings','focusLog','events','timetable']) state[key]=snapshot[key];
+    for (const key of ['tasks','settings','focusLog','events','timetable','plans']) state[key]=snapshot[key];
     for (const key of Object.keys(categories)) delete categories[key];
     Object.assign(categories,snapshot.areas);
     hiddenAreas.clear(); for (const id of snapshot.hiddenAreas) hiddenAreas.add(id);
@@ -103,7 +105,7 @@
   function save() {
     compassDraft = null; // Any saved edit invalidates a previously calculated proposal.
     const values = { [STORE_KEY]:state.tasks,[SETTINGS_KEY]:state.settings,[FOCUS_KEY]:state.focusLog,
-      [AREAS_KEY]:categories,[HIDDEN_AREAS_KEY]:[...hiddenAreas],[EVENTS_KEY]:state.events,[TIMETABLE_KEY]:state.timetable };
+      [AREAS_KEY]:categories,[HIDDEN_AREAS_KEY]:[...hiddenAreas],[EVENTS_KEY]:state.events,[TIMETABLE_KEY]:state.timetable,[PLANS_KEY]:state.plans };
     if (migrationPending) values[MIGRATION_KEY]='1';
     if (safeStore.write(values)) { migrationPending=false; storageFailure=false; lastCommitted=currentSnapshot(); return true; }
     restoreSnapshot(lastCommitted);
@@ -160,6 +162,7 @@
     settings: { name: '', clock: '12', ...loadJSON(SETTINGS_KEY, {}) },
     focusLog: Array.isArray(loadJSON(FOCUS_KEY, [])) ? loadJSON(FOCUS_KEY, []) : [],
     events: Array.isArray(loadJSON(EVENTS_KEY, [])) ? loadJSON(EVENTS_KEY, []) : [],
+    plans: Array.isArray(loadJSON(PLANS_KEY, [])) ? loadJSON(PLANS_KEY, []) : [],
     timetable: Array.isArray(loadJSON(TIMETABLE_KEY, [])) ? loadJSON(TIMETABLE_KEY, []).filter(p => p && typeof p.id === 'string' && typeof p.subject === 'string' && Array.isArray(p.weekdays) && p.weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && /^\d{2}:\d{2}$/.test(p.time || '') && Number(p.duration) >= 15 && Number(p.duration) <= 480) : [],
     view: 'today', selectedDate: today(), calendarMonth: today().slice(0, 7), category: 'all', activeArea:Object.keys(categories)[0] || 'personal', search: '',
     focus: { duration: 25 * 60, remaining: 25 * 60, running: false, deadline: 0, linkedTaskId: '' }
@@ -714,7 +717,7 @@
   }
   function exportData() {
     if (!window.confirm('Your backup contains personal tasks, schedules and notes as readable JSON. Keep the downloaded file private. Continue?')) return;
-    const payload = JSON.stringify({ format: 'dayframe-backup', version: 3, exportedAt: new Date().toISOString(), settings: state.settings, areas: categories, hiddenAreas:[...hiddenAreas], tasks: state.tasks, events: state.events, timetable: state.timetable, focusLog: state.focusLog }, null, 2);
+    const payload = JSON.stringify({ format: 'dayframe-backup', version: 4, exportedAt: new Date().toISOString(), settings: state.settings, areas: categories, hiddenAreas:[...hiddenAreas], tasks: state.tasks, events: state.events, timetable: state.timetable, focusLog: state.focusLog, plans: state.plans }, null, 2);
     const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' })); link.download = `dayframe-backup-${today()}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); toast('Backup downloaded.');
   }
   async function importData(file) {
@@ -731,7 +734,8 @@
           Object.assign(categories,data.areas);
           hiddenAreas.clear();for(const id of data.hiddenAreas)hiddenAreas.add(id);
           state.tasks=data.tasks;state.events=data.events;state.timetable=data.timetable;
-          state.settings=data.settings;state.focusLog=data.focusLog;
+          state.settings=data.settings;state.focusLog=data.focusLog;state.plans=data.plans;
+          lastPlanUndo=null;
           state.activeArea=Object.keys(categories)[0];state.category='all';clearTaskSelection();
           if (!save()) return;
           closeSettings();render();toast('Your backup was imported.');

@@ -110,11 +110,12 @@ def run(browser,url):
     ctx.close()
 
     # Import compatibility for actual browser file input: V1, V2 and V3.
-    for version in (1,2,3):
+    for version in (1,2,3,4):
         t=fake_task('import-'+str(version))
         payload={'format':'dayframe-backup','version':version,'tasks':[t],
                  'events':[],'timetable':[],'focusLog':[],
                  'settings':{'name':'Test','clock':'24'}}
+        if version==4: payload['plans']=[]
         ctx,p,errors=fresh_context(browser,url)
         p.locator('#settings-btn').click()
         p.locator('#import-file').set_input_files({
@@ -134,11 +135,33 @@ def run(browser,url):
     p.locator('#settings-btn').click()
     with p.expect_download(timeout=6000) as dl: p.locator('#export-data').click()
     exported=json.loads(Path(dl.value.path()).read_text())
-    assert exported['format']=='dayframe-backup' and exported['version']==3
+    assert exported['format']=='dayframe-backup' and exported['version']==4
     assert exported['tasks'][0]['id']=='export-test'
+    assert exported['plans']==[]
     assert not errors,errors
     results.append('PASS consented browser backup export and JSON contents')
     ctx.close()
+    # Acceptance is persisted in a distinct native localStorage key and survives navigation.
+    from datetime import date as _date
+    testdate=_date.today().isoformat()
+    taskplan=fake_task('plan-actual')
+    ctx,p,errors=fresh_context(browser,url,{TASK_KEY:json.dumps([taskplan])})
+    tasks_original=p.evaluate("localStorage.getItem('dayframe.tasks.v1')")
+    p.locator('[data-compass-open="yes"]').click()
+    p.locator('[data-compass-choice="plan-actual"]').check()
+    p.locator('[data-compass-preview="yes"]').click()
+    assert p.evaluate("localStorage.getItem('dayframe.plans.v1')") is None
+    p.locator('[data-compass-accept="1"]').click()
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1'))[0].date")==testdate
+    assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==tasks_original
+    p.reload(wait_until='domcontentloaded')
+    p.locator('[data-compass-open="yes"]').click()
+    assert p.locator('.compass-saved').count()==1
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1')).length")==1
+    assert not errors,errors
+    results.append('PASS approved day plan reload and original task preservation')
+    ctx.close()
+
     return results
 
 class Quiet(http.server.SimpleHTTPRequestHandler):

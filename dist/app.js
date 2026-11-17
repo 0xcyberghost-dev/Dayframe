@@ -293,7 +293,7 @@
     // Keep per-date plans separate from the task template/recurrence source of truth.
     const list=state.plans.filter(p=>p.date!==date);
     list.push(item);list.sort((a,b)=>a.date.localeCompare(b.date));
-    if(list.length>730)list.splice(0,list.length-730);
+    if(list.length>730) return toast('Saved plan limit reached. Please remove an older plan before saving another.');
     state.plans=list;
     if (!save()) return;
     lastPlanUndo={date,previous:original};

@@ -10,7 +10,7 @@
   const DATA_KEYS = [
     'dayframe.tasks.v1','dayframe.settings.v1','dayframe.focus.v1',
     'dayframe.areas.v2','dayframe.hiddenAreas.v1','dayframe.events.v2','dayframe.timetable.v1',
-    'dayframe.generalized.v2'
+    'dayframe.generalized.v2','dayframe.plans.v1'
   ];
   const plain = x => x !== null && typeof x === 'object' && !Array.isArray(x);
   const str = (x, limit) => typeof x === 'string' && x.length <= limit;
@@ -31,7 +31,22 @@
   const validFocus = s => plain(s) && validDate(s.date) && validMinutes(s.minutes,0,1440) && str(s.label || '',120);
   const uniqueIds = records => new Set(records.map(x => x.id)).size === records.length;
   const validAreas = areas => plain(areas) && Object.entries(areas).length <= 500 && Object.entries(areas).every(([key,a]) => /^[a-z0-9-]{1,70}$/.test(key) && plain(a) && str(a.name,32) && a.name.trim() && (!a.goal || str(a.goal,240)) && ['purple','orange','blue','green'].includes(a.color));
+  // An approved plan references existing tasks and owns only day-specific slots.
+  // Plans do not change task dates, recurring templates, calendar events or timetables.
+  const validApprovedPlan = p => plain(p) && validDate(p.date) &&
+    Array.isArray(p.priorityTaskIds) && p.priorityTaskIds.length <= 3 &&
+    p.priorityTaskIds.every(id) && new Set(p.priorityTaskIds).size === p.priorityTaskIds.length &&
+    Array.isArray(p.sessions) && p.sessions.length <= 3 &&
+    p.sessions.every(x => plain(x) && id(x.taskId) && p.priorityTaskIds.includes(x.taskId) &&
+      validTime(x.start) && validMinutes(x.duration,5,240) &&
+      Number(x.start.slice(0,2))*60+Number(x.start.slice(3))+x.duration<=1440) &&
+    new Set(p.sessions.map(x=>x.taskId)).size === p.sessions.length &&
+    p.sourceHash !== undefined && str(p.sourceHash,32) && /^[a-f0-9]{8}$/.test(p.sourceHash) &&
+    p.approvedAt !== undefined && str(p.approvedAt,40) && !Number.isNaN(Date.parse(p.approvedAt));
+  const validPlans = plans => Array.isArray(plans) && plans.length <= 730 &&
+    plans.every(validApprovedPlan) && new Set(plans.map(x=>x.date)).size === plans.length;
   const shape = {
+    'dayframe.plans.v1': validPlans,
     'dayframe.tasks.v1': x => Array.isArray(x) && x.length <= 10000 && x.every(validTask) && uniqueIds(x),
     'dayframe.settings.v1': x => plain(x) && (!x.name || str(x.name,40)) && (!x.clock || ['12','24'].includes(x.clock)),
     'dayframe.focus.v1': x => Array.isArray(x) && x.length <= 5000 && x.every(validFocus),
@@ -159,9 +174,11 @@
       get conflict() { return conflict; }};
   }
   function normalizeImport(data) {
-    if (!plain(data) || data.format !== 'dayframe-backup' || ![1,2,3].includes(data.version)) throw Error('Not a recognized Dayframe backup.');
+    if (!plain(data) || data.format !== 'dayframe-backup' || ![1,2,3,4].includes(data.version)) throw Error('Not a recognized Dayframe backup.');
     if (!shape['dayframe.tasks.v1'](data.tasks)) throw Error('Backup tasks are invalid, duplicated, or too large.');
     const events=data.events || [], timetable=data.timetable || [], focusLog=data.focusLog || [];
+    const plans=data.version===4 ? data.plans : [];
+    if (!validPlans(plans)) throw Error('Backup approved daily plans are invalid.');
     if (!shape['dayframe.events.v2'](events)) throw Error('Backup events have invalid dates, times, or IDs.');
     if (!shape['dayframe.timetable.v1'](timetable)) throw Error('Backup timetable is invalid.');
     if (!shape['dayframe.focus.v1'](focusLog)) throw Error('Backup focus history is invalid.');
@@ -181,7 +198,7 @@
     const normalizedEvents=events.map(e=>({id:e.id,title:e.title,date:e.date,time:e.time,duration:Number(e.duration||60),reminder:[-1,0,5,10,30].includes(Number(e.reminder))?Number(e.reminder):-1,location:e.location||''}));
     const normalizedTimetable=timetable.map(p=>({id:p.id,subject:p.subject,weekdays:[...new Set(p.weekdays)].sort((a,b)=>a-b),time:p.time,duration:Number(p.duration),location:p.location||'',color:['purple','orange','blue','green'].includes(p.color)?p.color:'blue',showInDay:p.showInDay!==false}));
     const settings = {name:str(data.settings?.name,40)?data.settings.name:'',clock:data.settings?.clock==='24'?'24':'12'};
-    return {tasks,events:normalizedEvents,timetable:normalizedTimetable,focusLog:focusLog.map(s=>({date:s.date,minutes:s.minutes,label:s.label || 'Focus session'})),areas:categories,hiddenAreas,settings};
+    return {tasks,events:normalizedEvents,timetable:normalizedTimetable,plans,focusLog:focusLog.map(s=>({date:s.date,minutes:s.minutes,label:s.label || 'Focus session'})),areas:categories,hiddenAreas,settings};
   }
   return {JOURNAL_KEY,DATA_KEYS,validDate,validTime,validTask,normalizeImport,createStore};
 });

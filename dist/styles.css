@@ -95,3 +95,12 @@
 .calendar-due-task small{flex:none}
 .calendar-ritual-note{margin:16px 0 0;border-radius:9px;background:#f5f4ff;padding:11px 12px;font-size:11px;line-height:1.55;color:#5e6382}
 @media(max-width:420px){.selected-day .event-time{min-width:49px}.calendar-due-task{flex-wrap:wrap}.calendar-due-task small{margin-left:14px}.calendar-legend{flex-wrap:wrap}}
+
+
+/* Persisted day-specific planning (V2 preview branch). */
+.compass-accept{margin:13px 0 8px;min-height:42px}
+.compass-saved{background:#fbfaff;border:1px solid #e3e0ff;border-radius:12px;padding:14px 16px}
+.compass-saved h3 span{background:#eae6ff}
+.compass-plan-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:11px 0}
+.compass-plan-actions .outline-button{min-height:40px}
+@media(max-width:420px){.compass-plan-actions>.outline-button{width:100%}.compass-accept{width:100%}}

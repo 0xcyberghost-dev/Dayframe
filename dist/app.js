@@ -280,8 +280,10 @@
     const actualTasks=[...compassChosen].map(id=>candidates.find(t=>t.id===id)).filter(Boolean);
     const commitments=DayframeCompass.fixedCommitments({date,tasks:state.tasks,events:state.events,timetable:state.timetable});
     const planned=compassDraft && compassDraft.date===date ? compassDraft : null;
+
+    const directionText = compassChosen.size ? `You've chosen ${compassChosen.size} important ${compassChosen.size === 1 ? 'task' : 'tasks'}. Start with one achievable step and protect your existing commitments.` : commitments.length ? `You already have ${commitments.length} timed ${commitments.length===1?'commitment':'commitments'} today. Choose a priority that fits around them.` : 'Choose one meaningful step and leave yourself room for the unexpected.';
     const direction = compassDirectionVisible ? `<div class="compass-direction"><div><small>DAILY DIRECTION · OPTIONAL</small>
-      <p>Focus on what matters, keep breathing room, and leave your fixed commitments untouched.</p></div><button class="linkbtn" data-compass-hide="yes">Hide</button></div>` : '';
+      <p>${esc(directionText)}</p></div><button class="linkbtn" data-compass-hide="yes">Hide</button></div>` : '';
     const inputs=`<div class="compass-hours"><label>From <input id="compass-from" type="time" value="${esc(compassWindow.start)}" aria-label="Planning window start"></label>
       <label>Until <input id="compass-until" type="time" value="${esc(compassWindow.end)}" aria-label="Planning window end"></label>
       <small>Planning window is your choice. Suggestions for today will not start in the past. A 10-minute buffer separates sessions.</small></div>`;

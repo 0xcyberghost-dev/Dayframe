@@ -167,8 +167,14 @@ def run(browser,url):
     p.reload(wait_until='domcontentloaded')
     # My Day intentionally defaults to today on reload; reopen the *saved future date*.
     p.locator('#date-picker-inline').fill(testdate)
+    assert p.locator('.compass-saved-peek').count()==1, 'Approved plan should be visible without opening the full planner'
+    assert p.locator('.compass-saved-peek').get_by_text('0 of 1 priorities completed').count()==1
+    p.locator('[data-toggle="plan-actual"]').click()
+    assert p.locator('.compass-saved-peek').get_by_text('1 of 1 priorities completed').count()==1
+    assert p.locator('.compass-saved-peek').get_by_text('Plan saved').count()==1
     p.locator('[data-compass-open="yes"]').click()
     assert p.locator('.compass-saved').count()==1
+    assert p.locator('.compass-saved h3').get_by_text('Approved').count()==1
     assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1')).length")==1
     assert not errors,errors
     results.append('PASS approved day plan reload and original task preservation')

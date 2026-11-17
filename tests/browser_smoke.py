@@ -101,9 +101,14 @@ with sync_playwright() as pw:
     another={**task,'id':'t3','title':'Study next topic','priority':'medium','duration':35}
     ctx,p=page({'dayframe.tasks.v1':json.dumps([task,another]),'dayframe.events.v2':json.dumps([event])})
     before_tasks=p.evaluate("localStorage.getItem('dayframe.tasks.v1')")
-    p.locator('[data-compass-open="yes"]').click()
+    # Important priorities must be discoverable without expanding the planner.
+    assert p.locator('.compass-quick-priorities').count()==1
+    assert p.get_by_text('Choose your priorities').count()==1
     assert p.locator('[data-compass-choice]').count()==2
     p.locator('[data-compass-choice="t1"]').check()
+    assert p.get_by_text('1 of 3 selected').count()==1
+    p.locator('[data-compass-open="yes"]').click()
+    assert p.locator('[data-compass-choice="t1"]').is_checked()
     p.locator('[data-compass-choice="t3"]').check()
     p.locator('[data-compass-preview]').click()
     assert p.get_by_text('Suggested day').count()>=1

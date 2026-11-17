@@ -30,7 +30,9 @@ test('already-scheduled tasks block time and are not moved',()=>{
   assert.equal(result.sessions.length,1);
   assert.equal(result.sessions[0].id,'open');
   assert.notEqual(result.sessions[0].start,540);
-  assert.match(result.unplaced.find(x=>x.id==='timed').reason,/Already scheduled/);
+  assert.equal(result.unplaced.length,0);
+  assert.equal(result.pinned[0].id,'timed');
+  assert.equal(result.pinned[0].start,540);
 });
 test('weekday numbering and hidden timetable rule',()=>{
   assert.equal(p.weekday(date),1);

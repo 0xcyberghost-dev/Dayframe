@@ -45,3 +45,12 @@ Focus questions:
 GitHub Actions browser checks and 28 Node tests have passed on `develop/dayframe-v2` (run `44029172725`). Still needed: founder testing on Windows/mobile, real participant interviews (10–15) and an accessibility/security/privacy review. The founder's 12-person research report contained simulated profiles, not verified interviews.
 
 No merge to `main`, rewrite of `V1.0.0`, Firebase deployment, or live ChatGPT Site redeployment is authorized here. Continue to defer email integrations and timetable-file imports.
+
+
+## Priority discoverability — founder feedback, 17 Nov 2026
+
+**Observation:** The founder created tasks and liked the calendar schedule, but could not find the control for choosing priorities. The control was in **My Day → Plan my day → Choose up to three priorities**, hidden inside an initially collapsed Daily Compass card. **Calendar** did not contain this selector; the task editor's High / Medium / Low priority setting is a different concept from selecting the day's one-to-three priorities.
+
+**Refinement implemented on V2 development branch:** My Day now visibly displays a compact **Choose your priorities** section beneath the Daily Compass heading even when the planner is collapsed. It previews up to three unfinished tasks for the selected date with checkboxes and a **0 of 3 selected** status. Opening **Plan my day** reveals the full list, schedule preview and Save controls. Selection is not persisted until a plan is approved. The change does not add a second dashboard or alter Calendar.
+
+**Specific user test:** Can a new participant locate and select a priority on My Day without first being told to open a collapsed planning panel? Test on mobile as well as desktop and check screen height. Do not claim this is validated by one founder observation.

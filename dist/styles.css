@@ -117,3 +117,8 @@
 .compass-quick-choice strong{line-height:1.4}
 .compass-quick-choice input{margin-top:2px}
 @media(max-width:800px){.compass-quick-list{grid-template-columns:1fr}.compass-quick-choice{min-height:48px}}
+
+/* Single clear path from Calendar's selected day into the Daily Compass priorities. */
+.selected-day-actions{flex-wrap:wrap}
+.selected-day-actions .calendar-plan-link{border-color:#d7d2ff;background:#f4f2ff;color:#5146bb;font-weight:800}
+.selected-day-actions .calendar-plan-link:focus-visible{outline:3px solid #675bea;outline-offset:2px}

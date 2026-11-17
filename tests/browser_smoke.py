@@ -198,6 +198,5 @@ with sync_playwright() as pw:
     assert p.evaluate("localStorage.getItem('dayframe.plans.v1')")=='{invalid plans'
     assert not errors,errors
     print('PASS invalid approved-plan storage is preserved')
-    ctx.close()
     ctx.close();browser.close()
 print('ALL DOM SMOKE CHECKS PASSED (test storage, not live deployment)')

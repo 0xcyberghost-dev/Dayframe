@@ -52,3 +52,12 @@ py -m http.server 8767 --directory dist
 ```
 
 Open `http://localhost:8767` → **My Day** → **Plan my day**. Select a day with fictional tasks; preview, save, refresh, and remove a saved plan. Stop with Ctrl+C. Do not replace the older test folder while that version is running; each localhost port is a distinct browser storage origin.
+
+
+## Usability refinement — saved plan is visible without reopening (17 November)
+
+- The collapsed **My Day → Daily Compass** card now shows an approved-day summary (saved / needs review, completed priorities count, and a planned session when available). The existing **Review saved plan** button opens the full plan.
+- Completing an approved task updates progress without falsely marking its saved plan out-of-date. Structural schedule edits (task time or duration, fixed events, timetable commitments) still trigger **Review needed**.
+- Tested through isolated Chromium UI smoke tests and actual localhost-origin browser refresh tests in GitHub Actions. Those tests use fictional data, not the founder's browser or live site.
+- Source-hash calculation was adjusted to distinguish progress from rescheduling. Older pre-refinement development plans may require one fresh review because their stored source hash included completion fields. No tasks or approvals are automatically deleted.
+- Still needed: founder validation of the collapsed summary's clarity on Windows/Android and independent user testing.

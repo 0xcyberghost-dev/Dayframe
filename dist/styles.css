@@ -104,3 +104,16 @@
 .compass-plan-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:11px 0}
 .compass-plan-actions .outline-button{min-height:40px}
 @media(max-width:420px){.compass-plan-actions>.outline-button{width:100%}.compass-accept{width:100%}}
+
+/* Priorities visible on My Day even before opening the full planner. */
+.compass-quick-priorities{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.compass-quick-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.compass-quick-heading h3{margin:0;font:800 13px 'Manrope',sans-serif}
+.compass-quick-heading span{color:var(--muted-2);font-size:11px}
+.compass-quick-priorities>.compass-muted{margin:5px 0 8px}
+.compass-quick-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.compass-quick-choice{margin:0;padding:10px;background:#faf9ff;border:1px solid #ebe8fa;border-radius:10px;align-items:flex-start}
+.compass-quick-choice:has(input:checked){border-color:#a5a0ef;background:#f1efff}
+.compass-quick-choice strong{line-height:1.4}
+.compass-quick-choice input{margin-top:2px}
+@media(max-width:800px){.compass-quick-list{grid-template-columns:1fr}.compass-quick-choice{min-height:48px}}

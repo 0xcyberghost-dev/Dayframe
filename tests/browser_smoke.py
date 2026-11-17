@@ -202,6 +202,17 @@ with sync_playwright() as pw:
     assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==original_tasks
     assert p.evaluate("localStorage.getItem('dayframe.events.v2')")==original_events
     assert p.locator('[data-compass-undo="1"]').count()==1
+    # The approved plan must not vanish when the planner closes.
+    p.locator('[data-compass-open="no"]').click()
+    assert p.locator('.compass-saved-peek').count()==1
+    assert p.locator('.compass-saved-peek').get_by_text('0 of 1 priorities completed').count()==1
+    assert p.get_by_role('button',name='Review saved plan',exact=False).count()==1
+    # Completing the priority changes progress; it is NOT a schedule conflict.
+    p.locator('[data-toggle="t1"]').click()
+    assert p.locator('.compass-saved-peek').get_by_text('1 of 1 priorities completed').count()==1
+    assert p.locator('.compass-saved-peek').get_by_text('Plan saved').count()==1
+    p.locator('[data-compass-open="yes"]').click()
+    assert p.locator('.compass-saved h3').get_by_text('Approved').count()==1
     p.locator('[data-compass-undo="1"]').click()
     assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1'))")==[]
     assert not errors,errors

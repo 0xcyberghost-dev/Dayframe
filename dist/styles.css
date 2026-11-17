@@ -38,3 +38,44 @@
 /* Data recovery alert: visible even if user settings failed to load. */
 .data-recovery-banner{border:2px solid #b45309;background:#fff7e6;border-radius:16px;padding:16px 20px;margin:0 0 18px;color:#713f12;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .data-recovery-banner strong{font-weight:750;width:100%}.data-recovery-banner p{margin:0 0 5px;width:100%;max-width:76ch}.data-recovery-banner button{border-color:#b45309;color:#713f12}
+
+
+/* V2 Stage 1 preview: optional Daily Compass, embedded into original My day. */
+
+.compass-card{padding:19px 21px;margin:0 0 22px;overflow:hidden}
+.compass-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.compass-heading h2{font:800 17px/1.3 'Manrope',sans-serif;letter-spacing:-.35px;margin:5px 0}
+.compass-heading p{color:var(--muted-2);font-size:12px;margin:0}
+.compass-heading .primary-button,.compass-heading .outline-button{white-space:nowrap;flex:none}
+.compass-direction{display:flex;align-items:start;justify-content:space-between;gap:12px;background:#f3f1ff;border:1px solid #e3deff;border-radius:12px;padding:12px 15px;margin:17px 0}
+.compass-direction small{color:var(--violet);font-size:10px;font-weight:800;letter-spacing:.1em}
+.compass-direction p{margin:5px 0 0;line-height:1.55;font-size:12px;color:#485175}
+.compass-direction .linkbtn{background:none;border:0;color:var(--violet);font-size:12px;font-weight:700;padding:5px;min-width:42px}
+.compass-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(180px,.85fr);gap:22px;margin-top:20px}
+.compass-grid>div{min-width:0}
+.compass-grid h3{font:800 13px 'Manrope',sans-serif;margin:0 0 12px}
+.compass-choices{border:0;padding:0;margin:0;min-width:0}
+.compass-choices legend{font:800 13px 'Manrope',sans-serif;padding:0;margin-bottom:10px}
+.compass-choice{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:11px 0;cursor:pointer;min-width:0}
+.compass-choice input{accent-color:var(--violet);width:18px;height:18px;flex:none}
+.compass-choice span{min-width:0}
+.compass-choice strong{display:block;font-size:12px;overflow-wrap:anywhere}
+.compass-choice small,.compass-fixed small,.compass-session small{display:block;color:var(--muted-2);font-size:11px;margin-top:3px}
+.compass-fixed{padding:10px 12px;border:1px solid var(--line);border-left:3px solid #8f87ee;border-radius:9px;margin-bottom:8px}
+.compass-fixed strong{font-size:12px;overflow-wrap:anywhere}
+.compass-hours{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:15px}
+.compass-hours label{font-size:11px;font-weight:700;color:var(--muted-2)}
+.compass-hours input{display:block;max-width:125px;width:100%;border:1px solid #d9dcef;border-radius:8px;padding:8px;background:#fff;color:var(--ink);margin-top:4px}
+.compass-hours small,.compass-muted{color:var(--muted-2);font-size:11px;line-height:1.5}
+.compass-hours small{flex-basis:100%}
+.compass-preview{margin-top:12px;width:100%;min-height:42px}
+.compass-proposal{margin-top:19px;border-top:1px solid var(--line);padding-top:15px}
+.compass-proposal h3{font:800 15px 'Manrope',sans-serif;margin:0 0 8px}
+.compass-proposal h3 span{font:700 10px 'DM Sans',sans-serif;background:#f3f1ff;color:var(--violet);border-radius:8px;padding:4px 8px;margin-left:6px}
+.compass-session{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.compass-session>div{min-width:0;overflow-wrap:anywhere}
+.compass-session strong{font-size:12px}
+.compass-session button{flex:none;font-size:11px;min-height:38px}
+.compass-warn{border:1px solid #f4dbab;background:#fff8ec;border-radius:9px;padding:10px;color:#80500d;font-size:12px;margin:10px 0;overflow-wrap:anywhere}
+@media(max-width:690px){.compass-grid{grid-template-columns:1fr;gap:18px}.compass-heading{align-items:flex-start}.compass-heading .primary-button,.compass-heading .outline-button{font-size:11px;padding:10px 11px}}
+@media(max-width:420px){.compass-card{padding:15px}.compass-heading{flex-direction:column}.compass-heading .primary-button,.compass-heading .outline-button{align-self:flex-start}.compass-session{align-items:flex-start;flex-direction:column}.compass-session button{width:100%}}

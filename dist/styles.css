@@ -122,3 +122,12 @@
 .selected-day-actions{flex-wrap:wrap}
 .selected-day-actions .calendar-plan-link{border-color:#d7d2ff;background:#f4f2ff;color:#5146bb;font-weight:800}
 .selected-day-actions .calendar-plan-link:focus-visible{outline:3px solid #675bea;outline-offset:2px}
+
+/* The approved plan should be discoverable even while Daily Compass is collapsed. */
+.compass-saved-peek{margin:14px 0 0;border:1px solid #e0ddfc;background:#f6f4ff;border-radius:12px;padding:12px 14px}
+.compass-saved-peek>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.compass-saved-peek strong{font:800 12px 'Manrope',sans-serif;color:#5146bb}
+.compass-saved-peek span,.compass-saved-peek small{color:#656b82;font-size:11px;line-height:1.55}
+.compass-saved-peek small{display:block;margin-top:5px;overflow-wrap:anywhere}
+.compass-saved-peek .compass-warn{margin:8px 0 0}
+@media(max-width:510px){.compass-saved-peek{padding:11px 12px}.compass-saved-peek>div{align-items:start}}

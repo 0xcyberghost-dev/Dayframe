@@ -136,5 +136,38 @@ with sync_playwright() as pw:
     assert p.evaluate('document.documentElement.scrollWidth<=window.innerWidth+5')
     assert not errors,errors
     print('PASS opened Compass on mobile viewport without horizontal overflow')
+
+    ctx.close()
+    # Calendar keeps subtle dots for one-time tasks and events, not repeating rituals.
+    scheduled={**task,'id':'fixed-once','title':'Client visit','repeat':'none','time':'14:00'}
+    oneoff={**task,'id':'deadline-once','title':'Submit proposal','repeat':'none','time':''}
+    ritual={**task,'id':'habit-daily','title':'Daily practice','repeat':'daily','time':''}
+    weekly={**task,'id':'habit-weekly','title':'Weekly reflection','repeat':'weekly','time':''}
+    earlier={**event,'title':'Doctor appointment','time':'09:00'}
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([scheduled,oneoff,ritual,weekly]),'dayframe.events.v2':json.dumps([earlier])})
+    saved_tasks=p.evaluate("localStorage.getItem('dayframe.tasks.v1')")
+    p.locator('[data-view="calendar"]').first.click()
+    day=p.locator(f'.calendar-day[data-calendar-date="{d}"]')
+    assert day.locator('.event-dot').count()==1
+    assert day.locator('.task-dot').count()==1
+    assert '2 one-time tasks' in day.get_attribute('aria-label')
+    assert p.locator('.selected-day').get_by_text('Daily practice').count()==0
+    assert p.locator('.selected-day').get_by_text('Weekly reflection').count()==0
+    assert p.locator('.selected-day .event-row').count()==2
+    assert p.locator('.selected-day .event-row').first.get_by_text('Doctor appointment').count()==1
+    assert p.locator('.selected-day .calendar-due-task').get_by_text('Submit proposal').count()==1
+    assert p.locator('.selected-day').get_by_text('rituals stay in',exact=False).count()==1
+    next_day=p.evaluate("d => {let x=new Date(d+'T12:00:00');x.setDate(x.getDate()+1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}",d)
+    assert p.locator(f'.calendar-day[data-calendar-date="{next_day}"] .task-dot').count()==0
+    assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==saved_tasks
+    assert not errors,errors
+    print('PASS one-time calendar dots, readable agenda and no ritual noise')
+    ctx.close()
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([scheduled,oneoff,ritual,weekly]),'dayframe.events.v2':json.dumps([earlier])},viewport={'width':390,'height':844})
+    p.locator('[data-view="calendar"]').first.evaluate('(el) => el.click()')
+    assert p.evaluate('document.documentElement.scrollWidth<=window.innerWidth+5')
+    assert p.locator('.selected-day .calendar-due-task').count()==1
+    assert not errors,errors
+    print('PASS calendar selected-day readability on mobile without page overflow')
     ctx.close();browser.close()
 print('ALL DOM SMOKE CHECKS PASSED (test storage, not live deployment)')

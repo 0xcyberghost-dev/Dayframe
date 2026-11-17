@@ -124,3 +124,35 @@ test('recovering a pending delete transaction restores the deleted raw data',()=
   assert.equal(store.getItem('dayframe.tasks.v1'),raw);
   assert.equal(store.getItem(safety.JOURNAL_KEY),null);
 });
+
+test('approved plans persist in their own versioned key and survive an interrupted write',()=>{
+  const plan={date:'2026-11-16',priorityTaskIds:['t-1'],sessions:[{taskId:'t-1',start:'14:30',duration:30}],sourceHash:'1234abcd',approvedAt:'2026-11-16T08:00:00.000Z'};
+  const storage=new MemoryStorage({'dayframe.tasks.v1':JSON.stringify([task])});
+  const safe=safety.createStore(storage);assert.equal(safe.recover(),true);
+  assert.equal(safe.write({'dayframe.plans.v1':[plan]}),true);
+  assert.deepEqual(safe.read('dayframe.plans.v1',[]),[plan]);
+  assert.equal(JSON.parse(storage.getItem('dayframe.tasks.v1'))[0].time,'09:00');
+  const reloaded=safety.createStore(storage);assert.equal(reloaded.recover(),true);
+  assert.deepEqual(reloaded.read('dayframe.plans.v1',[]),[plan]);
+});
+test('invalid plan records and duplicate plan dates are rejected before storage writes',()=>{
+  const plan={date:'2026-11-16',priorityTaskIds:['t-1'],sessions:[{taskId:'t-1',start:'14:30',duration:30}],sourceHash:'1234abcd',approvedAt:'2026-11-16T08:00:00.000Z'};
+  const storage=new MemoryStorage(),safe=safety.createStore(storage);safe.recover();
+  for(const invalid of [[plan,plan],[{...plan,date:'2026-02-30'}],[{...plan,sessions:[{...plan.sessions[0],start:'23:55',duration:30}]}],[{...plan,priorityTaskIds:['t-1','t-1']}],[{...plan,sourceHash:'garbage'}]]){
+    assert.equal(safe.write({'dayframe.plans.v1':invalid}),false);
+  }
+  assert.equal(storage.getItem('dayframe.plans.v1'),null);
+});
+test('legacy backups import as empty plans; version 4 backups preserve valid plans',()=>{
+  for(const version of [1,2,3]) assert.deepEqual(safety.normalizeImport({...backup(),version}).plans,[]);
+  const plan={date:'2026-11-16',priorityTaskIds:['t-1'],sessions:[{taskId:'t-1',start:'14:30',duration:30}],sourceHash:'1234abcd',approvedAt:'2026-11-16T08:00:00.000Z'};
+  assert.deepEqual(safety.normalizeImport({...backup(),version:4,plans:[plan]}).plans,[plan]);
+  assert.throws(()=>safety.normalizeImport({...backup(),version:4,plans:[{...plan,priorityTaskIds:[]}] }),/invalid/);
+});
+test('stale tabs cannot overwrite a newer saved plan',()=>{
+  const storage=new MemoryStorage(),a=safety.createStore(storage),b=safety.createStore(storage);
+  const plan={date:'2026-11-16',priorityTaskIds:[],sessions:[],sourceHash:'1234abcd',approvedAt:'2026-11-16T08:00:00.000Z'};
+  a.recover();b.recover();assert.equal(a.write({'dayframe.plans.v1':[plan]}),true);
+  assert.equal(b.write({'dayframe.plans.v1':[]}),false);assert.equal(b.conflict,true);
+  assert.deepEqual(JSON.parse(storage.getItem('dayframe.plans.v1')),[plan]);
+});

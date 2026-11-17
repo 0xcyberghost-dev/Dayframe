@@ -85,6 +85,10 @@
   let lastArrangeUndo = null;
   let lastCommitted = null;
   let rawRecoveryExported = false;
+  // Daily Compass V2: opt-in, read-only session preview. No migrations or writes.
+  let compassOpen = false, compassDirectionVisible = true, compassDraft = null;
+  let compassDate = '', compassWindow = { start:'09:00', end:'18:00' };
+  const compassChosen = new Set();
   function currentSnapshot() {
     return JSON.parse(JSON.stringify({ tasks:state.tasks, settings:state.settings, focusLog:state.focusLog,
       events:state.events,timetable:state.timetable,areas:categories,hiddenAreas:[...hiddenAreas] }));
@@ -97,6 +101,7 @@
     hiddenAreas.clear(); for (const id of snapshot.hiddenAreas) hiddenAreas.add(id);
   }
   function save() {
+    compassDraft = null; // Any saved edit invalidates a previously calculated proposal.
     const values = { [STORE_KEY]:state.tasks,[SETTINGS_KEY]:state.settings,[FOCUS_KEY]:state.focusLog,
       [AREAS_KEY]:categories,[HIDDEN_AREAS_KEY]:[...hiddenAreas],[EVENTS_KEY]:state.events,[TIMETABLE_KEY]:state.timetable };
     if (migrationPending) values[MIGRATION_KEY]='1';
@@ -260,6 +265,47 @@
       ].map(([key, name, sub, icon, color]) => `<button class="template-row" data-template="${key}"><span class="template-icon ${color}">${ico(icon)}</span><span><strong>${name}</strong><small>${sub}</small></span>${ico('chevron', 'arrow')}</button>`).join('')}</section>
     </aside>`;
   }
+
+  function renderDailyCompass(date) {
+    if (compassDate !== date) {
+      compassDate=date;compassChosen.clear();compassDraft=null;
+    }
+    const open=compassOpen;
+    const basic=`<div class="compass-heading"><div><span class="eyebrow">DAILY COMPASS · EARLY PREVIEW</span>
+      <h2>Make today feel lighter.</h2><p>Choose a few priorities. Review an achievable plan before you start.</p></div>
+      <button class="${open ? 'outline-button' : 'primary-button'}" data-compass-open="${open?'no':'yes'}">${open?'Close':'Plan my day'} ${open?'':'→'}</button></div>`;
+    if (!open) return `<section class="card compass-card" aria-label="Daily Compass">${basic}</section>`;
+    const candidates=dailyTasks(date,false).filter(t=>!isDone(t,date) && !t.time);
+    for(const id of [...compassChosen]) if(!candidates.some(t=>t.id===id))compassChosen.delete(id);
+    const actualTasks=[...compassChosen].map(id=>candidates.find(t=>t.id===id)).filter(Boolean);
+    const commitments=DayframeCompass.fixedCommitments({date,tasks:state.tasks,events:state.events,timetable:state.timetable});
+    const planned=compassDraft && compassDraft.date===date ? compassDraft : null;
+    const direction = compassDirectionVisible ? `<div class="compass-direction"><div><small>DAILY DIRECTION · OPTIONAL</small>
+      <p>Focus on what matters, keep breathing room, and leave your fixed commitments untouched.</p></div><button class="linkbtn" data-compass-hide="yes">Hide</button></div>` : '';
+    const inputs=`<div class="compass-hours"><label>From <input id="compass-from" type="time" value="${esc(compassWindow.start)}" aria-label="Planning window start"></label>
+      <label>Until <input id="compass-until" type="time" value="${esc(compassWindow.end)}" aria-label="Planning window end"></label>
+      <small>Planning window is your choice. Suggestions for today will not start in the past. A 10-minute buffer separates sessions.</small></div>`;
+    const candidateCards = candidates.length ? `<fieldset class="compass-choices"><legend>Choose up to three priorities</legend>
+      ${candidates.slice(0,12).map(t=>`<label class="compass-choice"><input type="checkbox" data-compass-choice="${esc(t.id)}" ${compassChosen.has(t.id)?'checked':''}>
+      <span><strong>${esc(t.title)}</strong><small>${Number.isInteger(Number(t.duration))&&Number(t.duration)>0?`${Number(t.duration)} minutes`:'Duration not confirmed'} · ${esc(categories[t.category]?.name || 'Personal')} · ${esc(t.priority||'medium')} priority</small></span></label>`).join('')}
+      ${candidates.length>12?'<p class="compass-muted">Showing the first 12 unscheduled activities for this day.</p>':''}</fieldset>` : `<p class="compass-muted">No unscheduled tasks for this day. You can start working on existing scheduled tasks or add something new.</p>`;
+    const proposed=planned ? `<section class="compass-proposal" aria-live="polite"><h3>Suggested day <span>Preview only</span></h3>
+      ${planned.error ? `<p class="compass-warn">${esc(planned.error)}</p>` : `
+      <p class="compass-muted">${planned.selectedMinutes} minutes selected · ${planned.availableMinutes} minutes open before buffers</p>
+      ${planned.overloadMinutes?`<p class="compass-warn">Your choices need at least ${planned.overloadMinutes} more minutes than are open. Remove a priority or extend your planning window.</p>`:''}
+      ${planned.sessions.map(row=>`<div class="compass-session"><div><strong>${esc(row.title)}</strong><small>${DayframeCompass.fromMin(row.start)}–${DayframeCompass.fromMin(row.end)} · ${esc(row.reason)}</small></div>
+        ${date===today()?`<button class="outline-button" data-compass-focus="${esc(row.id)}">Focus on this →</button>`:''}</div>`).join('')}
+      ${planned.unplaced.map(row=>`<p class="compass-warn"><strong>${esc(row.title)}:</strong> ${esc(row.reason)}</p>`).join('')}
+      ${(planned.unplaced.length || planned.overloadMinutes) && compassChosen.size>1 ? '<button class="outline-button" data-compass-adjust="1">Try a lighter plan →</button>' : ''}
+      ${!planned.sessions.length&&!planned.unplaced.length?'<p class="compass-muted">Choose a task to see an available time.</p>':''}
+      <p class="compass-muted">These are suggestions only. No tasks, recurring routines, or appointments were moved or saved.</p>`}
+    </section>` : '';
+    return `<section class="card compass-card" aria-label="Daily Compass">${basic}${direction}
+      <div class="compass-grid"><div>${candidateCards}</div><div><h3>Already committed</h3>
+      ${commitments.length ? commitments.slice(0,7).map(c=>`<div class="compass-fixed"><strong>${esc(c.title)}</strong><small>${DayframeCompass.fromMin(c.start)}–${DayframeCompass.fromMin(c.end)} · ${esc(c.kind==='timetable'?'Timetable':c.kind==='event'?'Event':'Scheduled task')}</small></div>`).join('') : '<p class="compass-muted">No timed commitments recorded for this day.</p>'}
+      ${inputs}<button class="primary-button compass-preview" data-compass-preview="yes" ${actualTasks.length?'':'disabled'}>Preview my plan →</button></div></div>${proposed}
+    </section>`;
+  }
   function renderToday() {
     const date = state.selectedDate, tasks = dailyTasks(date), all = dailyTasks(date, false), p = progress(tasks, date);
     const planned = tasks.reduce((n, t) => n + Number(t.duration || 0), 0) + periodsOn(date, true).reduce((n, p) => n + Number(p.duration || 0), 0);
@@ -267,6 +313,7 @@
     const selectedIsToday = date === today();
     return `<div class="content-grid"><div class="main-column"><section class="welcome"><div class="eyebrow">YOUR DAILY COMMAND CENTER</div><div class="welcome-row"><div><h1>${selectedIsToday ? `${getGreeting()}${state.settings.name ? `, ${esc(state.settings.name)}` : ''} <span aria-hidden="true">✳</span>` : dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric' })}</h1><p>${selectedIsToday ? "Let's make today feel a little more intentional." : 'A clearer view of what matters on this day.'}</p></div><button class="date-jump" data-pick-date="1">${ico('calendar')} ${dateLabel(date, { month: 'short', day: 'numeric', year: 'numeric' })}</button></div><input id="date-picker-inline" class="date-input" type="date" value="${date}" aria-label="Jump to date" />${weekStrip()}</section>${quickCapturePanel()}
       <div class="stats-grid">${statCard('Tasks completed', `${p.done}<small> / ${p.total}</small>`, 'Keep your momentum going', 'check-circle', 'lilac')}${statCard('Time planned', `${hours(planned)}`, 'Your scheduled commitment', 'clock', 'peach')}${statCard('Focus logged', `${hours(focusMins)}`, 'Finished focus sessions', 'sparkles', 'mint')}</div>
+      ${renderDailyCompass(date)}
       <div class="section-heading"><div><h2>${selectedIsToday ? "Today's agenda" : 'Daily agenda'}</h2><span>${tasks.length} activities ${state.category !== 'all' ? `· ${esc(categories[state.category]?.name || "Area")}` : ''}${state.search ? ' · Search results' : ''}</span></div><div class="section-tools">${selectionAction()}<button class="outline-button" data-auto-plan="1" title="Preview times for one-time unscheduled tasks">${ico('sparkles')} Auto-arrange</button>${lastArrangeUndo ? `<button class="outline-button" data-undo-arrange="1">Undo arrangement</button>` : ''}<button class="subtle-button" data-add="1">+ Add activity</button></div></div>${selectionToolbar()}${taskList(tasks, date, 'Add an activity or use a quick-start template to plan this day.')}
       ${dailyTimetable(date)}<div class="section-heading"><h2>Calendar events</h2><div class="section-tools"><button class="subtle-button" data-view="calendar">View calendar</button><button class="outline-button" data-add-event="1">${ico('plus')} Event</button></div></div>${eventsOn(date).length ? `<div class="card event-list">${eventsOn(date).map(eventRow).join('')}</div>` : `<div class="empty-event"><span>${ico('calendar')} No events on this date</span><button data-add-event="1">+ Add an event</button></div>`}
       <div class="planning-note"><div class="mini-sparkle">${ico('sparkles')}</div><div><strong>Make progress, not a perfect checklist.</strong><p>Start with your highest-impact task, leave space between sessions, and protect the routines you care about.</p></div></div>
@@ -702,6 +749,28 @@
         clearTaskSelection(); save(); render(); toast(`${ids.length} task${ids.length === 1 ? '' : 's'} deleted.`);
       }); return;
     }
+
+    if (t.dataset.compassOpen) { compassOpen=t.dataset.compassOpen==='yes';compassDraft=null;render();return; }
+    if (t.dataset.compassHide) { compassDirectionVisible=false;render();return; }
+    if (t.dataset.compassPreview || t.dataset.compassAdjust) {
+      if(t.dataset.compassAdjust && compassChosen.size>1) {
+        const tasks=[...compassChosen].map(id=>state.tasks.find(task=>task.id===id)).filter(Boolean);
+        const least=tasks.slice().sort((a,b)=>(priorityRank[b.priority]??1)-(priorityRank[a.priority]??1))[0];
+        if(least){compassChosen.delete(least.id);toast(`Removed “${least.title}” from this preview only. The task is unchanged.`);}
+      }
+      const now=new Date(), localNow=now.getHours()*60+now.getMinutes();
+      const requestedStart=DayframeCompass.toMin(compassWindow.start);
+      const start=state.selectedDate===today() && requestedStart!==null ?
+        DayframeCompass.fromMin(Math.min(1439,Math.max(requestedStart,Math.ceil(localNow/5)*5))) : compassWindow.start;
+      compassDraft=DayframeCompass.propose({date:state.selectedDate,tasks:state.tasks,events:state.events,timetable:state.timetable,
+        selectedIds:[...compassChosen],start,end:compassWindow.end,gap:10});
+      render();return;
+    }
+    if (t.dataset.compassFocus) {
+      if(state.selectedDate!==today() || !compassDraft || !compassDraft.sessions.some(p=>p.id===t.dataset.compassFocus)) return;
+      state.focus.linkedTaskId=t.dataset.compassFocus;
+      setView('focus');toast('Your task is ready. Start focus when you are ready.');return;
+    }
     if (t.dataset.view) { setView(t.dataset.view); return; }
     if (t.dataset.category) { if(!categories[t.dataset.category])return;clearTaskSelection();state.activeArea=t.dataset.category;state.category='all';state.view='area';closeMobile();render();return; }
     if (t.dataset.filter) { clearTaskSelection(); state.category = t.dataset.filter; render(); return; }
@@ -731,6 +800,20 @@
     if (t.dataset.timerPreset) { const n = Number(t.dataset.timerPreset); state.focus.duration = n * 60; state.focus.remaining = n * 60; render(); return; }
   });
   $('#view-content').addEventListener('change', (e) => {
+
+    if(e.target.matches('[data-compass-choice]')) {
+      const id=e.target.dataset.compassChoice;
+      if(e.target.checked) {
+        if(compassChosen.size>=3){e.target.checked=false;toast('Choose up to three priorities.');return;}
+        compassChosen.add(id);
+      } else compassChosen.delete(id);
+      compassDraft=null;render();return;
+    }
+    if(e.target.id==='compass-from' || e.target.id==='compass-until') {
+      compassWindow[e.target.id==='compass-from'?'start':'end']=e.target.value;
+      compassDraft=null;render();return;
+    }
+
     if (e.target.id === 'date-picker-inline') { state.selectedDate = e.target.value || today(); render(); }
     if (e.target.id === 'focus-task') state.focus.linkedTaskId = e.target.value;
   });

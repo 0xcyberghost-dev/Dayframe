@@ -64,11 +64,15 @@
       if(task && taskOnDate(task,date) && !doneOnDate(task,date)) picked.push(task);
       if(picked.length>=3)break;
     }
-    const sessions=[],unplaced=[];
+    const sessions=[],unplaced=[],pinned=[];
     let selectedMinutes=0;
     for (const task of picked){
       const min=Number(task.duration),hasSlot=toMin(task.time)!==null;
-      if(hasSlot){unplaced.push({id:task.id,title:task.title,reason:'Already scheduled. Dayframe will not move its time.'});continue;}
+      if(hasSlot){
+        const begins=toMin(task.time);
+        pinned.push({id:task.id,title:task.title,start:begins,end:begins+(Number.isFinite(min)&&min>0?min:0),duration:min,reason:'Already scheduled — unchanged'});
+        continue;
+      }
       if(!Number.isInteger(min)||min<5||min>720){unplaced.push({id:task.id,title:task.title,reason:'Confirm the duration before scheduling.'});continue;}
       selectedMinutes+=min;
       let cursor=dayStart, candidate=null;
@@ -83,7 +87,7 @@
       else unplaced.push({id:task.id,title:task.title,reason:'Does not fit around your fixed commitments and breathing room.'});
     }
     return {date,start,end,error:null,commitments,sessions:sessions.sort((a,b)=>a.start-b.start),
-      unplaced,availableMinutes,selectedMinutes,remainingMinutes:Math.max(0,availableMinutes-sessions.reduce((n,s)=>n+s.duration,0)),
+      unplaced,pinned,availableMinutes,selectedMinutes,remainingMinutes:Math.max(0,availableMinutes-sessions.reduce((n,s)=>n+s.duration,0)),
       overloadMinutes:Math.max(0,selectedMinutes-availableMinutes)};
   }
   return {toMin,fromMin,validDate,weekday,taskOnDate,doneOnDate,fixedCommitments,propose};

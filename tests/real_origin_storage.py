@@ -50,6 +50,12 @@ def fresh_context(browser, url, seed=None, fail_journal=False):
 
 def run(browser,url):
     results=[]
+    # Print each check as it completes so failed suites don't hide earlier passes.
+    class Progress(list):
+        def append(self, result):
+            print(result, flush=True)
+            super().append(result)
+    results=Progress()
     # First-run storage survives actual navigation and reload.
     ctx,p,errors=fresh_context(browser,url)
     before=p.evaluate("localStorage.getItem('dayframe.tasks.v1')")
@@ -92,7 +98,10 @@ def run(browser,url):
     raw=json.dumps([t])
     journal=json.dumps({'version':1,'before':{TASK_KEY:raw}})
     ctx,p,errors=fresh_context(browser,url,{TASK_KEY:'[{"bad":true}]',JOURNAL_KEY:journal})
-    assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==raw
+    # After crash recovery the app may serialize valid data again without identical whitespace.
+    # Verify the restored *records*, not the raw JSON formatting.
+    restored=p.evaluate("JSON.parse(localStorage.getItem('dayframe.tasks.v1'))")
+    assert restored==json.loads(raw), f'Journal restored the wrong data: {restored!r}'
     assert p.evaluate("localStorage.getItem('dayframe.safety.journal.v1')") is None
     assert not errors,errors
     results.append('PASS interrupted transaction journal recovery')
@@ -183,12 +192,13 @@ def main():
             browser=pw.chromium.launch(**args)
             try:
                 outcomes=run(browser,url)
-                for result in outcomes:print(result,flush=True)
                 print('ALL',len(outcomes),'REAL-ORIGIN CHECKS PASSED',flush=True)
             finally: browser.close()
         return 0
     except Exception as err:
-        print('REAL-ORIGIN SUITE INCOMPLETE:',str(err).splitlines()[0],file=sys.stderr)
+        import traceback
+        print('REAL-ORIGIN SUITE INCOMPLETE:', repr(err), file=sys.stderr)
+        traceback.print_exc()
         return 2
     finally: httpd.shutdown();httpd.server_close()
 

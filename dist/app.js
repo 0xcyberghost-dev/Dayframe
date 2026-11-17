@@ -318,6 +318,7 @@
   function renderDailyCompass(date) {
     if (compassDate !== date) {
       compassDate=date;compassChosen.clear();compassDraft=null;
+      for(const id of approvedCompassPlan(date)?.priorityTaskIds || []) compassChosen.add(id);
     }
     const open=compassOpen;
     const basic=`<div class="compass-heading"><div><span class="eyebrow">DAILY COMPASS · EARLY PREVIEW</span>
@@ -331,6 +332,8 @@
     const externalCommitments=commitments.filter(c=>c.kind!=='scheduled-task');
     const scheduledTaskCount=commitments.length-externalCommitments.length;
     const planned=compassDraft && compassDraft.date===date ? compassDraft : null;
+    const approved=approvedCompassPlan(date);
+    const approvedFresh=!!approved && approved.sourceHash===compassSourceHash(date);
 
     const directionText = compassChosen.size ? `You've chosen ${compassChosen.size} important ${compassChosen.size === 1 ? 'task' : 'tasks'}. Start with one achievable step and protect your existing commitments.` : commitments.length ? `You already have ${commitments.length} timed ${commitments.length===1?'commitment':'commitments'} today. Choose a priority that fits around them.` : 'Choose one meaningful step and leave yourself room for the unexpected.';
     const direction = compassDirectionVisible ? `<div class="compass-direction"><div><small>DAILY DIRECTION · OPTIONAL</small>
@@ -342,7 +345,21 @@
       ${candidates.slice(0,12).map(t=>`<label class="compass-choice"><input type="checkbox" data-compass-choice="${esc(t.id)}" ${compassChosen.has(t.id)?'checked':''}>
       <span><strong>${esc(t.title)}</strong><small>${Number.isInteger(Number(t.duration))&&Number(t.duration)>0?`${Number(t.duration)} minutes`:'Duration not confirmed'} · ${t.time?'Scheduled '+formatTime(t.time):'Flexible'} · ${esc(categories[t.category]?.name || 'Personal')} · ${esc(t.priority||'medium')} priority</small></span></label>`).join('')}
       ${candidates.length>12?'<p class="compass-muted">Showing the first 12 open activities for this day.</p>':''}</fieldset>` : `<p class="compass-muted">No unfinished tasks for this day. Add a task to get started.</p>`;
-    const proposed=planned ? `<section class="compass-proposal" aria-live="polite"><h3>Suggested day <span>Preview only</span></h3>
+
+    const savedPanel = approved ? `<section class="compass-proposal compass-saved" aria-label="Saved day plan">
+      <h3>Saved day plan <span>${approvedFresh?'Approved':'Review needed'}</span></h3>
+      ${!approvedFresh?'<p class="compass-warn">Your tasks or fixed commitments changed since this plan was approved. Preview again before relying on these times.</p>':''}
+      ${approved.sessions.map(slot=>{
+        const task=state.tasks.find(t=>t.id===slot.taskId);
+        return `<div class="compass-session"><div><strong>${esc(task?.title||'Task no longer available')}</strong>
+          <small>${esc(slot.start)}–${DayframeCompass.fromMin(DayframeCompass.toMin(slot.start)+slot.duration)} · Saved for this date</small></div>
+          ${approvedFresh&&task&&date===today()?`<button class="outline-button" data-compass-focus="${esc(slot.taskId)}">Focus on this →</button>`:''}</div>`;
+      }).join('')}
+      <div class="compass-plan-actions"><button class="outline-button" data-compass-remove="1">Remove saved plan</button>
+        ${lastPlanUndo?.date===date?'<button class="outline-button" data-compass-undo="1">Undo last change</button>':''}</div>
+      <p class="compass-muted">Your task templates and appointments remain unchanged.</p>
+    </section>` : (lastPlanUndo?.date===date?'<div class="compass-plan-actions"><button class="outline-button" data-compass-undo="1">Undo plan removal</button></div>':'');
+    const proposed=planned ? `<section class="compass-proposal" aria-live="polite"><h3>Suggested day <span>Review before saving</span></h3>
       ${planned.error ? `<p class="compass-warn">${esc(planned.error)}</p>` : `
       <p class="compass-muted">${planned.selectedMinutes} flexible minutes to place · ${planned.availableMinutes} minutes open before buffers</p>
       ${planned.overloadMinutes?`<p class="compass-warn">Your choices need at least ${planned.overloadMinutes} more minutes than are open. Remove a priority or extend your planning window.</p>`:''}
@@ -354,13 +371,17 @@
       ${planned.unplaced.map(row=>`<p class="compass-warn"><strong>${esc(row.title)}:</strong> ${esc(row.reason)}</p>`).join('')}
       ${(planned.unplaced.length || planned.overloadMinutes) && compassChosen.size>1 ? '<button class="outline-button" data-compass-adjust="1">Try a lighter plan →</button>' : ''}
       ${!planned.sessions.length&&!planned.unplaced.length&&!(planned.pinned||[]).length?'<p class="compass-muted">Choose a task to see an available time.</p>':''}
-      <p class="compass-muted">These are suggestions only. No tasks, recurring routines, or appointments were moved or saved.</p>`}
+
+      ${!planned.unplaced.length && !planned.error && [...planned.sessions,...(planned.pinned||[])].length ?
+        '<button class="primary-button compass-accept" data-compass-accept="1">Save this day plan</button>' :
+        '<p class="compass-muted">Adjust the plan to place all selected tasks before saving.</p>'}
+      <p class="compass-muted">Nothing is saved until you approve. Your existing task times, routines and appointments will not be moved.</p>`}
     </section>` : '';
     return `<section class="card compass-card" aria-label="Daily Compass">${basic}${direction}
       <div class="compass-grid"><div>${candidateCards}</div><div><h3>Already committed</h3>
       ${externalCommitments.length ? externalCommitments.slice(0,5).map(c=>`<div class="compass-fixed"><strong>${esc(c.title)}</strong><small>${DayframeCompass.fromMin(c.start)}–${DayframeCompass.fromMin(c.end)} · ${esc(c.kind==='timetable'?'Timetable':c.kind==='event'?'Event':'Scheduled task')}</small></div>`).join('') : '<p class="compass-muted">No calendar events or timetable periods recorded for this day.</p>'}
       ${scheduledTaskCount?`<p class="compass-muted">${scheduledTaskCount} task${scheduledTaskCount===1?' is':'s are'} already scheduled and protected.</p>`:''}
-      ${inputs}<button class="primary-button compass-preview" data-compass-preview="yes" ${actualTasks.length?'':'disabled'}>Preview my plan →</button></div></div>${proposed}
+      ${inputs}<button class="primary-button compass-preview" data-compass-preview="yes" ${actualTasks.length?'':'disabled'}>Preview my plan →</button></div></div>${savedPanel}${proposed}
     </section>`;
   }
   function renderToday() {

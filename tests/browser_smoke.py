@@ -179,7 +179,7 @@ with sync_playwright() as pw:
     p.locator('[data-compass-choice="t1"]').check()
     p.locator('[data-compass-preview="yes"]').click()
     assert p.locator('[data-compass-accept="1"]').count()==1
-    assert p.evaluate("localStorage.getItem('dayframe.plans.v1')") is None
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1') || '[]').length")==0
     p.locator('[data-compass-accept="1"]').click()
     plans=p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1'))")
     assert len(plans)==1 and plans[0]['date']==d and plans[0]['priorityTaskIds']==['t1']

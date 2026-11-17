@@ -6,10 +6,10 @@
 ## What was actually run here
 
 - `node --check` on `dist/app.js`, `dist/data-safety.js`, `dist/compass-planner.js`: **pass**.
-- `node --test tests/*.test.cjs`: **24/24 pass**.
+- `node --test tests/*.test.cjs`: **28/28 pass**, verified by GitHub Actions on the development pull request.
 - `python tests/browser_smoke.py`: **pass**, in Chromium with synthetic in-memory `localStorage` and fictional records.
 - Additional Chromium simulated-storage interactions for importing V1, V2 and V3 backup files, simulated quota failure, and exported JSON download: **pass**.
-- **Real-origin attempt**: served `dist/` on `127.0.0.1` from a Python threaded HTTP server, but Chromium `page.goto()` to the site failed with `net::ERR_BLOCKED_BY_ADMINISTRATOR`. The same restriction blocked `file://` and even HTTP/HTTPS requests intercepted in Playwright. **The real-origin suite is NOT passed in this environment.** This is an environmental restriction, not a finding that Dayframe itself blocked storage.
+- **Real-origin suite passed in GitHub Actions (Ubuntu 24.04, Chromium).** The first isolated test runtime blocked localhost navigation; we moved verification to a GitHub-hosted runner. GitHub Actions workflow run `44029172725`, commit `a843d165`, completed successfully with **11/11 real-origin checks**, including actual browser localStorage persistence and same-origin multi-tab conflict behavior. Latest application changes also include an independent no-silent-plan-deletion safeguard (commit `6dd6a865`) tested in that successful run.
 
 ## New automated test: `tests/real_origin_storage.py`
 
@@ -44,6 +44,8 @@ py tests/real_origin_storage.py
 ```
 
 **Do not** run the test on the published Dayframe URL. It is designed to work only on the loopback test origin with fictional data. No account credentials or personal backups are needed. The printed result should contain individual `PASS` lines and an all-passed summary. If any assertion fails, keep the console output (excluding personal paths) and report it. A failure may reveal a real defect; **do not merge/deploy** until resolved.
+
+**Verified CI:** [Dayframe V2 safety and browser checks — run 44029172725](https://github.com/raheemquham-prog/Dayframe/actions/runs/44029172725). Also passed: browser smoke tests using fictional tasks, JavaScript syntax and 28 Node unit tests. The runner never accesses the live Dayframe Site. This is *automated Chromium on GitHub-hosted Ubuntu*, not Android/iOS, and does not prove zero bugs.
 
 ## Still unverified
 

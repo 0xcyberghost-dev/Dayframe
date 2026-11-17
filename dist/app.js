@@ -279,6 +279,8 @@
     for(const id of [...compassChosen]) if(!candidates.some(t=>t.id===id))compassChosen.delete(id);
     const actualTasks=[...compassChosen].map(id=>candidates.find(t=>t.id===id)).filter(Boolean);
     const commitments=DayframeCompass.fixedCommitments({date,tasks:state.tasks,events:state.events,timetable:state.timetable});
+    const externalCommitments=commitments.filter(c=>c.kind!=='scheduled-task');
+    const scheduledTaskCount=commitments.length-externalCommitments.length;
     const planned=compassDraft && compassDraft.date===date ? compassDraft : null;
 
     const directionText = compassChosen.size ? `You've chosen ${compassChosen.size} important ${compassChosen.size === 1 ? 'task' : 'tasks'}. Start with one achievable step and protect your existing commitments.` : commitments.length ? `You already have ${commitments.length} timed ${commitments.length===1?'commitment':'commitments'} today. Choose a priority that fits around them.` : 'Choose one meaningful step and leave yourself room for the unexpected.';
@@ -307,7 +309,8 @@
     </section>` : '';
     return `<section class="card compass-card" aria-label="Daily Compass">${basic}${direction}
       <div class="compass-grid"><div>${candidateCards}</div><div><h3>Already committed</h3>
-      ${commitments.length ? commitments.slice(0,7).map(c=>`<div class="compass-fixed"><strong>${esc(c.title)}</strong><small>${DayframeCompass.fromMin(c.start)}–${DayframeCompass.fromMin(c.end)} · ${esc(c.kind==='timetable'?'Timetable':c.kind==='event'?'Event':'Scheduled task')}</small></div>`).join('') : '<p class="compass-muted">No timed commitments recorded for this day.</p>'}
+      ${externalCommitments.length ? externalCommitments.slice(0,5).map(c=>`<div class="compass-fixed"><strong>${esc(c.title)}</strong><small>${DayframeCompass.fromMin(c.start)}–${DayframeCompass.fromMin(c.end)} · ${esc(c.kind==='timetable'?'Timetable':c.kind==='event'?'Event':'Scheduled task')}</small></div>`).join('') : '<p class="compass-muted">No calendar events or timetable periods recorded for this day.</p>'}
+      ${scheduledTaskCount?`<p class="compass-muted">${scheduledTaskCount} task${scheduledTaskCount===1?' is':'s are'} already scheduled and protected.</p>`:''}
       ${inputs}<button class="primary-button compass-preview" data-compass-preview="yes" ${actualTasks.length?'':'disabled'}>Preview my plan →</button></div></div>${proposed}
     </section>`;
   }

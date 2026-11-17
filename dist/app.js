@@ -269,6 +269,52 @@
     </aside>`;
   }
 
+  // A change-detection hint, not a security primitive. Stale plans are never silently applied.
+  function compassSourceHash(date) {
+    const raw=JSON.stringify({
+      tasks:state.tasks.filter(t=>occurs(t,date)).map(t=>[t.id,t.title,t.time,t.duration,t.dueDate,t.repeat,t.priority,t.completed,t.completedDates]),
+      events:eventsOn(date).map(e=>[e.id,e.date,e.time,e.duration,e.title]),
+      timetable:periodsOn(date,true).map(p=>[p.id,p.time,p.duration,p.subject,p.weekdays,p.showInDay])
+    });
+    let hash=2166136261;
+    for(let i=0;i<raw.length;i++)hash=Math.imul(hash^raw.charCodeAt(i),16777619);
+    return (hash>>>0).toString(16).padStart(8,'0');
+  }
+  function approvedCompassPlan(date) { return state.plans.find(p=>p.date===date) || null; }
+  function acceptCompassPlan() {
+    const draft=compassDraft,date=state.selectedDate;
+    if (!draft || draft.date!==date || draft.error || draft.unplaced.length ||
+      ![...draft.sessions,...(draft.pinned||[])].length) return toast('Review a complete plan before saving it.');
+    const current=approvedCompassPlan(date);
+    const original=state.plans.map(p=>({...p,sessions:p.sessions.map(x=>({...x})),priorityTaskIds:[...p.priorityTaskIds]}));
+    const item={date,priorityTaskIds:[...compassChosen],sourceHash:compassSourceHash(date),
+      approvedAt:new Date().toISOString(),
+      sessions:draft.sessions.map(p=>({taskId:p.id,start:DayframeCompass.fromMin(p.start),duration:p.duration}))};
+    // Keep per-date plans separate from the task template/recurrence source of truth.
+    const list=state.plans.filter(p=>p.date!==date);
+    list.push(item);list.sort((a,b)=>a.date.localeCompare(b.date));
+    if(list.length>730)list.splice(0,list.length-730);
+    state.plans=list;
+    if (!save()) return;
+    lastPlanUndo={date,previous:original};
+    compassDraft=null;
+    render();toast(current?'Day plan updated. You can undo this change.':'Day plan saved. You can undo this change.');
+  }
+  function undoCompassPlan() {
+    if (!lastPlanUndo || lastPlanUndo.date!==state.selectedDate)return;
+    const previous=lastPlanUndo.previous;state.plans=previous;
+    if (!save()) return;
+    lastPlanUndo=null;compassDraft=null;render();toast('Day plan change undone.');
+  }
+  function removeCompassPlan() {
+    const date=state.selectedDate;
+    if (!approvedCompassPlan(date))return;
+    const original=state.plans.map(p=>({...p,sessions:p.sessions.map(x=>({...x})),priorityTaskIds:[...p.priorityTaskIds]}));
+    state.plans=state.plans.filter(p=>p.date!==date);
+    if (!save())return;
+    lastPlanUndo={date,previous:original};
+    compassDraft=null;render();toast('Saved day plan removed. Your tasks and events were not changed.');
+  }
   function renderDailyCompass(date) {
     if (compassDate !== date) {
       compassDate=date;compassChosen.clear();compassDraft=null;

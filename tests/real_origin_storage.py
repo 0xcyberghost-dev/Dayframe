@@ -165,6 +165,8 @@ def run(browser,url):
     assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1'))[0].date")==testdate
     assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==tasks_original
     p.reload(wait_until='domcontentloaded')
+    # My Day intentionally defaults to today on reload; reopen the *saved future date*.
+    p.locator('#date-picker-inline').fill(testdate)
     p.locator('[data-compass-open="yes"]').click()
     assert p.locator('.compass-saved').count()==1
     assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1')).length")==1

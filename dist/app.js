@@ -354,6 +354,13 @@
         return `<div class="compass-session"><div><strong>${esc(task?.title||'Task no longer available')}</strong>
           <small>${esc(slot.start)}–${DayframeCompass.fromMin(DayframeCompass.toMin(slot.start)+slot.duration)} · Saved for this date</small></div>
           ${approvedFresh&&task&&date===today()?`<button class="outline-button" data-compass-focus="${esc(slot.taskId)}">Focus on this →</button>`:''}</div>`;
+
+      }).join('')}
+      ${approved.priorityTaskIds.filter(id=>!approved.sessions.some(slot=>slot.taskId===id)).map(id=>{
+        const task=state.tasks.find(t=>t.id===id);
+        return `<div class="compass-session compass-already-set"><div><strong>${esc(task?.title||'Task no longer available')}</strong>
+        <small>${task?.time?formatTime(task.time):'Time not available'} · Already on your schedule when approved</small></div>
+        ${approvedFresh&&task&&date===today()?`<button class="outline-button" data-compass-focus="${esc(id)}">Focus on this →</button>`:''}</div>`;
       }).join('')}
       <div class="compass-plan-actions"><button class="outline-button" data-compass-remove="1">Remove saved plan</button>
         ${lastPlanUndo?.date===date?'<button class="outline-button" data-compass-undo="1">Undo last change</button>':''}</div>

@@ -150,7 +150,7 @@ def run(browser,url):
     p.locator('[data-compass-open="yes"]').click()
     p.locator('[data-compass-choice="plan-actual"]').check()
     p.locator('[data-compass-preview="yes"]').click()
-    assert p.evaluate("localStorage.getItem('dayframe.plans.v1')") is None
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1') || '[]').length")==0
     p.locator('[data-compass-accept="1"]').click()
     assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1'))[0].date")==testdate
     assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==tasks_original

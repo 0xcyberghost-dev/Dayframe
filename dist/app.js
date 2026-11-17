@@ -324,9 +324,24 @@
     const basic=`<div class="compass-heading"><div><span class="eyebrow">DAILY COMPASS · EARLY PREVIEW</span>
       <h2>Make today feel lighter.</h2><p>Choose a few priorities. Review an achievable plan before you start.</p></div>
       <button class="${open ? 'outline-button' : 'primary-button'}" data-compass-open="${open?'no':'yes'}">${open?'Close':'Plan my day'} ${open?'':'→'}</button></div>`;
-    if (!open) return `<section class="card compass-card" aria-label="Daily Compass">${basic}</section>`;
+
+    // Important work is visible on My Day without opening another planning screen.
+    // Selection is local until the user reviews and approves a plan.
     const candidates=dailyTasks(date,false).filter(t=>!isDone(t,date));
     for(const id of [...compassChosen]) if(!candidates.some(t=>t.id===id))compassChosen.delete(id);
+    if (!open) {
+      const highlighted=[...candidates.filter(t=>compassChosen.has(t.id)),...candidates.filter(t=>!compassChosen.has(t.id))].slice(0,3);
+      const quick = candidates.length ? `<div class="compass-quick-priorities">
+        <div class="compass-quick-heading"><h3>Choose your priorities</h3><span>${compassChosen.size} of 3 selected</span></div>
+        <p class="compass-muted">Pick what matters most. You can review the schedule before saving anything.</p>
+        <div class="compass-quick-list">${highlighted.map(t=>`<label class="compass-choice compass-quick-choice">
+          <input type="checkbox" data-compass-choice="${esc(t.id)}" ${compassChosen.has(t.id)?'checked':''}>
+          <span><strong>${esc(t.title)}</strong><small>${t.time?formatTime(t.time):'Anytime'} · ${esc(categories[t.category]?.name || 'Personal')}</small></span>
+        </label>`).join('')}</div>
+        ${candidates.length>3?'<p class="compass-muted">More tasks? Choose <strong>Plan my day</strong> to see the rest.</p>':''}
+      </div>` : '<div class="compass-quick-priorities"><p class="compass-muted">Add a task for this date to choose your priorities.</p></div>';
+      return `<section class="card compass-card" aria-label="Daily Compass">${basic}${quick}</section>`;
+    }
     const actualTasks=[...compassChosen].map(id=>candidates.find(t=>t.id===id)).filter(Boolean);
     const commitments=DayframeCompass.fixedCommitments({date,tasks:state.tasks,events:state.events,timetable:state.timetable});
     const externalCommitments=commitments.filter(c=>c.kind!=='scheduled-task');

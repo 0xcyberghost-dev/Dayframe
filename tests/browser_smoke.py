@@ -105,7 +105,7 @@ with sync_playwright() as pw:
     assert p.locator('.compass-quick-priorities').count()==1
     assert p.locator('.compass-heading').get_by_text('Choose priorities',exact=False).count()==1
     assert p.locator('[data-compass-choice]').count()==2
-    p.locator('[data-compass-choice="t1"]').check()
+    p.locator('[data-compass-choice="t1"]').click()
     assert p.locator('.compass-pinned').get_by_text('1 of 3 chosen').count()==1
     p.locator('[data-compass-open="yes"]').click()
     assert p.locator('[data-compass-choice="t1"]').is_checked()
@@ -432,7 +432,7 @@ with sync_playwright() as pw:
     demo1={**task,'id':'priority-first','title':'Complete mathematics assignment','time':''}
     demo2={**task,'id':'priority-second','title':'Review lecture notes','time':''}
     ctx,p=page({'dayframe.tasks.v1':json.dumps([demo1,demo2])})
-    p.locator('[data-compass-choice="priority-first"]').check()
+    p.locator('[data-compass-choice="priority-first"]').click()
     persisted=p.evaluate("JSON.parse(localStorage.getItem('dayframe.priorities.v1'))")
     assert len(persisted)==1 and persisted[0]['taskIds']==['priority-first']
     assert p.locator('.compass-pinned').get_by_text('Complete mathematics assignment').count()==1

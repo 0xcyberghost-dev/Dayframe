@@ -119,6 +119,25 @@ with sync_playwright() as pw:
     assert p.locator('#timer-display').count()==1
     assert not errors,errors
     print('PASS integrated Compass preview, zero data writes and Focus Studio handoff')
+    # Keyboard users must be able to select priority checkboxes without losing focus
+    # when the Daily Compass card rerenders after each change.
+    ctx.close()
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([task,another])})
+    first=p.locator('[data-compass-choice="t1"]')
+    first.focus()
+    assert p.evaluate("document.activeElement?.dataset?.compassChoice")== 't1'
+    p.keyboard.press('Space')
+    assert p.locator('[data-compass-choice="t1"]').is_checked()
+    assert p.evaluate("document.activeElement?.dataset?.compassChoice")== 't1'
+    assert p.get_by_text('1 of 3 selected').count()==1
+    p.keyboard.press('Space')
+    assert not p.locator('[data-compass-choice="t1"]').is_checked()
+    assert p.evaluate("document.activeElement?.dataset?.compassChoice")== 't1'
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1') || '[]')")==[]
+    assert not errors,errors
+    print('PASS keyboard focus retained through priority selection and deselection')
+    ctx.close()
+
     ctx.close()
 
     scheduled={**task,'id':'scheduled-1','title':'Already on calendar','time':'09:45'}

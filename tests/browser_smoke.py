@@ -235,6 +235,32 @@ with sync_playwright() as pw:
     assert not errors,errors
     print('PASS day-specific save/undo, zero task and event mutations')
     ctx.close()
+
+    # An approved plan should offer a one-tap handoff to Focus Studio on today's date.
+    # This must select a task, not start the timer automatically.
+    pinned_today={**task,'id':'focus-once','title':'Prepare presentation','time':'09:45'}
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([pinned_today])})
+    p.locator('[data-compass-open="yes"]').click()
+    p.locator('[data-compass-choice="focus-once"]').check()
+    p.locator('[data-compass-preview="yes"]').click()
+    assert p.locator('[data-compass-accept="1"]').count()==1
+    p.locator('[data-compass-accept="1"]').click()
+    p.locator('[data-compass-open="no"]').click()
+    assert p.locator('.compass-next-action [data-compass-focus="focus-once"]').count()==1
+    assert p.evaluate('document.documentElement.scrollWidth <= window.innerWidth+5')
+    p.locator('.compass-next-action [data-compass-focus="focus-once"]').click()
+    assert p.locator('#focus-task').input_value()=='focus-once'
+    assert 'Start focus' in p.locator('#timer-toggle').inner_text()
+    assert p.locator('#timer-display').inner_text()=='25:00'
+    p.locator('[data-view="today"]').first.click()
+    p.locator('[data-toggle="focus-once"]').click()
+    assert p.locator('.compass-next-action').count()==0
+    assert p.get_by_text('Your approved priorities for this day are complete.').count()==1
+    assert p.locator('.compass-saved-peek').get_by_text('Plan saved').count()==1
+    assert not errors,errors
+    print('PASS approved-plan one-click Focus handoff, no automatic timer start, and completed-day state')
+    ctx.close()
+
     # Imported malformed saved plans show a recovery warning; unrelated records stay intact.
     ctx,p=page({'dayframe.plans.v1':'{invalid plans','dayframe.tasks.v1':json.dumps([task])})
     assert p.get_by_text('Stored data needs attention').count()==1

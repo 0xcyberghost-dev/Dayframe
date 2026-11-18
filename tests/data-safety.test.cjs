@@ -156,3 +156,13 @@ test('stale tabs cannot overwrite a newer saved plan',()=>{
   assert.equal(b.write({'dayframe.plans.v1':[]}),false);assert.equal(b.conflict,true);
   assert.deepEqual(JSON.parse(storage.getItem('dayframe.plans.v1')),[plan]);
 });
+
+test('independent priorities are validated and V5 backups keep them',()=>{
+  const prior={date:'2026-11-18',taskIds:['t-1'],updatedAt:'2026-11-18T17:00:00.000Z'};
+  const payload={...backup(),version:5,plans:[],priorities:[prior]};
+  assert.deepEqual(safety.normalizeImport(payload).priorities,[prior]);
+  assert.deepEqual(safety.normalizeImport({...backup(),version:4,plans:[]}).priorities,[]);
+  assert.throws(()=>safety.normalizeImport({...payload,priorities:[{...prior,taskIds:['t-1','t-1']}]}),/invalid/);
+  assert.throws(()=>safety.normalizeImport({...payload,priorities:[{...prior,taskIds:['a','b','c','d']}]}),/invalid/);
+  assert.throws(()=>safety.normalizeImport({...payload,priorities:[{...prior,date:'2026-02-30'}]}),/invalid/);
+});

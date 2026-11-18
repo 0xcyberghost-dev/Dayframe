@@ -330,11 +330,19 @@
     }).length : 0;
     const savedSession=approved?.sessions?.[0];
     const savedSessionTask=savedSession && state.tasks.find(t=>t.id===savedSession.taskId);
+    const nextPriority=approved?.priorityTaskIds.map(id=>state.tasks.find(t=>t.id===id))
+      .find(task=>task && occurs(task,date) && !isDone(task,date));
     const collapsedSummary=approved ? `<div class='compass-saved-peek' aria-label='Saved daily plan summary'>
       <div><strong>${approvedFresh?'Plan saved':'Plan needs review'}</strong>
         <span>${completedPriorities} of ${approved.priorityTaskIds.length} priorities completed</span></div>
       ${!approvedFresh?'<p class="compass-warn">Your schedule changed. Review this plan before following its times.</p>':
         savedSessionTask?`<small>${formatTime(savedSession.start)} · ${esc(savedSessionTask.title)} · Suggested session</small>`:''}
+      ${approvedFresh && nextPriority && date===today()? `<div class="compass-next-action">
+        <span>Up next: <strong>${esc(nextPriority.title)}</strong></span>
+        <button class="outline-button" data-compass-focus="${esc(nextPriority.id)}"
+          aria-label="Open Focus Studio for ${esc(nextPriority.title)}">Start focus →</button>
+      </div>`:approvedFresh && approved.priorityTaskIds.length>0 && completedPriorities===approved.priorityTaskIds.length?
+        '<p class="compass-done-note">Your approved priorities for this day are complete.</p>':''}
     </div>` : '';
     const basic=`<div class="compass-heading"><div><span class="eyebrow">DAILY COMPASS · EARLY PREVIEW</span>
       <h2>Make today feel lighter.</h2><p>Choose a few priorities. Review an achievable plan before you start.</p></div>

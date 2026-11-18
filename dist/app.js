@@ -737,12 +737,15 @@
     $('#area-move-target').innerHTML=others.map(([key,entry])=>`<option value="${esc(key)}">${esc(entry.name)}</option>`).join('');
   }
   let confirmationAction = null;
-  function requestConfirmation(title, message, buttonLabel, action) {
+  function requestConfirmation(title, message, buttonLabel, action, options = {}) {
     confirmationAction = action;
     $('#area-move-wrap').hidden = true;
     $('#confirm-title').textContent = title;
     $('#confirm-message').textContent = message;
     $('#confirm-proceed').textContent = buttonLabel;
+    $('#confirm-cancel').textContent = options.cancelLabel || 'Keep it';
+    $('#confirm-proceed').className = options.kind === 'warning' ? 'primary-button' : 'danger-button';
+    $('#confirmation-backdrop .confirm-symbol').hidden = options.kind === 'warning';
     $('#confirmation-backdrop').hidden = false;
     document.body.style.overflow = 'hidden';
     $('#confirm-cancel').focus();
@@ -750,6 +753,9 @@
   function closeConfirmation() {
     $('#confirmation-backdrop').hidden = true;
     confirmationAction = null;
+    $('#confirm-cancel').textContent = 'Keep it';
+    $('#confirm-proceed').className = 'danger-button';
+    $('#confirmation-backdrop .confirm-symbol').hidden = false;
     const anotherModalOpen = ['#modal-backdrop','#event-backdrop','#area-backdrop','#settings-backdrop','#timetable-backdrop'].some(selector => !$(selector).hidden);
     document.body.style.overflow = anotherModalOpen ? 'hidden' : '';
   }
@@ -1075,6 +1081,33 @@
       });
     }
   });
+  // Timetable validation is scoped to shared weekdays. Editing a period must
+  // never count that same record as its own duplicate or scheduling conflict.
+  function timetableConflicts(values, editingId) {
+    const normalized = value => String(value || '').trim().replace(/\s+/g,' ').toLowerCase();
+    const start = timeToMins(values.time), end = start + values.duration;
+    let duplicate = null, overlapping = null;
+    for (const item of state.timetable) {
+      if (item.id === editingId) continue;
+      const commonDays = values.weekdays.filter(day => item.weekdays.includes(day));
+      if (!commonDays.length) continue;
+      if (item.time === values.time && normalized(item.subject) === normalized(values.subject)) {
+        duplicate = {item, commonDays};
+        break;
+      }
+      const a = Math.max(start, timeToMins(item.time));
+      const b = Math.min(end, timeToMins(item.time) + Number(item.duration));
+      if (a < b && !overlapping) overlapping = {item, commonDays, start:a, end:b};
+    }
+    return {duplicate, overlapping};
+  }
+  function persistTimetablePeriod(values, editingId) {
+    const existing = state.timetable.find(period => period.id === editingId);
+    if (existing) Object.assign(existing, values);
+    else state.timetable.push({id:uid(),...values});
+    if (!save()) return; // Never claim a period was saved when browser storage failed.
+    closePeriod(); render(); toast(existing ? 'Timetable period updated.' : 'Period added to your timetable.');
+  }
   $('#timetable-form').addEventListener('submit', e=>{
     e.preventDefault();
     const form = e.currentTarget;
@@ -1085,10 +1118,26 @@
     const duration = Number(form.elements.duration.value);
     if (!subject || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) || !Number.isInteger(duration) || duration < 15 || duration > 480) return;
     const values = {subject:subject.slice(0,90),weekdays,time,duration,location:form.elements.location.value.trim().slice(0,90),color:form.elements.color.value,showInDay:form.elements.showInDay.checked};
-    const existing = state.timetable.find(p => p.id === form.elements.id.value);
-    if(existing) Object.assign(existing,values);
-    else state.timetable.push({id:uid(),...values});
-    save(); closePeriod(); render(); toast(existing ? 'Timetable period updated.' : 'Period added to your timetable.');
+    const editingId = form.elements.id.value;
+    const {duplicate,overlapping} = timetableConflicts(values, editingId);
+    const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+    if (duplicate) {
+      const days = duplicate.commonDays.map(i=>dayNames[i]).join(', ');
+      // The user can correct the form or open the existing record for editing.
+      requestConfirmation('This period already exists',
+        `“${duplicate.item.subject}” is already scheduled for ${days} at ${formatTime(time)}. Edit the existing period instead of creating a duplicate.`,
+        'Edit existing period', () => openPeriod(duplicate.item.id), {kind:'warning',cancelLabel:'Change details'});
+      return;
+    }
+    if (overlapping) {
+      const days = overlapping.commonDays.map(i=>dayNames[i]).join(', ');
+      const interval = `${formatTime(minsToTime(overlapping.start))}–${formatTime(minsToTime(overlapping.end))}`;
+      requestConfirmation('Possible scheduling conflict',
+        `“${values.subject}” overlaps with “${overlapping.item.subject}” on ${days}, ${interval}. Check the time before choosing to keep both periods.`,
+        'Keep both', () => persistTimetablePeriod(values,editingId), {kind:'warning',cancelLabel:'Change time'});
+      return;
+    }
+    persistTimetablePeriod(values,editingId);
   });
   $('#delete-timetable').addEventListener('click',()=>{
     const id = $('#timetable-form').elements.id.value, period = state.timetable.find(p=>p.id===id);

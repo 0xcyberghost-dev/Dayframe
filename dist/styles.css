@@ -147,3 +147,40 @@
 .calendar-plan-status{margin:12px 0 10px;padding:10px 12px;border-radius:10px;background:#f6f4ff;border:1px solid #e3dfff}
 .calendar-plan-status strong{display:block;font:800 11px 'Manrope',sans-serif;color:#5046ad;line-height:1.5}
 .calendar-plan-status small{display:block;margin-top:3px;font-size:10px;line-height:1.6;color:#74718d}
+
+
+/* Calendar V2.1: preserve the approved month grid and add a lightweight Upcoming view. */
+.calendar-view-tabs{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;margin:14px 0 20px;border:1px solid #e6e5f0;border-radius:12px;background:#f2f1fa}
+.calendar-view-tabs button{border:0;background:transparent;border-radius:9px;min-height:40px;padding:9px 16px;color:#667087;font-weight:800;font-size:12px;cursor:pointer}
+.calendar-view-tabs button.selected{background:#fff;color:#5550d8;box-shadow:0 2px 8px #17124a11}
+.calendar-view-tabs button span{font-weight:600}
+.calendar-view-tabs button:focus-visible{outline:3px solid #8982eb;outline-offset:2px}
+.event-mark{background:#e0aa51} /* Events consistently use the amber legend color. */
+.calendar-task-event .task-mark{background:#7871e5} /* Scheduled tasks retain purple. */
+.calendar-upcoming{max-width:960px}
+.upcoming-intro{margin:4px 0 16px}
+.upcoming-intro h2{font:800 20px 'Manrope',sans-serif;margin:5px 0}
+.upcoming-intro p,.calendar-upcoming-footnote{font-size:12px;color:#788398;line-height:1.6}
+.calendar-upcoming-day{padding:14px 20px;margin:0 0 12px}
+.calendar-upcoming-day-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:5px}
+.calendar-upcoming-day-title h3{font:800 14px 'Manrope',sans-serif;margin:4px 0}
+.calendar-upcoming-day-title span{font-size:11px;color:#8992a4}
+.calendar-upcoming-row{display:flex;align-items:center;min-width:0;gap:13px;padding:12px 0;border-top:1px solid #edf0f5}
+.calendar-upcoming-row .upcoming-mark{width:4px;height:29px;border-radius:4px;flex:none}
+.calendar-upcoming-row .upcoming-mark.event{background:#e0aa51}
+.calendar-upcoming-row .upcoming-mark.task{background:#7871e5}
+.calendar-upcoming-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+.calendar-upcoming-copy strong{font-size:13px;overflow-wrap:anywhere}
+.calendar-upcoming-copy small{font-size:11px;color:#858fa1;line-height:1.5}
+.calendar-upcoming-row .outline-button{flex:none;min-height:39px}
+.calendar-upcoming-empty{padding:26px;text-align:center}
+.calendar-upcoming-empty strong{display:block;font-size:15px}
+.calendar-upcoming-empty p{font-size:12px;color:#858fa1}
+@media (max-width:480px){
+  .calendar-view-tabs{display:flex;width:100%;margin-top:10px}
+  .calendar-view-tabs button{flex:1;min-width:0;padding:9px 8px;font-size:11px}
+  .calendar-view-tabs button span{display:inline}
+  .calendar-upcoming-day{padding:12px 14px}
+  .calendar-upcoming-row{gap:9px}
+  .calendar-upcoming-row .outline-button{padding:9px 10px;min-width:54px}
+}

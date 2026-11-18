@@ -103,22 +103,22 @@ with sync_playwright() as pw:
     before_tasks=p.evaluate("localStorage.getItem('dayframe.tasks.v1')")
     # Important priorities must be discoverable without expanding the planner.
     assert p.locator('.compass-quick-priorities').count()==1
-    assert p.get_by_text('Choose your priorities').count()==1
+    assert p.locator('.compass-heading').get_by_text('Choose priorities',exact=False).count()==1
     assert p.locator('[data-compass-choice]').count()==2
     p.locator('[data-compass-choice="t1"]').check()
-    assert p.get_by_text('1 of 3 selected').count()==1
+    assert p.locator('.compass-pinned').get_by_text('1 of 3 chosen').count()==1
     p.locator('[data-compass-open="yes"]').click()
     assert p.locator('[data-compass-choice="t1"]').is_checked()
     p.locator('[data-compass-choice="t3"]').check()
     p.locator('[data-compass-preview]').click()
     assert p.get_by_text('Suggested day').count()>=1
-    assert p.locator('[data-compass-focus="t1"]').count()==1
+    assert p.locator('.compass-pinned [data-compass-focus="t1"]').count()==1
     assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==before_tasks
-    p.locator('[data-compass-focus="t1"]').click()
+    p.locator('.compass-pinned [data-compass-focus="t1"]').click()
     assert p.locator('#focus-task').input_value()=='t1'
     assert p.locator('#timer-display').count()==1
     assert not errors,errors
-    print('PASS integrated Compass preview, zero data writes and Focus Studio handoff')
+    print('PASS saved priority, safe optional plan preview, zero task edits, Focus handoff')
     # Keyboard users must be able to select priority checkboxes without losing focus
     # when the Daily Compass card rerenders after each change.
     ctx.close()
@@ -127,12 +127,13 @@ with sync_playwright() as pw:
     first.focus()
     assert p.evaluate("document.activeElement?.dataset?.compassChoice")== 't1'
     p.keyboard.press('Space')
-    assert p.locator('[data-compass-choice="t1"]').is_checked()
-    assert p.evaluate("document.activeElement?.dataset?.compassChoice")== 't1'
-    assert p.get_by_text('1 of 3 selected').count()==1
+    assert p.locator('.compass-pinned [data-priority-remove="t1"]').count()==1
+    assert p.evaluate("document.activeElement?.dataset?.priorityRemove")== 't1'
+    assert p.locator('.compass-pinned').get_by_text('1 of 3 chosen').count()==1
     p.keyboard.press('Space')
-    assert not p.locator('[data-compass-choice="t1"]').is_checked()
+    assert p.locator('.compass-pinned [data-priority-remove="t1"]').count()==0
     assert p.evaluate("document.activeElement?.dataset?.compassChoice")== 't1'
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.priorities.v1'))[0].taskIds")==[]
     assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1') || '[]')")==[]
     assert not errors,errors
     print('PASS keyboard focus retained through priority selection and deselection')
@@ -147,7 +148,7 @@ with sync_playwright() as pw:
     p.locator('[data-compass-preview]').click()
     assert p.locator('.compass-already-set').count()==1
     assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==original
-    p.locator('[data-compass-focus="scheduled-1"]').click()
+    p.locator('.compass-pinned [data-compass-focus="scheduled-1"]').click()
     assert p.locator('#focus-task').input_value()=='scheduled-1'
     assert not errors,errors
     print('PASS existing timed tasks are selectable and stay unchanged')

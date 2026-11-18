@@ -118,13 +118,14 @@ def run(browser,url):
     results.append('PASS native Storage quota-error simulation preserves old task')
     ctx.close()
 
-    # Import compatibility for actual browser file input: V1, V2 and V3.
-    for version in (1,2,3,4):
+    # Import compatibility for actual browser file input: V1 through V5.
+    for version in (1,2,3,4,5):
         t=fake_task('import-'+str(version))
         payload={'format':'dayframe-backup','version':version,'tasks':[t],
                  'events':[],'timetable':[],'focusLog':[],
                  'settings':{'name':'Test','clock':'24'}}
-        if version==4: payload['plans']=[]
+        if version>=4: payload['plans']=[]
+        if version==5: payload['priorities']=[]
         ctx,p,errors=fresh_context(browser,url)
         p.locator('#settings-btn').click()
         p.locator('#import-file').set_input_files({
@@ -144,9 +145,10 @@ def run(browser,url):
     p.locator('#settings-btn').click()
     with p.expect_download(timeout=6000) as dl: p.locator('#export-data').click()
     exported=json.loads(Path(dl.value.path()).read_text())
-    assert exported['format']=='dayframe-backup' and exported['version']==4
+    assert exported['format']=='dayframe-backup' and exported['version']==5
     assert exported['tasks'][0]['id']=='export-test'
     assert exported['plans']==[]
+    assert exported['priorities']==[]
     assert not errors,errors
     results.append('PASS consented browser backup export and JSON contents')
     ctx.close()

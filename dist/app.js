@@ -467,7 +467,7 @@
         '<p class="compass-muted">Adjust the plan to place all selected tasks before saving.</p>'}
       <p class="compass-muted">Nothing is saved until you approve. Your existing task times, routines and appointments will not be moved.</p>`}
     </section>` : '';
-    return `<section class="card compass-card" aria-label="Daily Compass">${basic}${direction}
+    return `<section class="card compass-card" aria-label="Daily Compass">${basic}${prioritySection}${direction}
       <div class="compass-grid"><div>${candidateCards}</div><div><h3>Already committed</h3>
       ${externalCommitments.length ? externalCommitments.slice(0,5).map(c=>`<div class="compass-fixed"><strong>${esc(c.title)}</strong><small>${DayframeCompass.fromMin(c.start)}–${DayframeCompass.fromMin(c.end)} · ${esc(c.kind==='timetable'?'Timetable':c.kind==='event'?'Event':'Scheduled task')}</small></div>`).join('') : '<p class="compass-muted">No calendar events or timetable periods recorded for this day.</p>'}
       ${scheduledTaskCount?`<p class="compass-muted">${scheduledTaskCount} task${scheduledTaskCount===1?' is':'s are'} already scheduled and protected.</p>`:''}

@@ -1,0 +1,69 @@
+name: Dayframe V2 safety and browser checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "dist/**"
+      - "tests/**"
+      - "alpha/**"
+      - ".github/workflows/dayframe-v2-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dayframe-v2-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Static app, planner and storage regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Get development source
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check JavaScript syntax
+        run: |
+          node --check dist/app.js
+          node --check dist/data-safety.js
+          node --check dist/compass-planner.js
+      - name: Run deterministic Node unit tests
+        run: node --test tests/*.test.cjs
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install --disable-pip-version-check "playwright==1.57.0"
+          python -m playwright install --with-deps chromium
+      - name: Run isolated UI smoke suite
+        run: python tests/browser_smoke.py
+      - name: Run actual localhost-origin storage and backup suite
+        env:
+          DAYFRAME_BROWSER: chromium
+        run: python tests/real_origin_storage.py
+      - name: Assemble founder-only internal alpha package
+        if: success()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/dayframe-alpha-01"
+          cp -R dist "$RUNNER_TEMP/dayframe-alpha-01/dist"
+          cp alpha/START_HERE.md alpha/TESTING_CHECKLIST.md alpha/START_DAYFRAME.cmd "$RUNNER_TEMP/dayframe-alpha-01/"
+          printf 'Dayframe V2 - Internal Alpha 01\nBranch head: %s\nVerified workflow run: %s\nChecked-out GitHub ref: %s\nPrivate local test package, NOT the live website.\n' \
+            "${{ github.event.pull_request.head.sha || github.sha }}" "$GITHUB_RUN_ID" "$GITHUB_SHA" > "$RUNNER_TEMP/dayframe-alpha-01/BUILD_INFO.txt"
+      - name: Upload internal alpha ZIP (only when tests pass)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dayframe-V2-Internal-Alpha-01
+          path: ${{ runner.temp }}/dayframe-alpha-01/
+          if-no-files-found: error
+          retention-days: 30

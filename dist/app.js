@@ -7,6 +7,8 @@
   const HIDDEN_AREAS_KEY = 'dayframe.hiddenAreas.v1';
   const EVENTS_KEY = 'dayframe.events.v2';
   const TIMETABLE_KEY = 'dayframe.timetable.v1';
+  const PLANS_KEY = 'dayframe.plans.v1';
+  const PRIORITIES_KEY = 'dayframe.priorities.v1';
   const MIGRATION_KEY = 'dayframe.generalized.v2';
   const defaultAreas = {
     learning: { name: 'Learning', short: 'Learning', color: 'orange' },
@@ -76,29 +78,92 @@
   const hours = (minutes) => minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`;
   const timeToMins = (time) => { const [h, m] = String(time || '00:00').split(':').map(Number); return h * 60 + m; };
   const minsToTime = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
-  const loadJSON = (key, fallback) => { try { const value = JSON.parse(localStorage.getItem(key)); return value == null ? fallback : value; } catch { return fallback; } };
+  const safeStore = DayframeDataSafety.createStore(localStorage);
+  safeStore.recover(); // Roll back any interrupted multi-key write before reading records.
+  const loadJSON = (key, fallback) => safeStore.read(key, fallback);
+  let storageFailure = false;
+  let appReady = false;
+  let migrationPending = false;
+  let lastArrangeUndo = null;
+  let lastCommitted = null;
+  let rawRecoveryExported = false;
+  // Daily Compass V2: opt-in, read-only session preview. No migrations or writes.
+  let compassOpen = false, compassDirectionVisible = true, compassDraft = null;
+  let lastPlanUndo = null;
+  let compassDate = '', compassWindow = { start:'09:00', end:'18:00' };
+  const compassChosen = new Set();
+  function currentSnapshot() {
+    return JSON.parse(JSON.stringify({ tasks:state.tasks, settings:state.settings, focusLog:state.focusLog,
+      events:state.events,timetable:state.timetable,plans:state.plans,priorities:state.priorities,areas:categories,hiddenAreas:[...hiddenAreas] }));
+  }
+  function restoreSnapshot(snapshot) {
+    if (!snapshot) return;
+    for (const key of ['tasks','settings','focusLog','events','timetable','plans','priorities']) state[key]=snapshot[key];
+    for (const key of Object.keys(categories)) delete categories[key];
+    Object.assign(categories,snapshot.areas);
+    hiddenAreas.clear(); for (const id of snapshot.hiddenAreas) hiddenAreas.add(id);
+  }
+  function save() {
+    compassDraft = null; // Any saved edit invalidates a previously calculated proposal.
+    const values = { [STORE_KEY]:state.tasks,[SETTINGS_KEY]:state.settings,[FOCUS_KEY]:state.focusLog,
+      [AREAS_KEY]:categories,[HIDDEN_AREAS_KEY]:[...hiddenAreas],[EVENTS_KEY]:state.events,[TIMETABLE_KEY]:state.timetable,[PLANS_KEY]:state.plans,[PRIORITIES_KEY]:state.priorities };
+    if (migrationPending) values[MIGRATION_KEY]='1';
+    if (safeStore.write(values)) { migrationPending=false; storageFailure=false; lastCommitted=currentSnapshot(); return true; }
+    restoreSnapshot(lastCommitted);
+    storageFailure=true;
+    if (appReady) {
+      render();
+      toast('Your changes were NOT saved. Existing saved data was preserved; check browser storage.');
+    }
+    return false;
+  }
+  function recoveryBanner() {
+    if (!safeStore.issues.length && !storageFailure && !safeStore.conflict) return '';
+    const isConcurrent = safeStore.conflict;
+    const isCorrupt = safeStore.issues.length > 0;
+    const title = isConcurrent ? 'Another Dayframe tab updated your data' :
+      isCorrupt ? 'Stored data needs attention' : 'Your latest change was not saved';
+    const message = isConcurrent ?
+      'This tab stopped saving to avoid overwriting newer changes. Close your other Dayframe tab and reload this page. You can download a raw recovery copy first if needed.' :
+      isCorrupt ? 'Some saved Dayframe records could not be read. They have not been overwritten. Download a raw recovery copy before deciding whether to discard damaged values.' :
+      'Browser storage may be full or unavailable. Existing stored records were not intentionally replaced. Download a backup before making more changes.';
+    return `<section role="alert" class="data-recovery-banner"><strong>${title}</strong>
+      <p>${message}</p>
+      <button class="outline-button" data-export-recovery="1">Download raw recovery data</button>
+      ${isCorrupt && !isConcurrent ? `<button class="outline-button" data-reset-invalid="1">Discard damaged records…</button>` : ''}
+    </section>`;
+  }
+  function downloadRecovery() {
+    const payload=JSON.stringify(safeStore.exportRaw(),null,2);
+    const blob=new Blob([payload],{type:'application/json'});
+    const link=document.createElement('a'); link.href=URL.createObjectURL(blob);link.download=`dayframe-raw-recovery-${today()}.json`;
+    link.click(); setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    rawRecoveryExported=true;
+    toast('Raw recovery downloaded. Keep it private: it may contain personal tasks and notes.');
+  }
+
   const hiddenAreas = new Set((Array.isArray(loadJSON(HIDDEN_AREAS_KEY, [])) ? loadJSON(HIDDEN_AREAS_KEY, []) : []).filter(id=>Object.hasOwn(defaultAreas,id)));
   for(const id of hiddenAreas) delete categories[id];
   const savedAreas = loadJSON(AREAS_KEY, {});
   if (savedAreas && typeof savedAreas === 'object' && !Array.isArray(savedAreas)) {
     for (const [id, area] of Object.entries(savedAreas)) if (!hiddenAreas.has(id) && /^[a-z0-9-]{1,70}$/.test(id) && area && typeof area.name === 'string' && area.name.length <= 32 && ['purple','orange','blue','green'].includes(area.color)) categories[id] = {...area,goal:String(area.goal || '').slice(0,240)};
   }
-  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state.tasks)); localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); localStorage.setItem(FOCUS_KEY, JSON.stringify(state.focusLog)); localStorage.setItem(AREAS_KEY, JSON.stringify(categories)); localStorage.setItem(HIDDEN_AREAS_KEY,JSON.stringify([...hiddenAreas])); localStorage.setItem(EVENTS_KEY, JSON.stringify(state.events)); localStorage.setItem(TIMETABLE_KEY, JSON.stringify(state.timetable)); } catch { toast('Storage is unavailable. Please export a backup.'); } };
   const makeTask = (title, category, at, duration, priority = 'medium', repeat = 'none', notes = '') => ({ id: uid(), title, category, dueDate: today(), time: at, duration, priority, repeat, notes, reminder: -1, completed: false, completedDates: [] });
   const sample = () => [
-    makeTask('Choose my top three priorities', 'personal', '08:30', 15, 'low'),
     makeTask('Make progress on an important project', 'work', '10:00', 50, 'high'),
     makeTask('Study a topic and capture key notes', 'learning', '12:00', 30, 'medium'),
     makeTask('Stretch, walk, or move a little', 'wellness', '17:30', 20, 'medium', 'daily'),
     makeTask('Evening reflection and reset', 'personal', '20:30', 15, 'low', 'daily')
   ];
-  const firstRun = localStorage.getItem(STORE_KEY) === null;
+  const firstRun = !safeStore.has(STORE_KEY);
   const loadedTasks = loadJSON(STORE_KEY, null);
   const state = {
     tasks: Array.isArray(loadedTasks) ? loadedTasks : sample(),
     settings: { name: '', clock: '12', ...loadJSON(SETTINGS_KEY, {}) },
     focusLog: Array.isArray(loadJSON(FOCUS_KEY, [])) ? loadJSON(FOCUS_KEY, []) : [],
     events: Array.isArray(loadJSON(EVENTS_KEY, [])) ? loadJSON(EVENTS_KEY, []) : [],
+    plans: Array.isArray(loadJSON(PLANS_KEY, [])) ? loadJSON(PLANS_KEY, []) : [],
+    priorities: Array.isArray(loadJSON(PRIORITIES_KEY, [])) ? loadJSON(PRIORITIES_KEY, []) : [],
     timetable: Array.isArray(loadJSON(TIMETABLE_KEY, [])) ? loadJSON(TIMETABLE_KEY, []).filter(p => p && typeof p.id === 'string' && typeof p.subject === 'string' && Array.isArray(p.weekdays) && p.weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && /^\d{2}:\d{2}$/.test(p.time || '') && Number(p.duration) >= 15 && Number(p.duration) <= 480) : [],
     view: 'today', selectedDate: today(), calendarMonth: today().slice(0, 7), category: 'all', activeArea:Object.keys(categories)[0] || 'personal', search: '',
     focus: { duration: 25 * 60, remaining: 25 * 60, running: false, deadline: 0, linkedTaskId: '' }
@@ -107,21 +172,22 @@
   const selectedTaskIds = new Set();
   let selectingTasks = false;
   // Keep real user-created tasks and past completion data while neutralizing the old sample content.
-  if (!firstRun && !localStorage.getItem(MIGRATION_KEY)) {
+  if (!firstRun && !safeStore.has(MIGRATION_KEY)) {
     for (const t of state.tasks) {
       if (t.title === 'Complete one web security lab') Object.assign(t, { title: 'Make progress on an important project', category: 'work', notes: '', duration: 50 });
       if (t.title === 'Research a security concept and write notes') Object.assign(t, { title: 'Study a topic and capture key notes', category: 'learning', duration: 30 });
       if (t.title === 'Language practice — 30 minutes') Object.assign(t, { title: 'Language practice — 20 minutes', duration: 20 });
     }
-    localStorage.setItem(MIGRATION_KEY, '1');
+    migrationPending = true;
   }
   if (state.tasks.some(t => t.category === 'cyber') && !categories.cyber) categories.cyber = { name: 'Cybersecurity', short: 'Cybersecurity', color: 'purple' };
-  if (firstRun) save();
-  else save();
+  lastCommitted=currentSnapshot();
+  if ((firstRun || migrationPending) && !safeStore.issues.length) save(); // Never overwrite damaged stored data on load.
   let toastHandle = null;
   let timerHandle = null;
 
   function toast(message) {
+    if (storageFailure) message = 'Your changes were NOT saved. Existing data was preserved. Check storage and export a recovery copy.';
     const el = $('#toast'); el.textContent = message; el.classList.add('show');
     clearTimeout(toastHandle); toastHandle = setTimeout(() => el.classList.remove('show'), 3100);
   }
@@ -136,7 +202,8 @@
   }
   function formatTime(time) {
     if (!time) return 'Anytime';
-    if (state.settings.clock === '24') return time;
+    if (!DayframeDataSafety.validTime(time)) return 'Unscheduled';
+    if (state.settings.clock === '24') return esc(time);
     const [h, m] = time.split(':').map(Number);
     return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
   }
@@ -202,6 +269,211 @@
       ].map(([key, name, sub, icon, color]) => `<button class="template-row" data-template="${key}"><span class="template-icon ${color}">${ico(icon)}</span><span><strong>${name}</strong><small>${sub}</small></span>${ico('chevron', 'arrow')}</button>`).join('')}</section>
     </aside>`;
   }
+
+  // A change-detection hint, not a security primitive. Stale plans are never silently applied.
+  function compassSourceHash(date) {
+    const raw=JSON.stringify({
+      // Completion is progress, not a schedule change; finishing a task must not invalidate an approved plan.
+      tasks:state.tasks.filter(t=>occurs(t,date)).map(t=>[t.id,t.title,t.time,t.duration,t.dueDate,t.repeat,t.priority]),
+      events:eventsOn(date).map(e=>[e.id,e.date,e.time,e.duration,e.title]),
+      timetable:periodsOn(date,true).map(p=>[p.id,p.time,p.duration,p.subject,p.weekdays,p.showInDay])
+    });
+    let hash=2166136261;
+    for(let i=0;i<raw.length;i++)hash=Math.imul(hash^raw.charCodeAt(i),16777619);
+    return (hash>>>0).toString(16).padStart(8,'0');
+  }
+  function approvedCompassPlan(date) { return state.plans.find(p=>p.date===date) || null; }
+  // Priorities are saved at selection time, independently of optional time plans.
+  // Existing V2 approved plans provide a non-destructive fallback on upgrade.
+  function priorityIdsForDate(date) {
+    const saved=state.priorities.find(row=>row.date===date);
+    return saved ? [...saved.taskIds] : [...(approvedCompassPlan(date)?.priorityTaskIds || [])];
+  }
+  function persistPriorityIds(date, taskIds) {
+    const ids=[...new Set(taskIds)].filter(id=>state.tasks.some(t=>t.id===id && occurs(t,date))).slice(0,3);
+    const remaining=state.priorities.filter(row=>row.date!==date);
+    if (remaining.length>=730) {toast('The saved priority limit has been reached for this browser.');return false;}
+    state.priorities=[...remaining,{date,taskIds:ids,updatedAt:new Date().toISOString()}]
+      .sort((a,b)=>a.date.localeCompare(b.date));
+    if (!save()) {
+      compassChosen.clear();
+      for (const id of priorityIdsForDate(date)) compassChosen.add(id);
+      return false;
+    }
+    compassChosen.clear();
+    for(const id of ids)compassChosen.add(id);
+    lastPlanUndo=null;
+    return true;
+  }
+  function acceptCompassPlan() {
+    const draft=compassDraft,date=state.selectedDate;
+    if (!draft || draft.date!==date || draft.error || draft.unplaced.length ||
+      ![...draft.sessions,...(draft.pinned||[])].length) return toast('Review a complete plan before saving it.');
+    const current=approvedCompassPlan(date);
+    const original=state.plans.map(p=>({...p,sessions:p.sessions.map(x=>({...x})),priorityTaskIds:[...p.priorityTaskIds]}));
+    const item={date,priorityTaskIds:[...compassChosen],sourceHash:compassSourceHash(date),
+      approvedAt:new Date().toISOString(),
+      sessions:draft.sessions.map(p=>({taskId:p.id,start:DayframeCompass.fromMin(p.start),duration:p.duration}))};
+    // Keep per-date plans separate from the task template/recurrence source of truth.
+    const list=state.plans.filter(p=>p.date!==date);
+    list.push(item);list.sort((a,b)=>a.date.localeCompare(b.date));
+    if(list.length>730) return toast('Saved plan limit reached. Please remove an older plan before saving another.');
+    state.plans=list;
+    if (!save()) return;
+    lastPlanUndo={date,previous:original};
+    compassDraft=null;
+    render();toast(current?'Day plan updated. You can undo this change.':'Day plan saved. You can undo this change.');
+  }
+  function undoCompassPlan() {
+    if (!lastPlanUndo || lastPlanUndo.date!==state.selectedDate)return;
+    const previous=lastPlanUndo.previous;state.plans=previous;
+    if (!save()) return;
+    lastPlanUndo=null;compassDraft=null;render();toast('Day plan change undone.');
+  }
+  function removeCompassPlan() {
+    const date=state.selectedDate;
+    if (!approvedCompassPlan(date))return;
+    const original=state.plans.map(p=>({...p,sessions:p.sessions.map(x=>({...x})),priorityTaskIds:[...p.priorityTaskIds]}));
+    state.plans=state.plans.filter(p=>p.date!==date);
+    if (!save())return;
+    lastPlanUndo={date,previous:original};
+    compassDraft=null;render();toast('Saved day plan removed. Your tasks and events were not changed.');
+  }
+  function renderDailyCompass(date) {
+    if (compassDate !== date) {
+      compassDate=date;compassChosen.clear();compassDraft=null;
+      for(const id of priorityIdsForDate(date)) compassChosen.add(id);
+    }
+    const open=compassOpen;
+    const approved=approvedCompassPlan(date);
+    const samePriorities=!!approved && approved.priorityTaskIds.length===compassChosen.size &&
+      approved.priorityTaskIds.every(id=>compassChosen.has(id));
+    const approvedFresh=!!approved && approved.sourceHash===compassSourceHash(date) && samePriorities;
+    const completedPriorities=approved ? approved.priorityTaskIds.filter(id=>{
+      const task=state.tasks.find(t=>t.id===id);
+      return task && occurs(task,date) && isDone(task,date);
+    }).length : 0;
+    const savedSession=approved?.sessions?.[0];
+    const savedSessionTask=savedSession && state.tasks.find(t=>t.id===savedSession.taskId);
+    const nextPriority=approved?.priorityTaskIds.map(id=>state.tasks.find(t=>t.id===id))
+      .find(task=>task && occurs(task,date) && !isDone(task,date));
+    const collapsedSummary=approved ? `<div class='compass-saved-peek' aria-label='Saved daily plan summary'>
+      <div><strong>${approvedFresh?'Plan saved':'Plan needs review'}</strong>
+        <span>${completedPriorities} of ${approved.priorityTaskIds.length} priorities completed</span></div>
+      ${!approvedFresh?'<p class="compass-warn">Your schedule changed. Review this plan before following its times.</p>':
+        savedSessionTask?`<small>${formatTime(savedSession.start)} · ${esc(savedSessionTask.title)} · Suggested session</small>`:''}
+      ${approvedFresh && approved.priorityTaskIds.length>0 && completedPriorities===approved.priorityTaskIds.length?
+        '<p class="compass-done-note">Your priorities for this day are complete.</p>':''}
+    </div>` : '';
+    const basic=`<div class="compass-heading"><div><span class="eyebrow">DAILY COMPASS</span>
+      <h2>What matters most on ${date===today()?'today':dateLabel(date,{month:'short',day:'numeric'})}?</h2>
+      <p>Choose up to three priorities. They are saved immediately; finding time is optional.</p></div>
+      <button class="${open ? 'outline-button' : 'primary-button'}" data-compass-open="${open?'no':'yes'}">${open?'Close':'Choose priorities →'}</button></div>`;
+
+    // A priority is a deliberate choice, never inferred from what remains unfinished.
+    // Saved priority cards are visually distinct from the full daily agenda.
+    const savedIds=priorityIdsForDate(date);
+    const selectedTasks=savedIds.map(id=>state.tasks.find(t=>t.id===id))
+      .filter(t=>t && occurs(t,date));
+    const candidates=dailyTasks(date,false).filter(t=>!isDone(t,date));
+    const cards=selectedTasks.map((t,index)=>{
+      const done=isDone(t,date);
+      const when=t.time ? `Scheduled ${formatTime(t.time)}` : 'Not scheduled';
+      return `<article class="compass-priority-card ${done?'done':''}">
+        <div class="compass-priority-top"><span class="compass-priority-number">${index+1}</span>
+          <div><strong>${esc(t.title)}</strong><small>${Number(t.duration)} minutes · ${when} · ${done?'Completed':'Not completed'}</small></div></div>
+        <div class="compass-priority-actions">
+          ${!done && date===today() ? `<button class="primary-button" data-compass-focus="${esc(t.id)}">Start working →</button>` : ''}
+          ${!done && !t.time ? '<button class="outline-button" data-compass-find="1">Find time</button>' : ''}
+          <button class="outline-button" data-priority-remove="${esc(t.id)}" aria-label="Remove ${esc(t.title)} from priorities">Remove priority</button>
+        </div></article>`;
+    }).join('');
+    const prioritySection=`<section class="compass-pinned" aria-label="Your selected priorities">
+      <div class="compass-quick-heading"><h3>My priorities for this day</h3><span>${selectedTasks.length} of 3 chosen</span></div>
+      ${cards ? `<div class="compass-priority-list">${cards}</div>` :
+        '<p class="compass-muted">You have not chosen a priority. Unfinished tasks are not automatically important.</p>'}
+      ${selectedTasks.length && selectedTasks.every(t=>isDone(t,date))?'<p class="compass-done-note">Your selected priorities are complete. You do not need to choose more.</p>':''}
+    </section>`;
+    if (!open) {
+      const space=Math.max(0,3-selectedTasks.length);
+      const otherCandidates=candidates.filter(t=>!savedIds.includes(t.id)).slice(0,Math.min(space,3));
+      const quick=otherCandidates.length ? `<div class="compass-quick-priorities">
+        <div class="compass-quick-heading"><h3>Other activities you could prioritize</h3><span>Optional</span></div>
+        <p class="compass-muted">These are unfinished activities—not automatic priorities.</p>
+        <div class="compass-quick-list">${otherCandidates.map(t=>`<label class="compass-choice compass-quick-choice">
+          <input type="checkbox" data-compass-choice="${esc(t.id)}">
+          <span><strong>${esc(t.title)}</strong><small>${t.time?formatTime(t.time):'Anytime'} · ${esc(categories[t.category]?.name || 'Personal')}</small></span>
+        </label>`).join('')}</div>
+        ${candidates.length>otherCandidates.length?'<p class="compass-muted">Choose priorities to view all unfinished activities.</p>':''}
+      </div>` : '';
+      return `<section class="card compass-card" aria-label="Daily Compass">${basic}${prioritySection}${collapsedSummary}${quick}</section>`;
+    }
+    const actualTasks=[...compassChosen].map(id=>candidates.find(t=>t.id===id)).filter(Boolean);
+    const commitments=DayframeCompass.fixedCommitments({date,tasks:state.tasks,events:state.events,timetable:state.timetable});
+    const externalCommitments=commitments.filter(c=>c.kind!=='scheduled-task');
+    const scheduledTaskCount=commitments.length-externalCommitments.length;
+    const planned=compassDraft && compassDraft.date===date ? compassDraft : null;
+
+    const directionNext=selectedTasks.find(t=>!isDone(t,date));
+    const directionText=directionNext ? directionNext.time
+      ? `${directionNext.title} is scheduled for ${formatTime(directionNext.time)}. Open Focus Studio when you're ready.`
+      : `${directionNext.title} needs ${Number(directionNext.duration)} minutes. Want Dayframe to find an available time?`
+      : selectedTasks.length ? 'Your selected priorities are complete. Other unfinished activities can stay in your agenda.' : '';
+    const direction = compassDirectionVisible && directionText ? `<div class="compass-direction"><div><small>DAILY DIRECTION · OPTIONAL</small>
+      <p>${esc(directionText)}</p></div><button class="linkbtn" data-compass-hide="yes">Hide</button></div>` : '';
+    const inputs=`<div class="compass-hours"><label>From <input id="compass-from" type="time" value="${esc(compassWindow.start)}" aria-label="Planning window start"></label>
+      <label>Until <input id="compass-until" type="time" value="${esc(compassWindow.end)}" aria-label="Planning window end"></label>
+      <small>Planning window is your choice. Suggestions for today will not start in the past. A 10-minute buffer separates sessions.</small></div>`;
+    const candidateCards = candidates.length ? `<fieldset class="compass-choices"><legend>Choose up to three priorities</legend>
+      ${candidates.slice(0,12).map(t=>`<label class="compass-choice"><input type="checkbox" data-compass-choice="${esc(t.id)}" ${compassChosen.has(t.id)?'checked':''}>
+      <span><strong>${esc(t.title)}</strong><small>${Number.isInteger(Number(t.duration))&&Number(t.duration)>0?`${Number(t.duration)} minutes`:'Duration not confirmed'} · ${t.time?'Scheduled '+formatTime(t.time):'Flexible'} · ${esc(categories[t.category]?.name || 'Personal')} · ${esc(t.priority||'medium')} priority</small></span></label>`).join('')}
+      ${candidates.length>12?'<p class="compass-muted">Showing the first 12 open activities for this day.</p>':''}</fieldset>` : `<p class="compass-muted">No unfinished tasks for this day. Add a task to get started.</p>`;
+
+    const savedPanel = approved ? `<section class="compass-proposal compass-saved" aria-label="Saved day plan">
+      <h3>Saved day plan <span>${approvedFresh?'Approved':'Review needed'}</span></h3>
+      ${!approvedFresh?'<p class="compass-warn">Your tasks or fixed commitments changed since this plan was approved. Preview again before relying on these times.</p>':''}
+      ${approved.sessions.map(slot=>{
+        const task=state.tasks.find(t=>t.id===slot.taskId);
+        return `<div class="compass-session"><div><strong>${esc(task?.title||'Task no longer available')}</strong>
+          <small>${esc(slot.start)}–${DayframeCompass.fromMin(DayframeCompass.toMin(slot.start)+slot.duration)} · Saved for this date</small></div>
+          ${approvedFresh&&task&&date===today()?`<button class="outline-button" data-compass-focus="${esc(slot.taskId)}">Focus on this →</button>`:''}</div>`;
+
+      }).join('')}
+      ${approved.priorityTaskIds.filter(id=>!approved.sessions.some(slot=>slot.taskId===id)).map(id=>{
+        const task=state.tasks.find(t=>t.id===id);
+        return `<div class="compass-session compass-already-set"><div><strong>${esc(task?.title||'Task no longer available')}</strong>
+        <small>${task?.time?formatTime(task.time):'Time not available'} · Already on your schedule when approved</small></div>
+        ${approvedFresh&&task&&date===today()?`<button class="outline-button" data-compass-focus="${esc(id)}">Focus on this →</button>`:''}</div>`;
+      }).join('')}
+      <div class="compass-plan-actions"><button class="outline-button" data-compass-remove="1">Remove saved plan</button>
+        ${lastPlanUndo?.date===date?'<button class="outline-button" data-compass-undo="1">Undo last change</button>':''}</div>
+      <p class="compass-muted">Your task templates and appointments remain unchanged.</p>
+    </section>` : (lastPlanUndo?.date===date?'<div class="compass-plan-actions"><button class="outline-button" data-compass-undo="1">Undo plan removal</button></div>':'');
+    const proposed=planned ? `<section class="compass-proposal" aria-live="polite"><h3>Suggested day <span>Review before saving</span></h3>
+      ${planned.error ? `<p class="compass-warn">${esc(planned.error)}</p>` : `
+      <p class="compass-muted">${planned.selectedMinutes} flexible minutes to place · ${planned.availableMinutes} minutes open before buffers</p>
+      ${planned.overloadMinutes?`<p class="compass-warn">Your choices need at least ${planned.overloadMinutes} more minutes than are open. Remove a priority or extend your planning window.</p>`:''}
+
+      ${(planned.pinned||[]).map(row=>`<div class="compass-session compass-already-set"><div><strong>${esc(row.title)}</strong><small>${DayframeCompass.fromMin(row.start)} · Already on your schedule, unchanged</small></div>
+        ${date===today()?`<button class="outline-button" data-compass-focus="${esc(row.id)}">Focus on this →</button>`:''}</div>`).join('')}
+      ${planned.sessions.map(row=>`<div class="compass-session"><div><strong>${esc(row.title)}</strong><small>${DayframeCompass.fromMin(row.start)}–${DayframeCompass.fromMin(row.end)} · ${esc(row.reason)}</small></div>
+        ${date===today()?`<button class="outline-button" data-compass-focus="${esc(row.id)}">Focus on this →</button>`:''}</div>`).join('')}
+      ${planned.unplaced.map(row=>`<p class="compass-warn"><strong>${esc(row.title)}:</strong> ${esc(row.reason)}</p>`).join('')}
+      ${(planned.unplaced.length || planned.overloadMinutes) && compassChosen.size>1 ? '<button class="outline-button" data-compass-adjust="1">Try a lighter plan →</button>' : ''}
+      ${!planned.sessions.length&&!planned.unplaced.length&&!(planned.pinned||[]).length?'<p class="compass-muted">Choose a task to see an available time.</p>':''}
+
+      ${!planned.unplaced.length && !planned.error && [...planned.sessions,...(planned.pinned||[])].length ?
+        '<button class="primary-button compass-accept" data-compass-accept="1">Save this day plan</button>' :
+        '<p class="compass-muted">Adjust the plan to place all selected tasks before saving.</p>'}
+      <p class="compass-muted">Nothing is saved until you approve. Your existing task times, routines and appointments will not be moved.</p>`}
+    </section>` : '';
+    return `<section class="card compass-card" aria-label="Daily Compass">${basic}${prioritySection}${direction}
+      <div class="compass-grid"><div>${candidateCards}</div><div><h3>Already committed</h3>
+      ${externalCommitments.length ? externalCommitments.slice(0,5).map(c=>`<div class="compass-fixed"><strong>${esc(c.title)}</strong><small>${DayframeCompass.fromMin(c.start)}–${DayframeCompass.fromMin(c.end)} · ${esc(c.kind==='timetable'?'Timetable':c.kind==='event'?'Event':'Scheduled task')}</small></div>`).join('') : '<p class="compass-muted">No calendar events or timetable periods recorded for this day.</p>'}
+      ${scheduledTaskCount?`<p class="compass-muted">${scheduledTaskCount} task${scheduledTaskCount===1?' is':'s are'} already scheduled and protected.</p>`:''}
+      ${inputs}<button class="primary-button compass-preview" data-compass-preview="yes" ${actualTasks.length?'':'disabled'}>Preview my plan →</button></div></div>${savedPanel}${proposed}
+    </section>`;
+  }
   function renderToday() {
     const date = state.selectedDate, tasks = dailyTasks(date), all = dailyTasks(date, false), p = progress(tasks, date);
     const planned = tasks.reduce((n, t) => n + Number(t.duration || 0), 0) + periodsOn(date, true).reduce((n, p) => n + Number(p.duration || 0), 0);
@@ -209,23 +481,91 @@
     const selectedIsToday = date === today();
     return `<div class="content-grid"><div class="main-column"><section class="welcome"><div class="eyebrow">YOUR DAILY COMMAND CENTER</div><div class="welcome-row"><div><h1>${selectedIsToday ? `${getGreeting()}${state.settings.name ? `, ${esc(state.settings.name)}` : ''} <span aria-hidden="true">✳</span>` : dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric' })}</h1><p>${selectedIsToday ? "Let's make today feel a little more intentional." : 'A clearer view of what matters on this day.'}</p></div><button class="date-jump" data-pick-date="1">${ico('calendar')} ${dateLabel(date, { month: 'short', day: 'numeric', year: 'numeric' })}</button></div><input id="date-picker-inline" class="date-input" type="date" value="${date}" aria-label="Jump to date" />${weekStrip()}</section>${quickCapturePanel()}
       <div class="stats-grid">${statCard('Tasks completed', `${p.done}<small> / ${p.total}</small>`, 'Keep your momentum going', 'check-circle', 'lilac')}${statCard('Time planned', `${hours(planned)}`, 'Your scheduled commitment', 'clock', 'peach')}${statCard('Focus logged', `${hours(focusMins)}`, 'Finished focus sessions', 'sparkles', 'mint')}</div>
-      <div class="section-heading"><div><h2>${selectedIsToday ? "Today's agenda" : 'Daily agenda'}</h2><span>${tasks.length} activities ${state.category !== 'all' ? `· ${categories[state.category].name}` : ''}${state.search ? ' · Search results' : ''}</span></div><div class="section-tools">${selectionAction()}<button class="outline-button" data-auto-plan="1" title="Assign times to unscheduled tasks">${ico('sparkles')} Auto-arrange</button><button class="subtle-button" data-add="1">+ Add activity</button></div></div>${selectionToolbar()}${taskList(tasks, date, 'Add an activity or use a quick-start template to plan this day.')}
+      ${renderDailyCompass(date)}
+      <div class="section-heading"><div><h2>${selectedIsToday ? "Today's agenda" : 'Daily agenda'}</h2><span>${tasks.length} activities ${state.category !== 'all' ? `· ${esc(categories[state.category]?.name || "Area")}` : ''}${state.search ? ' · Search results' : ''}</span></div><div class="section-tools">${selectionAction()}<button class="outline-button" data-auto-plan="1" title="Preview times for one-time unscheduled tasks">${ico('sparkles')} Auto-arrange</button>${lastArrangeUndo ? `<button class="outline-button" data-undo-arrange="1">Undo arrangement</button>` : ''}<button class="subtle-button" data-add="1">+ Add activity</button></div></div>${selectionToolbar()}${taskList(tasks, date, 'Add an activity or use a quick-start template to plan this day.')}
       ${dailyTimetable(date)}<div class="section-heading"><h2>Calendar events</h2><div class="section-tools"><button class="subtle-button" data-view="calendar">View calendar</button><button class="outline-button" data-add-event="1">${ico('plus')} Event</button></div></div>${eventsOn(date).length ? `<div class="card event-list">${eventsOn(date).map(eventRow).join('')}</div>` : `<div class="empty-event"><span>${ico('calendar')} No events on this date</span><button data-add-event="1">+ Add an event</button></div>`}
       <div class="planning-note"><div class="mini-sparkle">${ico('sparkles')}</div><div><strong>Make progress, not a perfect checklist.</strong><p>Start with your highest-impact task, leave space between sessions, and protect the routines you care about.</p></div></div>
     </div>${rightRail(date, all)}</div>`;
   }
+  // Calendar's two presentations share the same stored task and event records.
+  // The month grid is the default; the second tab is a chronological briefing.
+  let calendarMode = 'month';
+  function calendarViewTabs() {
+    return `<div class="calendar-view-tabs" role="group" aria-label="Calendar views">
+      <button type="button" data-calendar-mode="month" aria-pressed="${calendarMode === 'month'}" class="${calendarMode === 'month' ? 'selected' : ''}">Calendar</button>
+      <button type="button" data-calendar-mode="upcoming" aria-pressed="${calendarMode === 'upcoming'}" class="${calendarMode === 'upcoming' ? 'selected' : ''}">Upcoming <span>· Next 14 Days</span></button>
+    </div>`;
+  }
+  function calendarUpcomingPresentation() {
+    const start = today();
+    const end = addDays(start, 13);
+    const seenRecurring = new Set();
+    const groups = Array.from({ length: 14 }, (_, i) => {
+      const date = addDays(start, i);
+      // Upcoming is a complete look-ahead, never filtered by unrelated task searches.
+      // Repeating routines are summarized at their next occurrence, not printed 14 times.
+      const tasks = dailyTasks(date, false).filter(task => {
+        if (task.repeat === 'none') return true;
+        if (seenRecurring.has(task.id)) return false;
+        seenRecurring.add(task.id);
+        return true;
+      });
+      return { date, events: eventsOn(date), tasks };
+    }).filter(group => group.events.length || group.tasks.length);
+    const rows = group => {
+      const items = [
+        ...group.events.map(event => ({ kind: 'event', item: event })),
+        ...group.tasks.map(task => ({ kind: 'task', item: task }))
+      ].sort((a,b) => (a.item.time || '99:99').localeCompare(b.item.time || '99:99'));
+      return items.map(({kind,item}) => {
+        if (kind === 'event') return `<div class="calendar-upcoming-row"><span class="upcoming-mark event"></span><div class="calendar-upcoming-copy"><strong>${esc(item.title)}</strong><small>Event · ${formatTime(item.time)}</small></div><button class="outline-button" data-edit-event="${esc(item.id)}" aria-label="Edit event ${esc(item.title)}">View</button></div>`;
+        const done = isDone(item, group.date);
+        const recurring = item.repeat !== 'none' ? ` · ${esc(item.repeat)} routine, next occurrence` : '';
+        return `<div class="calendar-upcoming-row"><span class="upcoming-mark task"></span><div class="calendar-upcoming-copy"><strong>${esc(item.title)}</strong><small>${item.time ? `Scheduled task · ${formatTime(item.time)}` : 'To-do due · Anytime'}${recurring} · ${done ? 'Completed' : 'Not completed'}</small></div><button class="outline-button" data-edit="${esc(item.id)}" aria-label="Edit task ${esc(item.title)}">View</button></div>`;
+      }).join('');
+    };
+    return `<section class="calendar-upcoming" aria-label="Upcoming activities over the next 14 days">
+      <div class="upcoming-intro"><div><div class="eyebrow">LOOKING AHEAD</div><h2>Upcoming · Next 14 Days</h2><p>${dateLabel(start,{month:'short',day:'numeric'})} – ${dateLabel(end,{month:'short',day:'numeric',year:'numeric'})} · Your upcoming tasks and events, all in one place.</p></div></div>
+      ${groups.length ? groups.map(group=>`<section class="card calendar-upcoming-day"><div class="calendar-upcoming-day-title"><h3>${group.date === start ? 'Today' : dateLabel(group.date,{weekday:'long',month:'short',day:'numeric'})}</h3><span>${group.tasks.length} ${group.tasks.length === 1 ? 'task' : 'tasks'} · ${group.events.length} ${group.events.length === 1 ? 'event' : 'events'}</span></div>${rows(group)}</section>`).join('') : '<div class="card calendar-upcoming-empty"><strong>A little breathing room.</strong><p>No tasks or events are due in the next 14 days. Activities outside this period remain in Calendar.</p></div>'}
+      <p class="calendar-upcoming-footnote">Recurring routines appear once at their next occurrence. Completing a focus session does not mark a task complete.</p>
+    </section>`;
+  }
   function renderUpcoming() {
     const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i));
-    const groups = days.map(date => ({ date, tasks: dailyTasks(date), events: eventsOn(date) })).filter(g => g.tasks.length || g.events.length);
+    const groups = days.map(date => ({ date, tasks: dailyTasks(date, false), events: eventsOn(date) })).filter(g => g.tasks.length || g.events.length);
     return `<div class="list-page"><section class="page-intro"><div class="eyebrow">LOOKING AHEAD</div><div class="page-header-row"><div><h1>Upcoming days</h1><p>See your tasks and events for the next two weeks.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section><div class="task-manage-row">${selectionAction()}</div>${selectionToolbar()}${groups.length ? groups.map(g => `<div class="group-header"><h2>${g.date === today() ? 'Today' : dateLabel(g.date)}</h2><span>${g.tasks.length} tasks · ${g.events.length} events</span></div>${g.events.length ? `<div class="card event-list upcoming-events">${g.events.map(eventRow).join('')}</div>` : ''}${g.tasks.length ? taskList(g.tasks, g.date) : ''}`).join('') : taskList([], state.selectedDate, 'There are no tasks or events in the next two weeks.')}</div>`;
   }
+
+  // Calendar surfaces intentional dated actions, not repeated untimed rituals.
+  // Recurring tasks stay visible in My Day and their Area without filling the month with dots.
+  const calendarTasks = date => dailyTasks(date, false).filter(t => t.repeat === 'none');
+  function calendarTimedTaskRow(t) {
+    return `<div class="event-row calendar-task-event"><span class="event-time">${formatTime(t.time)}</span><span class="event-mark task-mark"></span><span class="event-copy"><strong>${esc(t.title)}</strong><small>Scheduled task · ${esc(categories[t.category]?.name || 'Task')}</small></span><button class="edit-task" data-edit="${esc(t.id)}" aria-label="Edit task ${esc(t.title)}">${ico('edit')}</button></div>`;
+  }
   function renderCalendar() {
+    const intro = `<section class="page-intro"><div class="eyebrow">MAKE SPACE FOR LIFE</div><div class="page-header-row"><div><h1>Calendar</h1><p>Appointments, events, study sessions, and tasks—together.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section>`;
+    if (calendarMode === 'upcoming') return intro + calendarViewTabs() + calendarUpcomingPresentation();
     const first = parseDate(`${state.calendarMonth}-01`), daysInMonth = new Date(first.getFullYear(), first.getMonth()+1, 0).getDate();
     const offset = (first.getDay() + 6) % 7;
     const days = Array.from({length:42}, (_, i) => addDays(fmtDate(first), i-offset));
+
     const monthName = first.toLocaleDateString(undefined, {month:'long',year:'numeric'});
-    return `<section class="page-intro"><div class="eyebrow">MAKE SPACE FOR LIFE</div><div class="page-header-row"><div><h1>Calendar</h1><p>Appointments, events, study sessions, and tasks—together.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section>
-      <div class="calendar-layout"><section class="card calendar-card"><div class="calendar-header"><h2>${monthName}</h2><div><button data-calendar-today="1" class="outline-button">Today</button><button class="icon-button" data-month-shift="-1" aria-label="Previous month">${ico('chevron')}</button><button class="icon-button" data-month-shift="1" aria-label="Next month">${ico('chevron')}</button></div></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="calendar-weekday">${d}</span>`).join('')}${days.map(date => { const tasks = dailyTasks(date,false), events = eventsOn(date); return `<button class="calendar-day ${date.slice(0,7) !== state.calendarMonth ? 'outside' : ''} ${date === state.selectedDate ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${dateLabel(date)}, ${tasks.length} tasks and ${events.length} events" aria-pressed="${date === state.selectedDate}"><strong>${parseDate(date).getDate()}</strong><span class="calendar-dots">${events.length ? '<i class="event-dot"></i>' : ''}${tasks.length ? '<i class="task-dot"></i>' : ''}</span></button>`; }).join('')}</div><div class="calendar-legend"><span><i class="event-dot"></i> Event</span><span><i class="task-dot"></i> Task</span></div></section><aside class="card selected-day"><div class="eyebrow">SELECTED DAY</div><h2>${dateLabel(state.selectedDate)}</h2><div class="selected-day-actions"><button class="outline-button" data-add-event="1">+ Event</button><button class="outline-button" data-add="1">+ Task</button></div><h3>Events</h3>${eventsOn(state.selectedDate).length ? eventsOn(state.selectedDate).map(eventRow).join('') : '<p class="compact-info">Nothing scheduled yet.</p>'}<h3>Tasks</h3>${dailyTasks(state.selectedDate,false).length ? dailyTasks(state.selectedDate,false).map(t => `<div class="calendar-task"><span class="space-dot ${categories[t.category]?.color || 'purple'}"></span><span>${esc(t.title)}</span><small>${formatTime(t.time)}</small></div>`).join('') : '<p class="compact-info">No tasks on this date.</p>'}</aside></div>`;
+    const selectedEvents = eventsOn(state.selectedDate);
+    const selectedTasks = calendarTasks(state.selectedDate);
+    const scheduled = [...selectedEvents.map(item => ({kind:'event',item})), ...selectedTasks.filter(t => t.time).map(item => ({kind:'task',item}))]
+      .sort((a,b) => a.item.time.localeCompare(b.item.time));
+    const due = selectedTasks.filter(t => !t.time);
+    const selectedRituals = dailyTasks(state.selectedDate, false).some(t => t.repeat !== 'none');
+    const selectedPlan=approvedCompassPlan(state.selectedDate);
+    const planNeedsReview=!!selectedPlan && selectedPlan.sourceHash!==compassSourceHash(state.selectedDate);
+    // A saved Compass suggestion is NOT a timed calendar appointment. Keep it distinct.
+    const planIndicator=selectedPlan ? `<div class="calendar-plan-status" aria-label="Daily Compass plan status">
+      <strong>${planNeedsReview?'Day plan needs review':'Day plan saved'}</strong>
+      <small>${selectedPlan.sessions.length} suggested ${selectedPlan.sessions.length===1?'session':'sessions'} · Separate from fixed calendar appointments.</small>
+    </div>` : '';
+    const scheduleRows = scheduled.map(({kind,item}) => kind === 'event' ? eventRow(item) : calendarTimedTaskRow(item)).join('');
+    return `${intro}${calendarViewTabs()}
+      <div class="calendar-layout"><section class="card calendar-card"><div class="calendar-header"><h2>${monthName}</h2><div><button data-calendar-today="1" class="outline-button">Today</button><button class="icon-button" data-month-shift="-1" aria-label="Previous month">${ico('chevron')}</button><button class="icon-button" data-month-shift="1" aria-label="Next month">${ico('chevron')}</button></div></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="calendar-weekday">${d}</span>`).join('')}${days.map(date => { const tasks = calendarTasks(date), events = eventsOn(date); return `<button class="calendar-day ${date.slice(0,7) !== state.calendarMonth ? 'outside' : ''} ${date === state.selectedDate ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${dateLabel(date)}: ${events.length} events and ${tasks.length} one-time tasks" aria-pressed="${date === state.selectedDate}"><strong>${parseDate(date).getDate()}</strong><span class="calendar-dots">${events.length ? '<i class="event-dot"></i>' : ''}${tasks.length ? '<i class="task-dot"></i>' : ''}</span></button>`; }).join('')}</div><div class="calendar-legend"><span><i class="event-dot"></i> Events</span><span><i class="task-dot"></i> One-time tasks</span></div></section><aside class="card selected-day"><div class="eyebrow">SELECTED DAY</div><h2>${dateLabel(state.selectedDate)}</h2><div class="selected-day-actions"><button class="outline-button calendar-plan-link" data-calendar-plan="1">${priorityIdsForDate(state.selectedDate).length?'Review priorities →':'Choose priorities →'}</button><button class="outline-button" data-add-event="1">+ Event</button><button class="outline-button" data-add="1">+ Task</button></div>${planIndicator}<h3>Schedule</h3>${scheduled.length ? scheduleRows : '<p class="compact-info">No timed appointments or tasks.</p>'}<h3>To-dos due</h3>${due.length ? due.map(t => `<button class="calendar-task calendar-due-task" data-edit="${esc(t.id)}" aria-label="Edit task ${esc(t.title)}"><span class="space-dot ${esc(categories[t.category]?.color || 'purple')}"></span><span>${esc(t.title)}</span><small>Anytime ${isDone(t, state.selectedDate) ? '· Completed' : ''}</small></button>`).join('') : '<p class="compact-info">No one-time tasks due.</p>'}${selectedRituals ? '<p class="calendar-ritual-note">Daily and weekly rituals stay in <strong>My Day</strong>, keeping this calendar clear.</p>' : ''}</aside></div>`;
   }
   function renderTimetable() {
     const weekdays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -243,7 +583,15 @@
   function renderFocus() {
     const date = today(), total = state.focusLog.filter(s => s.date === date).reduce((n, s) => n + s.minutes, 0);
     const recent = [...state.focusLog].reverse().slice(0, 5);
-    return `<section class="page-intro"><div class="eyebrow">DEEP WORK, MADE SIMPLE</div><h1>Focus studio</h1><p>One thing at a time. Choose a task, set a timer, and give it your attention.</p></section><div class="focus-layout"><section class="timer-panel"><div class="eyebrow">YOUR FOCUS SPACE</div><div class="timer-ring" id="timer-ring"><div class="timer-ring-inner"><div id="timer-display" class="timer-display">25:00</div><div id="timer-state" class="timer-state">Ready to begin</div></div></div><div class="timer-presets">${[15,20,25,30,45,60].map(m => `<button class="timer-preset ${state.focus.duration === m * 60 ? 'selected' : ''}" data-timer-preset="${m}" ${state.focus.running ? 'disabled' : ''}>${m} min</button>`).join('')}</div><div class="timer-actions"><button class="primary-button" id="timer-toggle">${ico(state.focus.running ? 'pause' : 'play')} ${state.focus.running ? 'Pause' : 'Start focus'}</button><button class="outline-button" id="timer-reset">Reset</button></div><p class="compact-info">Sessions log after the full timer finishes. Keep this tab open while focusing.</p></section><aside class="card timer-context"><h3>Bring purpose to your session</h3><p>Whether you're preparing for an exam, practicing a language, or making progress on a project, a focused session is a real win.</p><label for="focus-task">Focus on</label><select id="focus-task"><option value="">An open work session</option>${dailyTasks(date, false).filter(t => !isDone(t, date)).map(t => `<option value="${esc(t.id)}" ${state.focus.linkedTaskId === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select><div class="group-header"><h2>Today's focus</h2><span>${hours(total)} logged</span></div><div class="session-list">${recent.length ? recent.map(s => `<div class="session-item"><span>${esc(s.date)} · ${esc(s.label || 'Focus session')}</span><strong>${hours(s.minutes)}</strong></div>`).join('') : '<p class="compact-info">Your completed sessions will appear here.</p>'}</div></aside></div>`;
+    return `<section class="page-intro"><div class="eyebrow">DEEP WORK, MADE SIMPLE</div><h1>Focus studio</h1><p>One thing at a time. Choose a task, set a timer, and give it your attention.</p></section><div class="focus-layout"><section class="timer-panel"><div class="eyebrow">YOUR FOCUS SPACE</div><div class="timer-ring" id="timer-ring"><div class="timer-ring-inner"><div id="timer-display" class="timer-display">25:00</div><div id="timer-state" class="timer-state">Ready to begin</div></div></div><div class="timer-presets">${[15,20,25,30,45,60].map(m => `<button class="timer-preset ${state.focus.duration === m * 60 ? 'selected' : ''}" data-timer-preset="${m}" ${state.focus.running ? 'disabled' : ''}>${m} min</button>`).join('')}</div><div class="timer-actions"><button class="primary-button" id="timer-toggle">${ico(state.focus.running ? 'pause' : 'play')} ${state.focus.running ? 'Pause' : 'Start focus'}</button><button class="outline-button" id="timer-reset">Reset</button></div><p class="compact-info">Sessions log after the full timer finishes. Keep this tab open while focusing.</p></section><aside class="card timer-context"><h3>Bring purpose to your session</h3><p>Whether you're preparing for an exam, practicing a language, or making progress on a project, a focused session is a real win.</p><label for="focus-task">Focus on</label><select id="focus-task"><option value="">An open work session</option>${(()=>{
+      const active=dailyTasks(date,false).filter(t=>!isDone(t,date));
+      const ids=priorityIdsForDate(date);
+      const picked=ids.map(id=>active.find(t=>t.id===id)).filter(Boolean);
+      const rest=active.filter(t=>!ids.includes(t.id));
+      const options=rows=>rows.map(t=>`<option value="${esc(t.id)}" ${state.focus.linkedTaskId===t.id?'selected':''}>${esc(t.title)}</option>`).join('');
+      return (picked.length?`<optgroup label="Your priorities">${options(picked)}</optgroup>`:'')+
+        (rest.length?`<optgroup label="Other unfinished tasks">${options(rest)}</optgroup>`:'');
+    })()}</select><div class="group-header"><h2>Today's focus</h2><span>${hours(total)} logged</span></div><div class="session-list">${recent.length ? recent.map(s => `<div class="session-item"><span>${esc(s.date)} · ${esc(s.label || 'Focus session')}</span><strong>${hours(s.minutes)}</strong></div>`).join('') : '<p class="compact-info">Your completed sessions will appear here.</p>'}</div></aside></div>`;
   }
   function renderResources() {
     const hasCyberInterest = state.tasks.some(t => t.category === 'cyber' || /cybersecurity|penetration test|web security/i.test(t.title));
@@ -296,20 +644,36 @@
     const id = state.activeArea, area = categories[id];
     if (!area) return `<div class="card task-empty"><strong>This area is no longer available.</strong><button data-view="workspace">View your workspace</button></div>`;
     const tasks = state.tasks.filter(t=>t.category===id).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||(a.time||'').localeCompare(b.time||''));
-    const completed = tasks.filter(t=>occurs(t,today())&&isDone(t,today())).length;
+    const todayDate = today();
+    const dueToday = tasks.filter(t=>occurs(t,todayDate));
+    // This counts today's due occurrences that are done; the current data model
+    // does not store completion timestamps for one-time tasks.
+    const completed = dueToday.filter(t=>isDone(t,todayDate)).length;
     const next = [];
-    for(let d=0;d<7;d++){const date=addDays(today(),d);for(const t of tasks)if(occurs(t,date))next.push({t,date});}
+    for(let d=0;d<7;d++){const date=addDays(todayDate,d);for(const t of tasks)if(occurs(t,date))next.push({t,date});}
     next.sort((a,b)=>a.date.localeCompare(b.date)||(a.t.time||'99:99').localeCompare(b.t.time||'99:99'));
+    const outstanding = next.filter(({t,date})=>!isDone(t,date));
+    const finished = next.length-outstanding.length;
+    const seenRoutines = new Set();
+    const comingUp = outstanding.filter(({t})=>{
+      if (t.repeat === 'none') return true;
+      if (seenRoutines.has(t.id)) return false;
+      seenRoutines.add(t.id);
+      return true;
+    }).slice(0,6);
     const ideas=ideasForArea(id);
     return `<div class="area-dashboard"><section class="card area-hero"><div class="area-heading"><span class="area-hero-icon ${esc(area.color)}">${ico('grid')}</span><div><div class="eyebrow">MY AREAS / YOUR FOCUS SPACE</div><h1>${esc(area.name)}</h1><p>${area.goal ? esc(area.goal) : 'Give this part of your life its own plans and progress. Add a goal to make this space more personal.'}</p></div></div><div class="area-hero-buttons"><button class="outline-button" data-edit-area="${esc(id)}">${ico('edit')} Customize</button><button class="outline-button" data-delete-area="${esc(id)}">${ico('trash')} Delete area</button><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} New task</button></div></section>
-      <div class="area-stats"><div class="card"><span>Total tasks</span><strong>${tasks.length}</strong><small>In this area</small></div><div class="card"><span>Completed today</span><strong>${completed}</strong><small>Keep up the momentum</small></div><div class="card"><span>Next 7 days</span><strong>${next.length}</strong><small>Planned sessions</small></div></div>
-      <div class="area-sections"><section class="card area-section"><div class="section-heading"><div><h2>Ideas to get started</h2><p>Small suggestions for ${esc(area.name)}. Nothing is added until you save it.</p></div></div><div class="area-ideas">${ideas.map((idea,i)=>`<button data-area-idea="${i}"><span>${ico('sparkles')}</span><strong>${esc(idea[0])}</strong>${ico('plus')}</button>`).join('')}</div></section><section class="card area-section"><div class="section-heading"><div><h2>Coming up</h2><p>What is already on your calendar in this area.</p></div></div>${next.length?`<div class="area-upcoming">${next.slice(0,6).map(({t,date})=>`<div><span>${dateLabel(date,{month:'short',day:'numeric'})}</span><strong>${esc(t.title)}</strong><small>${formatTime(t.time)}</small></div>`).join('')}</div>`:'<p class="compact-info">Nothing coming up yet. Use New task or a suggestion to begin.</p>'}</section></div>
-      <div class="section-heading area-task-heading"><div><h2>Tasks in ${esc(area.name)}</h2><span>${tasks.length} total · manage each task here</span></div><button class="subtle-button" data-add-area-task="${esc(id)}">+ Add task</button></div>${tasks.length?`<div class="card task-list">${tasks.map(t=>taskRow(t,t.repeat!=='none'&&t.dueDate<=today()?today():t.dueDate)).join('')}</div>`:`<div class="card area-empty"><p>No tasks in ${esc(area.name)} yet. Start with a small action.</p><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} Add your first task</button></div>`}</div>`;
+      <div class="area-stats"><div class="card"><span>Total tasks</span><strong>${tasks.length}</strong><small>Distinct tasks in this area</small></div><div class="card"><span>Done on today's list</span><strong>${completed}</strong><small>Of ${dueToday.length} due today</small></div><div class="card"><span>Next 7 days</span><strong>${outstanding.length}</strong><small>Not yet done · ${next.length} task occurrences, ${finished} done</small></div></div>
+      <div class="area-sections"><section class="card area-section"><div class="section-heading"><div><h2>Ideas to get started</h2><p>Small suggestions for ${esc(area.name)}. Nothing is added until you save it.</p></div></div><div class="area-ideas">${ideas.map((idea,i)=>`<button data-area-idea="${i}"><span>${ico('sparkles')}</span><strong>${esc(idea[0])}</strong>${ico('plus')}</button>`).join('')}</div></section><section class="card area-section"><div class="section-heading"><div><h2>Coming up</h2><p>Unfinished tasks due in this area over the next 7 days. Calendar events are not included.</p></div></div>${comingUp.length?`<div class="area-upcoming">${comingUp.map(({t,date})=>`<div><span>${dateLabel(date,{month:'short',day:'numeric'})}</span><strong>${esc(t.title)}${t.repeat!=='none' ? ` · ${esc(t.repeat)}` : ''}</strong><small>${formatTime(t.time)}</small></div>`).join('')}</div>`:'<p class="compact-info">No unfinished tasks due in this area over the next 7 days.</p>'}</section></div>
+      <div class="section-heading area-task-heading"><div><h2>Tasks in ${esc(area.name)}</h2><span>${tasks.length} total · manage each task here</span></div></div>${tasks.length?`<div class="card task-list">${tasks.map(t=>taskRow(t,t.repeat!=='none'&&t.dueDate<=today()?today():t.dueDate)).join('')}</div>`:`<div class="card area-empty"><p>No tasks in ${esc(area.name)} yet. Start with a small action.</p><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} Add your first task</button></div>`}</div>`;
   }
   function render() {
     const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'All tasks', timetable: 'Timetable', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', area:categories[state.activeArea]?.name || 'My area' };
-    $('#view-content').innerHTML = ({ today: renderToday, calendar: renderCalendar, upcoming: renderUpcoming, all: renderAll, timetable: renderTimetable, focus: renderFocus, resources: renderResources, workspace: renderWorkspace, area:renderAreaDashboard }[state.view] || renderToday)();
+    $('#view-content').innerHTML = recoveryBanner() + ({ today: renderToday, calendar: renderCalendar, upcoming: renderUpcoming, all: renderAll, timetable: renderTimetable, focus: renderFocus, resources: renderResources, workspace: renderWorkspace, area:renderAreaDashboard }[state.view] || renderToday)();
     $('#breadcrumb-current').textContent = titles[state.view];
+    // Keep a quick-create action on My Day and All Tasks. Context-specific
+    // pages have their own purpose-driven primary controls (Add period, etc.).
+    $('#add-task-top').style.display = ['today','all'].includes(state.view) ? '' : 'none';
     document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === state.view));
     $('#spaces-nav').innerHTML = Object.entries(categories).map(([id, c]) => `<div class="space-item"><button data-category="${esc(id)}" class="${state.view==='area'&&state.activeArea===id?'selected':''}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span></button><button class="space-edit" data-edit-area="${esc(id)}" aria-label="Customize ${esc(c.name)}" title="Customize area">${ico('edit')}</button></div>`).join('');
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time';
@@ -444,12 +808,15 @@
     $('#area-move-target').innerHTML=others.map(([key,entry])=>`<option value="${esc(key)}">${esc(entry.name)}</option>`).join('');
   }
   let confirmationAction = null;
-  function requestConfirmation(title, message, buttonLabel, action) {
+  function requestConfirmation(title, message, buttonLabel, action, options = {}) {
     confirmationAction = action;
     $('#area-move-wrap').hidden = true;
     $('#confirm-title').textContent = title;
     $('#confirm-message').textContent = message;
     $('#confirm-proceed').textContent = buttonLabel;
+    $('#confirm-cancel').textContent = options.cancelLabel || 'Keep it';
+    $('#confirm-proceed').className = options.kind === 'warning' ? 'primary-button' : 'danger-button';
+    $('#confirmation-backdrop .confirm-symbol').hidden = options.kind === 'warning';
     $('#confirmation-backdrop').hidden = false;
     document.body.style.overflow = 'hidden';
     $('#confirm-cancel').focus();
@@ -457,6 +824,9 @@
   function closeConfirmation() {
     $('#confirmation-backdrop').hidden = true;
     confirmationAction = null;
+    $('#confirm-cancel').textContent = 'Keep it';
+    $('#confirm-proceed').className = 'danger-button';
+    $('#confirmation-backdrop .confirm-symbol').hidden = false;
     const anotherModalOpen = ['#modal-backdrop','#event-backdrop','#area-backdrop','#settings-backdrop','#timetable-backdrop'].some(selector => !$(selector).hidden);
     document.body.style.overflow = anotherModalOpen ? 'hidden' : '';
   }
@@ -488,18 +858,47 @@
   }
   function autoArrange() {
     const date = state.selectedDate;
-    const all = dailyTasks(date, false), untimed = all.filter(t => !t.time).sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]);
-    if (!untimed.length) return toast('All activities already have start times.');
-    const intervals = all.filter(t => t.time).map(t => [timeToMins(t.time), timeToMins(t.time) + Number(t.duration)]);
-    let cursor = 9 * 60, count = 0;
+    // Never alter recurring task templates: occurrence-specific planning belongs to Daily Compass.
+    const all = dailyTasks(date, false);
+    const untimed = all.filter(t => !t.time && t.repeat === 'none').sort((a, b) => (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1));
+    if (!untimed.length) return toast('No one-time unscheduled tasks to arrange. Recurring templates remain unchanged.');
+    const intervals = all.filter(t => DayframeDataSafety.validTime(t.time)).map(t => [timeToMins(t.time), timeToMins(t.time) + Number(t.duration)]);
+    for (const event of eventsOn(date)) intervals.push([timeToMins(event.time),timeToMins(event.time)+Number(event.duration)]);
+    for (const period of periodsOn(date)) intervals.push([timeToMins(period.time),timeToMins(period.time)+Number(period.duration)]);
+    let cursor = 9 * 60;
+    const proposal = [];
     for (const task of untimed) {
-      const length = Number(task.duration) || 30;
-      let slot = cursor;
-      while (slot + length <= 21 * 60 && intervals.some(([a,b]) => slot < b + 15 && slot + length + 15 > a)) slot += 15;
+      const length=Number(task.duration);
+      if (!Number.isFinite(length) || length < 5 || length > 240) continue;
+      let slot=cursor;
+      while (slot + length <= 21 * 60 && intervals.some(([a,b]) => slot < b + 15 && slot + length + 15 > a)) slot+=15;
       if (slot + length > 21 * 60) continue;
-      task.time = minsToTime(slot); intervals.push([slot, slot + length]); cursor = slot + length + 15; count++;
+      proposal.push({id:task.id, title:task.title,time:minsToTime(slot)});
+      intervals.push([slot,slot+length]); cursor=slot+length+15;
     }
-    save(); render(); toast(count ? `Assigned times to ${count} activit${count === 1 ? 'y' : 'ies'}.` : 'No free time slots found between 9 AM and 9 PM.');
+    if (!proposal.length) return toast('No open slots between 9 AM and 9 PM without crossing commitments.');
+    const preview=proposal.slice(0,5).map(p=>`${p.time}: ${p.title}`).join(' • ');
+    requestConfirmation('Review suggested times',
+      `${proposal.length} one-time task${proposal.length===1?'':'s'} will be scheduled around existing tasks, calendar events and timetable periods. Recurring tasks will not change. ${preview}${proposal.length>5?' …':''}. You can undo immediately afterward.`,
+      'Accept proposed times', () => {
+        const undo=[];
+        for (const entry of proposal) {
+          const t=state.tasks.find(t=>t.id===entry.id && t.repeat==='none' && !t.time);
+          if (t) { undo.push({id:t.id, before:t.time, after:entry.time}); t.time=entry.time; }
+        }
+        if (!undo.length) return;
+        if (!save()) return;
+        lastArrangeUndo=undo;render();toast(`Scheduled ${undo.length} task${undo.length===1?'':'s'}. Use Undo arrangement to revert.`);
+      });
+  }
+  function undoArrange() {
+    if (!lastArrangeUndo) return;
+    for (const entry of lastArrangeUndo) {
+      const t=state.tasks.find(t=>t.id===entry.id);
+      if (t && t.time===entry.after) t.time=entry.before;
+    }
+    if (!save()) return;
+    lastArrangeUndo=null;render();toast('Arrangement undone.');
   }
   function setView(view) {
     clearTaskSelection();
@@ -556,37 +955,32 @@
     }
   }
   function exportData() {
-    const payload = JSON.stringify({ format: 'dayframe-backup', version: 3, exportedAt: new Date().toISOString(), settings: state.settings, areas: categories, hiddenAreas:[...hiddenAreas], tasks: state.tasks, events: state.events, timetable: state.timetable, focusLog: state.focusLog }, null, 2);
+    if (!window.confirm('Your backup contains personal tasks, schedules and notes as readable JSON. Keep the downloaded file private. Continue?')) return;
+    const payload = JSON.stringify({ format: 'dayframe-backup', version: 5, exportedAt: new Date().toISOString(), settings: state.settings, areas: categories, hiddenAreas:[...hiddenAreas], tasks: state.tasks, events: state.events, timetable: state.timetable, focusLog: state.focusLog, plans: state.plans, priorities: state.priorities }, null, 2);
     const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' })); link.download = `dayframe-backup-${today()}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); toast('Backup downloaded.');
   }
   async function importData(file) {
     if (!file) return;
     try {
-      if (file.size > 5_000_000) throw Error('The file is too large.');
-      const data = JSON.parse(await file.text());
-      if (data.format !== 'dayframe-backup' || ![1,2,3].includes(data.version) || !Array.isArray(data.tasks) || data.tasks.length > 10000) throw Error('This is not a valid Dayframe backup.');
-      const importedHidden = new Set((Array.isArray(data.hiddenAreas) ? data.hiddenAreas : []).filter(id=>Object.hasOwn(defaultAreas,id)));
-      const loaded = Object.fromEntries(Object.entries(defaultAreas).filter(([id])=>!importedHidden.has(id)));
-      if (data.areas && typeof data.areas === 'object' && !Array.isArray(data.areas)) for (const [id, area] of Object.entries(data.areas)) if (!importedHidden.has(id) && /^[a-z0-9-]{1,70}$/.test(id) && area && typeof area.name === 'string' && area.name.length <= 32 && ['purple','orange','blue','green'].includes(area.color)) loaded[id] = {...area,goal:String(area.goal || '').slice(0,240)};
-      if (data.tasks.some(t => t?.category === 'cyber')) loaded.cyber = { name: 'Cybersecurity', color: 'purple' };
-      if (!Object.keys(loaded).length || !data.tasks.every(t => t && typeof t.id === 'string' && typeof t.title === 'string' && t.title.length <= 120 && loaded[t.category] && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDate))) throw Error('The backup contains invalid tasks or areas.');
-      if (data.events && (!Array.isArray(data.events) || data.events.length > 10000 || !data.events.every(e => e && typeof e.title === 'string' && e.title.length <= 120 && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && /^\d{2}:\d{2}$/.test(e.time)))) throw Error('The backup contains invalid events.');
-      if (data.timetable && (!Array.isArray(data.timetable) || data.timetable.length > 2000 || !data.timetable.every(p=>p && typeof p.id === 'string' && typeof p.subject === 'string' && p.subject.length <= 90 && Array.isArray(p.weekdays) && p.weekdays.length >= 1 && p.weekdays.every(n=>Number.isInteger(n) && n>=0 && n<=6) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(p.time || '') && Number.isInteger(Number(p.duration)) && Number(p.duration)>=15 && Number(p.duration)<=480))) throw Error('The backup contains invalid timetable periods.');
-      requestConfirmation('Replace your planner data?', 'This backup will overwrite the tasks, events, and settings currently in this browser. Export a backup first if you want to keep them.', 'Import backup', () => {
-        for (const id of Object.keys(categories)) if (!defaultAreas[id]) delete categories[id];
-        Object.assign(categories, loaded);
-        for (const id of Object.keys(categories)) if(!loaded[id])delete categories[id];
-        hiddenAreas.clear();for(const id of importedHidden)hiddenAreas.add(id);
-        state.tasks = data.tasks.map(t => ({ ...t, notes: String(t.notes || '').slice(0, 500), time: /^\d{2}:\d{2}$/.test(t.time || '') ? t.time : '', duration: Number(t.duration)>=5 && Number(t.duration)<=240 ? Number(t.duration) : 30, priority: priorityRank[t.priority] !== undefined ? t.priority : 'medium', repeat: ['daily','weekly'].includes(t.repeat) ? t.repeat : 'none', reminder: [-1,0,5,10,30].includes(Number(t.reminder)) ? Number(t.reminder) : -1, completedDates: Array.isArray(t.completedDates) ? t.completedDates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)) : [] }));
-        state.events = Array.isArray(data.events) ? data.events.map(e => ({ id:String(e.id || uid()), title:e.title.slice(0,120), date:e.date, time:e.time, duration:Math.min(720, Math.max(5,Number(e.duration)||60)), reminder:Number(e.reminder) || 0, location:String(e.location || '').slice(0,180) })) : [];
-        state.timetable = Array.isArray(data.timetable) ? data.timetable.map(p=>({id:String(p.id),subject:p.subject.slice(0,90),weekdays:[...new Set(p.weekdays)].sort((a,b)=>a-b),time:p.time,duration:Number(p.duration),location:String(p.location || '').slice(0,90),color:['purple','orange','blue','green'].includes(p.color)?p.color:'blue',showInDay:p.showInDay !== false})) : [];
-        state.settings = { name: String(data.settings?.name || '').slice(0, 40), clock: data.settings?.clock === '24' ? '24' : '12' };
-        state.focusLog = Array.isArray(data.focusLog) ? data.focusLog.filter(s => s && /^\d{4}-\d{2}-\d{2}$/.test(s.date) && Number.isFinite(s.minutes)).slice(-5000) : [];
-        state.activeArea=Object.keys(categories)[0];state.category='all';clearTaskSelection();
-        save(); closeSettings(); render(); toast('Your backup was imported.');
-      });
-    } catch (error) { toast(error.message || 'Could not read backup.'); }
-    $('#import-file').value = '';
+      if (file.size > 5_000_000) throw Error('The backup file is too large.');
+      const parsed=JSON.parse(await file.text());
+      const data=DayframeDataSafety.normalizeImport(parsed);
+      if (safeStore.issues.length) throw Error('Resolve the damaged browser data first. Download a raw recovery backup.');
+      requestConfirmation('Replace your planner data?',
+        `This import contains ${data.tasks.length} tasks, ${data.events.length} events and ${data.timetable.length} timetable periods. It will replace current planner data in this browser. Export a backup before accepting; a failed storage operation will be rolled back.`,
+        'Import backup', () => {
+          for (const key of Object.keys(categories)) delete categories[key];
+          Object.assign(categories,data.areas);
+          hiddenAreas.clear();for(const id of data.hiddenAreas)hiddenAreas.add(id);
+          state.tasks=data.tasks;state.events=data.events;state.timetable=data.timetable;
+          state.settings=data.settings;state.focusLog=data.focusLog;state.plans=data.plans;state.priorities=data.priorities;
+          lastPlanUndo=null;
+          state.activeArea=Object.keys(categories)[0];state.category='all';clearTaskSelection();
+          if (!save()) return;
+          closeSettings();render();toast('Your backup was imported.');
+        });
+    } catch(error) { toast(error.message || 'Could not read the backup.'); }
+    $('#import-file').value='';
   }
   document.addEventListener('click', (event) => {
     const t = event.target.closest('button, a[data-template]'); if (!t) return;
@@ -621,6 +1015,56 @@
         clearTaskSelection(); save(); render(); toast(`${ids.length} task${ids.length === 1 ? '' : 's'} deleted.`);
       }); return;
     }
+
+    if(t.dataset.compassAccept){acceptCompassPlan();return;}
+    if(t.dataset.compassUndo){undoCompassPlan();return;}
+    if(t.dataset.compassRemove){
+      requestConfirmation('Remove this saved day plan?',
+        'Your saved daily plan will be removed. Original tasks, events and recurring routines will remain unchanged.',
+        'Remove plan', removeCompassPlan);return;
+    }
+    if (t.dataset.compassOpen) { compassOpen=t.dataset.compassOpen==='yes';compassDraft=null;render();return; }
+    if (t.dataset.priorityRemove) {
+      const ids=priorityIdsForDate(state.selectedDate).filter(id=>id!==t.dataset.priorityRemove);
+      if(persistPriorityIds(state.selectedDate,ids)){
+        render();toast('Priority removed. Your task remains in the agenda.');
+        const next=[...document.querySelectorAll('[data-compass-choice]')]
+          .find(input=>input.dataset.compassChoice===t.dataset.priorityRemove);
+        (next || document.querySelector('[data-compass-open]'))?.focus({preventScroll:true});
+      }
+      return;
+    }
+    if (t.dataset.compassFind) { compassOpen=true;compassDraft=null;render();return; }
+    if (t.dataset.compassHide) { compassDirectionVisible=false;render();return; }
+    if (t.dataset.compassPreview || t.dataset.compassAdjust) {
+      if(t.dataset.compassAdjust && compassChosen.size>1) {
+        const tasks=[...compassChosen].map(id=>state.tasks.find(task=>task.id===id)).filter(Boolean);
+        const least=tasks.slice().sort((a,b)=>(priorityRank[b.priority]??1)-(priorityRank[a.priority]??1))[0];
+        if(least){
+          const reduced=[...compassChosen].filter(id=>id!==least.id);
+          if(!persistPriorityIds(state.selectedDate,reduced))return;
+          toast(`Removed “${least.title}” from today's priorities. The task remains in the agenda.`);
+        }
+      }
+      const now=new Date(), localNow=now.getHours()*60+now.getMinutes();
+      const requestedStart=DayframeCompass.toMin(compassWindow.start);
+      const start=state.selectedDate===today() && requestedStart!==null ?
+        DayframeCompass.fromMin(Math.min(1439,Math.max(requestedStart,Math.ceil(localNow/5)*5))) : compassWindow.start;
+      compassDraft=DayframeCompass.propose({date:state.selectedDate,tasks:state.tasks,events:state.events,timetable:state.timetable,
+        selectedIds:[...compassChosen],start,end:compassWindow.end,gap:10});
+      render();return;
+    }
+    if (t.dataset.compassFocus) {
+      const saved=approvedCompassPlan(state.selectedDate);
+      const fromDraft=!!compassDraft&&[...compassDraft.sessions,...(compassDraft.pinned||[])].some(p=>p.id===t.dataset.compassFocus);
+      const linked=state.tasks.find(task=>task.id===t.dataset.compassFocus);
+      const fromSaved=priorityIdsForDate(state.selectedDate).includes(t.dataset.compassFocus);
+      if(state.selectedDate!==today() || !linked || isDone(linked,today()) || (!fromDraft&&!fromSaved)) return;
+      state.focus.linkedTaskId=t.dataset.compassFocus;
+      setView('focus');toast('Your task is ready. Start focus when you are ready.');return;
+    }
+    if (t.dataset.calendarPlan) { compassOpen=true;setView('today');return; }
+    if (t.dataset.calendarMode) { calendarMode=t.dataset.calendarMode === 'upcoming' ? 'upcoming' : 'month';render();return; }
     if (t.dataset.view) { setView(t.dataset.view); return; }
     if (t.dataset.category) { if(!categories[t.dataset.category])return;clearTaskSelection();state.activeArea=t.dataset.category;state.category='all';state.view='area';closeMobile();render();return; }
     if (t.dataset.filter) { clearTaskSelection(); state.category = t.dataset.filter; render(); return; }
@@ -637,10 +1081,44 @@
     if (t.dataset.toggle) { toggleTask(t.dataset.toggle, t.dataset.date || today()); return; }
     if (t.dataset.template) { event.preventDefault(); addTemplate(t.dataset.template); return; }
     if (t.dataset.autoPlan) { autoArrange(); return; }
+    if (t.dataset.undoArrange) { undoArrange(); return; }
+    if (t.dataset.exportRecovery) { downloadRecovery(); return; }
+    if (t.dataset.resetInvalid) {
+      if (!rawRecoveryExported) return toast('Download raw recovery data before discarding damaged records.');
+      requestConfirmation('Discard unreadable saved records?', 'The damaged browser records will be permanently deleted. Your downloaded recovery JSON is the only remaining copy. No other records will be intentionally removed.', 'Discard damaged records', () => {
+        if (!safeStore.discardInvalid()) return toast('Could not discard damaged records. Please keep the recovery backup.');
+        location.reload();
+      });return;
+    }
     if (t.dataset.pickDate) { const pick = $('#date-picker-inline'); if (pick) { try { pick.showPicker(); } catch { pick.focus(); pick.click(); } } return; }
     if (t.dataset.timerPreset) { const n = Number(t.dataset.timerPreset); state.focus.duration = n * 60; state.focus.remaining = n * 60; render(); return; }
   });
   $('#view-content').addEventListener('change', (e) => {
+
+    if(e.target.matches('[data-compass-choice]')) {
+      const id=e.target.dataset.compassChoice;
+      const next=new Set(priorityIdsForDate(state.selectedDate));
+      if(e.target.checked) {
+        if(next.size>=3){e.target.checked=false;toast('Choose up to three priorities.');return;}
+        next.add(id);
+      } else next.delete(id);
+      if(!persistPriorityIds(state.selectedDate,[...next]))return;
+      compassDraft=null;render();
+      toast(e.target.checked ? 'Priority saved. Start working or find time when ready.' : 'Priority removed. The task is unchanged.');
+      // Replacing the UI must not strand keyboard users at the start of the page.
+      // Restore focus to the same task after a priority checkbox is toggled.
+      const matching=[...document.querySelectorAll('[data-compass-choice]')]
+        .find(input=>input.dataset.compassChoice===id);
+      const remove=[...document.querySelectorAll('[data-priority-remove]')]
+        .find(button=>button.dataset.priorityRemove===id);
+      (matching || remove)?.focus({preventScroll:true});
+      return;
+    }
+    if(e.target.id==='compass-from' || e.target.id==='compass-until') {
+      compassWindow[e.target.id==='compass-from'?'start':'end']=e.target.value;
+      compassDraft=null;render();return;
+    }
+
     if (e.target.id === 'date-picker-inline') { state.selectedDate = e.target.value || today(); render(); }
     if (e.target.id === 'focus-task') state.focus.linkedTaskId = e.target.value;
   });
@@ -664,7 +1142,8 @@
     const values = { title: title.slice(0, 120), category: f.category.value, priority: f.priority.value, dueDate: date, time: f.time.value, duration: Math.max(5, Math.min(240, Number(f.duration.value) || 30)), repeat: f.repeat.value, reminder:Number(f.reminder.value), notes: f.notes.value.trim().slice(0, 500) };
     if (old) Object.assign(old, values);
     else state.tasks.push({ id: uid(), ...values, completed: false, completedDates: [] });
-    save(); closeTask(); render(); toast(old ? 'Task updated.' : 'New task added.');
+    if (!save()) return; // Do not claim a saved task when browser storage rejected it.
+    closeTask(); render(); toast(old ? 'Task updated.' : 'New task added.');
   });
   $('#task-form').addEventListener('click', (e) => {
     if (e.target.closest('#delete-task')) {
@@ -682,7 +1161,8 @@
     const old=state.events.find(ev=>ev.id===f.id.value);
     if(old) Object.assign(old,values); else state.events.push({id:uid(),...values});
     state.selectedDate=date; state.calendarMonth=date.slice(0,7);
-    save(); closeEvent(); render(); toast(old?'Event updated.':'Event added to your calendar.');
+    if (!save()) return; // A failure banner is shown by save(); keep this form open.
+    closeEvent(); render(); toast(old?'Event updated.':'Event added to your calendar.');
   });
   $('#event-form').addEventListener('click', e=>{
     if(e.target.closest('#delete-event')) {
@@ -693,6 +1173,33 @@
       });
     }
   });
+  // Timetable validation is scoped to shared weekdays. Editing a period must
+  // never count that same record as its own duplicate or scheduling conflict.
+  function timetableConflicts(values, editingId) {
+    const normalized = value => String(value || '').trim().replace(/\s+/g,' ').toLowerCase();
+    const start = timeToMins(values.time), end = start + values.duration;
+    let duplicate = null, overlapping = null;
+    for (const item of state.timetable) {
+      if (item.id === editingId) continue;
+      const commonDays = values.weekdays.filter(day => item.weekdays.includes(day));
+      if (!commonDays.length) continue;
+      if (item.time === values.time && normalized(item.subject) === normalized(values.subject)) {
+        duplicate = {item, commonDays};
+        break;
+      }
+      const a = Math.max(start, timeToMins(item.time));
+      const b = Math.min(end, timeToMins(item.time) + Number(item.duration));
+      if (a < b && !overlapping) overlapping = {item, commonDays, start:a, end:b};
+    }
+    return {duplicate, overlapping};
+  }
+  function persistTimetablePeriod(values, editingId) {
+    const existing = state.timetable.find(period => period.id === editingId);
+    if (existing) Object.assign(existing, values);
+    else state.timetable.push({id:uid(),...values});
+    if (!save()) return; // Never claim a period was saved when browser storage failed.
+    closePeriod(); render(); toast(existing ? 'Timetable period updated.' : 'Period added to your timetable.');
+  }
   $('#timetable-form').addEventListener('submit', e=>{
     e.preventDefault();
     const form = e.currentTarget;
@@ -703,10 +1210,26 @@
     const duration = Number(form.elements.duration.value);
     if (!subject || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) || !Number.isInteger(duration) || duration < 15 || duration > 480) return;
     const values = {subject:subject.slice(0,90),weekdays,time,duration,location:form.elements.location.value.trim().slice(0,90),color:form.elements.color.value,showInDay:form.elements.showInDay.checked};
-    const existing = state.timetable.find(p => p.id === form.elements.id.value);
-    if(existing) Object.assign(existing,values);
-    else state.timetable.push({id:uid(),...values});
-    save(); closePeriod(); render(); toast(existing ? 'Timetable period updated.' : 'Period added to your timetable.');
+    const editingId = form.elements.id.value;
+    const {duplicate,overlapping} = timetableConflicts(values, editingId);
+    const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+    if (duplicate) {
+      const days = duplicate.commonDays.map(i=>dayNames[i]).join(', ');
+      // The user can correct the form or open the existing record for editing.
+      requestConfirmation('This period already exists',
+        `“${duplicate.item.subject}” is already scheduled for ${days} at ${formatTime(time)}. Edit the existing period instead of creating a duplicate.`,
+        'Edit existing period', () => openPeriod(duplicate.item.id), {kind:'warning',cancelLabel:'Change details'});
+      return;
+    }
+    if (overlapping) {
+      const days = overlapping.commonDays.map(i=>dayNames[i]).join(', ');
+      const interval = `${formatTime(minsToTime(overlapping.start))}–${formatTime(minsToTime(overlapping.end))}`;
+      requestConfirmation('Possible scheduling conflict',
+        `“${values.subject}” overlaps with “${overlapping.item.subject}” on ${days}, ${interval}. Check the time before choosing to keep both periods.`,
+        'Keep both', () => persistTimetablePeriod(values,editingId), {kind:'warning',cancelLabel:'Change time'});
+      return;
+    }
+    persistTimetablePeriod(values,editingId);
   });
   $('#delete-timetable').addEventListener('click',()=>{
     const id = $('#timetable-form').elements.id.value, period = state.timetable.find(p=>p.id===id);
@@ -778,5 +1301,6 @@
   });
   setInterval(checkReminders,30000);
   render();
+  appReady=true;
   checkReminders();
 })();

@@ -111,6 +111,7 @@ with sync_playwright() as pw:
     assert p.locator('[data-compass-choice="t1"]').is_checked()
     p.locator('[data-compass-choice="t3"]').check()
     p.locator('[data-compass-preview]').click()
+    print('DIAGNOSTIC browser JS errors:',errors,flush=True)
     print('DIAGNOSTIC proposed preview:',p.locator('.compass-proposal').count(),
           'body=',p.locator('.compass-card').inner_text()[-1300:],flush=True)
     assert p.get_by_text('Suggested day').count()>=1

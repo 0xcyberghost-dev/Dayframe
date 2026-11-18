@@ -440,9 +440,52 @@
       <div class="planning-note"><div class="mini-sparkle">${ico('sparkles')}</div><div><strong>Make progress, not a perfect checklist.</strong><p>Start with your highest-impact task, leave space between sessions, and protect the routines you care about.</p></div></div>
     </div>${rightRail(date, all)}</div>`;
   }
+  // Calendar's two presentations share the same stored task and event records.
+  // The month grid is the default; the second tab is a chronological briefing.
+  let calendarMode = 'month';
+  function calendarViewTabs() {
+    return `<div class="calendar-view-tabs" role="group" aria-label="Calendar views">
+      <button type="button" data-calendar-mode="month" aria-pressed="${calendarMode === 'month'}" class="${calendarMode === 'month' ? 'selected' : ''}">Calendar</button>
+      <button type="button" data-calendar-mode="upcoming" aria-pressed="${calendarMode === 'upcoming'}" class="${calendarMode === 'upcoming' ? 'selected' : ''}">Upcoming <span>· Next 14 Days</span></button>
+    </div>`;
+  }
+  function calendarUpcomingPresentation() {
+    const start = today();
+    const end = addDays(start, 13);
+    const seenRecurring = new Set();
+    const groups = Array.from({ length: 14 }, (_, i) => {
+      const date = addDays(start, i);
+      // Upcoming is a complete look-ahead, never filtered by unrelated task searches.
+      // Repeating routines are summarized at their next occurrence, not printed 14 times.
+      const tasks = dailyTasks(date, false).filter(task => {
+        if (task.repeat === 'none') return true;
+        if (seenRecurring.has(task.id)) return false;
+        seenRecurring.add(task.id);
+        return true;
+      });
+      return { date, events: eventsOn(date), tasks };
+    }).filter(group => group.events.length || group.tasks.length);
+    const rows = group => {
+      const items = [
+        ...group.events.map(event => ({ kind: 'event', item: event })),
+        ...group.tasks.map(task => ({ kind: 'task', item: task }))
+      ].sort((a,b) => (a.item.time || '99:99').localeCompare(b.item.time || '99:99'));
+      return items.map(({kind,item}) => {
+        if (kind === 'event') return `<div class="calendar-upcoming-row"><span class="upcoming-mark event"></span><div class="calendar-upcoming-copy"><strong>${esc(item.title)}</strong><small>Event · ${formatTime(item.time)}</small></div><button class="outline-button" data-edit-event="${esc(item.id)}" aria-label="Edit event ${esc(item.title)}">View</button></div>`;
+        const done = isDone(item, group.date);
+        const recurring = item.repeat !== 'none' ? ` · ${esc(item.repeat)} routine, next occurrence` : '';
+        return `<div class="calendar-upcoming-row"><span class="upcoming-mark task"></span><div class="calendar-upcoming-copy"><strong>${esc(item.title)}</strong><small>${item.time ? `Scheduled task · ${formatTime(item.time)}` : 'To-do due · Anytime'}${recurring} · ${done ? 'Completed' : 'Not completed'}</small></div><button class="outline-button" data-edit="${esc(item.id)}" aria-label="Edit task ${esc(item.title)}">View</button></div>`;
+      }).join('');
+    };
+    return `<section class="calendar-upcoming" aria-label="Upcoming activities over the next 14 days">
+      <div class="upcoming-intro"><div><div class="eyebrow">LOOKING AHEAD</div><h2>Upcoming · Next 14 Days</h2><p>${dateLabel(start,{month:'short',day:'numeric'})} – ${dateLabel(end,{month:'short',day:'numeric',year:'numeric'})} · Your upcoming tasks and events, all in one place.</p></div></div>
+      ${groups.length ? groups.map(group=>`<section class="card calendar-upcoming-day"><div class="calendar-upcoming-day-title"><h3>${group.date === start ? 'Today' : dateLabel(group.date,{weekday:'long',month:'short',day:'numeric'})}</h3><span>${group.tasks.length} ${group.tasks.length === 1 ? 'task' : 'tasks'} · ${group.events.length} ${group.events.length === 1 ? 'event' : 'events'}</span></div>${rows(group)}</section>`).join('') : '<div class="card calendar-upcoming-empty"><strong>A little breathing room.</strong><p>No tasks or events are due in the next 14 days. Activities outside this period remain in Calendar.</p></div>'}
+      <p class="calendar-upcoming-footnote">Recurring routines appear once at their next occurrence. Completing a focus session does not mark a task complete.</p>
+    </section>`;
+  }
   function renderUpcoming() {
     const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i));
-    const groups = days.map(date => ({ date, tasks: dailyTasks(date), events: eventsOn(date) })).filter(g => g.tasks.length || g.events.length);
+    const groups = days.map(date => ({ date, tasks: dailyTasks(date, false), events: eventsOn(date) })).filter(g => g.tasks.length || g.events.length);
     return `<div class="list-page"><section class="page-intro"><div class="eyebrow">LOOKING AHEAD</div><div class="page-header-row"><div><h1>Upcoming days</h1><p>See your tasks and events for the next two weeks.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section><div class="task-manage-row">${selectionAction()}</div>${selectionToolbar()}${groups.length ? groups.map(g => `<div class="group-header"><h2>${g.date === today() ? 'Today' : dateLabel(g.date)}</h2><span>${g.tasks.length} tasks · ${g.events.length} events</span></div>${g.events.length ? `<div class="card event-list upcoming-events">${g.events.map(eventRow).join('')}</div>` : ''}${g.tasks.length ? taskList(g.tasks, g.date) : ''}`).join('') : taskList([], state.selectedDate, 'There are no tasks or events in the next two weeks.')}</div>`;
   }
 
@@ -453,6 +496,8 @@
     return `<div class="event-row calendar-task-event"><span class="event-time">${formatTime(t.time)}</span><span class="event-mark task-mark"></span><span class="event-copy"><strong>${esc(t.title)}</strong><small>Scheduled task · ${esc(categories[t.category]?.name || 'Task')}</small></span><button class="edit-task" data-edit="${esc(t.id)}" aria-label="Edit task ${esc(t.title)}">${ico('edit')}</button></div>`;
   }
   function renderCalendar() {
+    const intro = `<section class="page-intro"><div class="eyebrow">MAKE SPACE FOR LIFE</div><div class="page-header-row"><div><h1>Calendar</h1><p>Appointments, events, study sessions, and tasks—together.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section>`;
+    if (calendarMode === 'upcoming') return intro + calendarViewTabs() + calendarUpcomingPresentation();
     const first = parseDate(`${state.calendarMonth}-01`), daysInMonth = new Date(first.getFullYear(), first.getMonth()+1, 0).getDate();
     const offset = (first.getDay() + 6) % 7;
     const days = Array.from({length:42}, (_, i) => addDays(fmtDate(first), i-offset));
@@ -472,7 +517,7 @@
       <small>${selectedPlan.sessions.length} suggested ${selectedPlan.sessions.length===1?'session':'sessions'} · Separate from fixed calendar appointments.</small>
     </div>` : '';
     const scheduleRows = scheduled.map(({kind,item}) => kind === 'event' ? eventRow(item) : calendarTimedTaskRow(item)).join('');
-    return `<section class="page-intro"><div class="eyebrow">MAKE SPACE FOR LIFE</div><div class="page-header-row"><div><h1>Calendar</h1><p>Appointments, events, study sessions, and tasks—together.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section>
+    return `${intro}${calendarViewTabs()}
       <div class="calendar-layout"><section class="card calendar-card"><div class="calendar-header"><h2>${monthName}</h2><div><button data-calendar-today="1" class="outline-button">Today</button><button class="icon-button" data-month-shift="-1" aria-label="Previous month">${ico('chevron')}</button><button class="icon-button" data-month-shift="1" aria-label="Next month">${ico('chevron')}</button></div></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="calendar-weekday">${d}</span>`).join('')}${days.map(date => { const tasks = calendarTasks(date), events = eventsOn(date); return `<button class="calendar-day ${date.slice(0,7) !== state.calendarMonth ? 'outside' : ''} ${date === state.selectedDate ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${dateLabel(date)}: ${events.length} events and ${tasks.length} one-time tasks" aria-pressed="${date === state.selectedDate}"><strong>${parseDate(date).getDate()}</strong><span class="calendar-dots">${events.length ? '<i class="event-dot"></i>' : ''}${tasks.length ? '<i class="task-dot"></i>' : ''}</span></button>`; }).join('')}</div><div class="calendar-legend"><span><i class="event-dot"></i> Events</span><span><i class="task-dot"></i> One-time tasks</span></div></section><aside class="card selected-day"><div class="eyebrow">SELECTED DAY</div><h2>${dateLabel(state.selectedDate)}</h2><div class="selected-day-actions"><button class="outline-button calendar-plan-link" data-calendar-plan="1">${selectedPlan?'View day plan →':'Choose priorities →'}</button><button class="outline-button" data-add-event="1">+ Event</button><button class="outline-button" data-add="1">+ Task</button></div>${planIndicator}<h3>Schedule</h3>${scheduled.length ? scheduleRows : '<p class="compact-info">No timed appointments or tasks.</p>'}<h3>To-dos due</h3>${due.length ? due.map(t => `<button class="calendar-task calendar-due-task" data-edit="${esc(t.id)}" aria-label="Edit task ${esc(t.title)}"><span class="space-dot ${esc(categories[t.category]?.color || 'purple')}"></span><span>${esc(t.title)}</span><small>Anytime ${isDone(t, state.selectedDate) ? '· Completed' : ''}</small></button>`).join('') : '<p class="compact-info">No one-time tasks due.</p>'}${selectedRituals ? '<p class="calendar-ritual-note">Daily and weekly rituals stay in <strong>My Day</strong>, keeping this calendar clear.</p>' : ''}</aside></div>`;
   }
   function renderTimetable() {
@@ -927,6 +972,7 @@
       setView('focus');toast('Your task is ready. Start focus when you are ready.');return;
     }
     if (t.dataset.calendarPlan) { compassOpen=true;setView('today');return; }
+    if (t.dataset.calendarMode) { calendarMode=t.dataset.calendarMode === 'upcoming' ? 'upcoming' : 'month';render();return; }
     if (t.dataset.view) { setView(t.dataset.view); return; }
     if (t.dataset.category) { if(!categories[t.dataset.category])return;clearTaskSelection();state.activeArea=t.dataset.category;state.category='all';state.view='area';closeMobile();render();return; }
     if (t.dataset.filter) { clearTaskSelection(); state.category = t.dataset.filter; render(); return; }
@@ -998,7 +1044,8 @@
     const values = { title: title.slice(0, 120), category: f.category.value, priority: f.priority.value, dueDate: date, time: f.time.value, duration: Math.max(5, Math.min(240, Number(f.duration.value) || 30)), repeat: f.repeat.value, reminder:Number(f.reminder.value), notes: f.notes.value.trim().slice(0, 500) };
     if (old) Object.assign(old, values);
     else state.tasks.push({ id: uid(), ...values, completed: false, completedDates: [] });
-    save(); closeTask(); render(); toast(old ? 'Task updated.' : 'New task added.');
+    if (!save()) return; // Do not claim a saved task when browser storage rejected it.
+    closeTask(); render(); toast(old ? 'Task updated.' : 'New task added.');
   });
   $('#task-form').addEventListener('click', (e) => {
     if (e.target.closest('#delete-task')) {
@@ -1016,7 +1063,8 @@
     const old=state.events.find(ev=>ev.id===f.id.value);
     if(old) Object.assign(old,values); else state.events.push({id:uid(),...values});
     state.selectedDate=date; state.calendarMonth=date.slice(0,7);
-    save(); closeEvent(); render(); toast(old?'Event updated.':'Event added to your calendar.');
+    if (!save()) return; // A failure banner is shown by save(); keep this form open.
+    closeEvent(); render(); toast(old?'Event updated.':'Event added to your calendar.');
   });
   $('#event-form').addEventListener('click', e=>{
     if(e.target.closest('#delete-event')) {

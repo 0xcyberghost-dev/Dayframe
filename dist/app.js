@@ -283,6 +283,28 @@
     return (hash>>>0).toString(16).padStart(8,'0');
   }
   function approvedCompassPlan(date) { return state.plans.find(p=>p.date===date) || null; }
+  // Priorities are saved at selection time, independently of optional time plans.
+  // Existing V2 approved plans provide a non-destructive fallback on upgrade.
+  function priorityIdsForDate(date) {
+    const saved=state.priorities.find(row=>row.date===date);
+    return saved ? [...saved.taskIds] : [...(approvedCompassPlan(date)?.priorityTaskIds || [])];
+  }
+  function persistPriorityIds(date, taskIds) {
+    const ids=[...new Set(taskIds)].filter(id=>state.tasks.some(t=>t.id===id && occurs(t,date))).slice(0,3);
+    const remaining=state.priorities.filter(row=>row.date!==date);
+    if (remaining.length>=730) {toast('The saved priority limit has been reached for this browser.');return false;}
+    state.priorities=[...remaining,{date,taskIds:ids,updatedAt:new Date().toISOString()}]
+      .sort((a,b)=>a.date.localeCompare(b.date));
+    if (!save()) {
+      compassChosen.clear();
+      for (const id of priorityIdsForDate(date)) compassChosen.add(id);
+      return false;
+    }
+    compassChosen.clear();
+    for(const id of ids)compassChosen.add(id);
+    lastPlanUndo=null;
+    return true;
+  }
   function acceptCompassPlan() {
     const draft=compassDraft,date=state.selectedDate;
     if (!draft || draft.date!==date || draft.error || draft.unplaced.length ||
@@ -320,11 +342,13 @@
   function renderDailyCompass(date) {
     if (compassDate !== date) {
       compassDate=date;compassChosen.clear();compassDraft=null;
-      for(const id of approvedCompassPlan(date)?.priorityTaskIds || []) compassChosen.add(id);
+      for(const id of priorityIdsForDate(date)) compassChosen.add(id);
     }
     const open=compassOpen;
     const approved=approvedCompassPlan(date);
-    const approvedFresh=!!approved && approved.sourceHash===compassSourceHash(date);
+    const samePriorities=!!approved && approved.priorityTaskIds.length===compassChosen.size &&
+      approved.priorityTaskIds.every(id=>compassChosen.has(id));
+    const approvedFresh=!!approved && approved.sourceHash===compassSourceHash(date) && samePriorities;
     const completedPriorities=approved ? approved.priorityTaskIds.filter(id=>{
       const task=state.tasks.find(t=>t.id===id);
       return task && occurs(task,date) && isDone(task,date);
@@ -338,33 +362,51 @@
         <span>${completedPriorities} of ${approved.priorityTaskIds.length} priorities completed</span></div>
       ${!approvedFresh?'<p class="compass-warn">Your schedule changed. Review this plan before following its times.</p>':
         savedSessionTask?`<small>${formatTime(savedSession.start)} · ${esc(savedSessionTask.title)} · Suggested session</small>`:''}
-      ${approvedFresh && nextPriority && date===today()? `<div class="compass-next-action">
-        <span>Up next: <strong>${esc(nextPriority.title)}</strong></span>
-        <button class="outline-button" data-compass-focus="${esc(nextPriority.id)}"
-          aria-label="Open Focus Studio for ${esc(nextPriority.title)}">Start focus →</button>
-      </div>`:approvedFresh && approved.priorityTaskIds.length>0 && completedPriorities===approved.priorityTaskIds.length?
-        '<p class="compass-done-note">Your approved priorities for this day are complete.</p>':''}
+      ${approvedFresh && approved.priorityTaskIds.length>0 && completedPriorities===approved.priorityTaskIds.length?
+        '<p class="compass-done-note">Your priorities for this day are complete.</p>':''}
     </div>` : '';
-    const basic=`<div class="compass-heading"><div><span class="eyebrow">DAILY COMPASS · EARLY PREVIEW</span>
-      <h2>Make today feel lighter.</h2><p>Choose a few priorities. Review an achievable plan before you start.</p></div>
-      <button class="${open ? 'outline-button' : 'primary-button'}" data-compass-open="${open?'no':'yes'}">${open?'Close':approved?'Review saved plan':'Plan my day'} ${open?'':'→'}</button></div>`;
+    const basic=`<div class="compass-heading"><div><span class="eyebrow">DAILY COMPASS</span>
+      <h2>What matters most on ${date===today()?'today':dateLabel(date,{month:'short',day:'numeric'})}?</h2>
+      <p>Choose up to three priorities. They are saved immediately; finding time is optional.</p></div>
+      <button class="${open ? 'outline-button' : 'primary-button'}" data-compass-open="${open?'no':'yes'}">${open?'Close':'Choose priorities →'}</button></div>`;
 
-    // Important work is visible on My Day without opening another planning screen.
-    // Selection is local until the user reviews and approves a plan.
+    // A priority is a deliberate choice, never inferred from what remains unfinished.
+    // Saved priority cards are visually distinct from the full daily agenda.
+    const savedIds=priorityIdsForDate(date);
+    const selectedTasks=savedIds.map(id=>state.tasks.find(t=>t.id===id))
+      .filter(t=>t && occurs(t,date));
     const candidates=dailyTasks(date,false).filter(t=>!isDone(t,date));
-    for(const id of [...compassChosen]) if(!candidates.some(t=>t.id===id))compassChosen.delete(id);
+    const cards=selectedTasks.map((t,index)=>{
+      const done=isDone(t,date);
+      const when=t.time ? `Scheduled ${formatTime(t.time)}` : 'Not scheduled';
+      return `<article class="compass-priority-card ${done?'done':''}">
+        <div class="compass-priority-top"><span class="compass-priority-number">${index+1}</span>
+          <div><strong>${esc(t.title)}</strong><small>${Number(t.duration)} minutes · ${when} · ${done?'Completed':'Not completed'}</small></div></div>
+        <div class="compass-priority-actions">
+          ${!done && date===today() ? `<button class="primary-button" data-compass-focus="${esc(t.id)}">Start working →</button>` : ''}
+          ${!done && !t.time ? '<button class="outline-button" data-compass-find="1">Find time</button>' : ''}
+          <button class="outline-button" data-priority-remove="${esc(t.id)}" aria-label="Remove ${esc(t.title)} from priorities">Remove priority</button>
+        </div></article>`;
+    }).join('');
+    const prioritySection=`<section class="compass-pinned" aria-label="Your selected priorities">
+      <div class="compass-quick-heading"><h3>My priorities for this day</h3><span>${selectedTasks.length} of 3 chosen</span></div>
+      ${cards ? `<div class="compass-priority-list">${cards}</div>` :
+        '<p class="compass-muted">You have not chosen a priority. Unfinished tasks are not automatically important.</p>'}
+      ${selectedTasks.length && selectedTasks.every(t=>isDone(t,date))?'<p class="compass-done-note">Your selected priorities are complete. You do not need to choose more.</p>':''}
+    </section>`;
     if (!open) {
-      const highlighted=[...candidates.filter(t=>compassChosen.has(t.id)),...candidates.filter(t=>!compassChosen.has(t.id))].slice(0,3);
-      const quick = candidates.length ? `<div class="compass-quick-priorities">
-        <div class="compass-quick-heading"><h3>Choose your priorities</h3><span>${compassChosen.size} of 3 selected</span></div>
-        <p class="compass-muted">Pick what matters most. You can review the schedule before saving anything.</p>
-        <div class="compass-quick-list">${highlighted.map(t=>`<label class="compass-choice compass-quick-choice">
-          <input type="checkbox" data-compass-choice="${esc(t.id)}" ${compassChosen.has(t.id)?'checked':''}>
+      const space=Math.max(0,3-selectedTasks.length);
+      const otherCandidates=candidates.filter(t=>!savedIds.includes(t.id)).slice(0,Math.min(space,3));
+      const quick=otherCandidates.length ? `<div class="compass-quick-priorities">
+        <div class="compass-quick-heading"><h3>Other activities you could prioritize</h3><span>Optional</span></div>
+        <p class="compass-muted">These are unfinished activities—not automatic priorities.</p>
+        <div class="compass-quick-list">${otherCandidates.map(t=>`<label class="compass-choice compass-quick-choice">
+          <input type="checkbox" data-compass-choice="${esc(t.id)}">
           <span><strong>${esc(t.title)}</strong><small>${t.time?formatTime(t.time):'Anytime'} · ${esc(categories[t.category]?.name || 'Personal')}</small></span>
         </label>`).join('')}</div>
-        ${candidates.length>3?'<p class="compass-muted">More tasks? Choose <strong>Plan my day</strong> to see the rest.</p>':''}
-      </div>` : '<div class="compass-quick-priorities"><p class="compass-muted">Add a task for this date to choose your priorities.</p></div>';
-      return `<section class="card compass-card" aria-label="Daily Compass">${basic}${collapsedSummary}${quick}</section>`;
+        ${candidates.length>otherCandidates.length?'<p class="compass-muted">Choose priorities to view all unfinished activities.</p>':''}
+      </div>` : '';
+      return `<section class="card compass-card" aria-label="Daily Compass">${basic}${prioritySection}${collapsedSummary}${quick}</section>`;
     }
     const actualTasks=[...compassChosen].map(id=>candidates.find(t=>t.id===id)).filter(Boolean);
     const commitments=DayframeCompass.fixedCommitments({date,tasks:state.tasks,events:state.events,timetable:state.timetable});

@@ -414,8 +414,12 @@
     const scheduledTaskCount=commitments.length-externalCommitments.length;
     const planned=compassDraft && compassDraft.date===date ? compassDraft : null;
 
-    const directionText = compassChosen.size ? `You've chosen ${compassChosen.size} important ${compassChosen.size === 1 ? 'task' : 'tasks'}. Start with one achievable step and protect your existing commitments.` : commitments.length ? `You already have ${commitments.length} timed ${commitments.length===1?'commitment':'commitments'} today. Choose a priority that fits around them.` : 'Choose one meaningful step and leave yourself room for the unexpected.';
-    const direction = compassDirectionVisible ? `<div class="compass-direction"><div><small>DAILY DIRECTION · OPTIONAL</small>
+    const directionNext=selectedTasks.find(t=>!isDone(t,date));
+    const directionText=directionNext ? directionNext.time
+      ? `${directionNext.title} is scheduled for ${formatTime(directionNext.time)}. Open Focus Studio when you're ready.`
+      : `${directionNext.title} needs ${Number(directionNext.duration)} minutes. Want Dayframe to find an available time?`
+      : selectedTasks.length ? 'Your selected priorities are complete. Other unfinished activities can stay in your agenda.' : '';
+    const direction = compassDirectionVisible && directionText ? `<div class="compass-direction"><div><small>DAILY DIRECTION · OPTIONAL</small>
       <p>${esc(directionText)}</p></div><button class="linkbtn" data-compass-hide="yes">Hide</button></div>` : '';
     const inputs=`<div class="compass-hours"><label>From <input id="compass-from" type="time" value="${esc(compassWindow.start)}" aria-label="Planning window start"></label>
       <label>Until <input id="compass-until" type="time" value="${esc(compassWindow.end)}" aria-label="Planning window end"></label>
@@ -561,7 +565,7 @@
     </div>` : '';
     const scheduleRows = scheduled.map(({kind,item}) => kind === 'event' ? eventRow(item) : calendarTimedTaskRow(item)).join('');
     return `${intro}${calendarViewTabs()}
-      <div class="calendar-layout"><section class="card calendar-card"><div class="calendar-header"><h2>${monthName}</h2><div><button data-calendar-today="1" class="outline-button">Today</button><button class="icon-button" data-month-shift="-1" aria-label="Previous month">${ico('chevron')}</button><button class="icon-button" data-month-shift="1" aria-label="Next month">${ico('chevron')}</button></div></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="calendar-weekday">${d}</span>`).join('')}${days.map(date => { const tasks = calendarTasks(date), events = eventsOn(date); return `<button class="calendar-day ${date.slice(0,7) !== state.calendarMonth ? 'outside' : ''} ${date === state.selectedDate ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${dateLabel(date)}: ${events.length} events and ${tasks.length} one-time tasks" aria-pressed="${date === state.selectedDate}"><strong>${parseDate(date).getDate()}</strong><span class="calendar-dots">${events.length ? '<i class="event-dot"></i>' : ''}${tasks.length ? '<i class="task-dot"></i>' : ''}</span></button>`; }).join('')}</div><div class="calendar-legend"><span><i class="event-dot"></i> Events</span><span><i class="task-dot"></i> One-time tasks</span></div></section><aside class="card selected-day"><div class="eyebrow">SELECTED DAY</div><h2>${dateLabel(state.selectedDate)}</h2><div class="selected-day-actions"><button class="outline-button calendar-plan-link" data-calendar-plan="1">${selectedPlan?'View day plan →':'Choose priorities →'}</button><button class="outline-button" data-add-event="1">+ Event</button><button class="outline-button" data-add="1">+ Task</button></div>${planIndicator}<h3>Schedule</h3>${scheduled.length ? scheduleRows : '<p class="compact-info">No timed appointments or tasks.</p>'}<h3>To-dos due</h3>${due.length ? due.map(t => `<button class="calendar-task calendar-due-task" data-edit="${esc(t.id)}" aria-label="Edit task ${esc(t.title)}"><span class="space-dot ${esc(categories[t.category]?.color || 'purple')}"></span><span>${esc(t.title)}</span><small>Anytime ${isDone(t, state.selectedDate) ? '· Completed' : ''}</small></button>`).join('') : '<p class="compact-info">No one-time tasks due.</p>'}${selectedRituals ? '<p class="calendar-ritual-note">Daily and weekly rituals stay in <strong>My Day</strong>, keeping this calendar clear.</p>' : ''}</aside></div>`;
+      <div class="calendar-layout"><section class="card calendar-card"><div class="calendar-header"><h2>${monthName}</h2><div><button data-calendar-today="1" class="outline-button">Today</button><button class="icon-button" data-month-shift="-1" aria-label="Previous month">${ico('chevron')}</button><button class="icon-button" data-month-shift="1" aria-label="Next month">${ico('chevron')}</button></div></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="calendar-weekday">${d}</span>`).join('')}${days.map(date => { const tasks = calendarTasks(date), events = eventsOn(date); return `<button class="calendar-day ${date.slice(0,7) !== state.calendarMonth ? 'outside' : ''} ${date === state.selectedDate ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${dateLabel(date)}: ${events.length} events and ${tasks.length} one-time tasks" aria-pressed="${date === state.selectedDate}"><strong>${parseDate(date).getDate()}</strong><span class="calendar-dots">${events.length ? '<i class="event-dot"></i>' : ''}${tasks.length ? '<i class="task-dot"></i>' : ''}</span></button>`; }).join('')}</div><div class="calendar-legend"><span><i class="event-dot"></i> Events</span><span><i class="task-dot"></i> One-time tasks</span></div></section><aside class="card selected-day"><div class="eyebrow">SELECTED DAY</div><h2>${dateLabel(state.selectedDate)}</h2><div class="selected-day-actions"><button class="outline-button calendar-plan-link" data-calendar-plan="1">${priorityIdsForDate(state.selectedDate).length?'Review priorities →':'Choose priorities →'}</button><button class="outline-button" data-add-event="1">+ Event</button><button class="outline-button" data-add="1">+ Task</button></div>${planIndicator}<h3>Schedule</h3>${scheduled.length ? scheduleRows : '<p class="compact-info">No timed appointments or tasks.</p>'}<h3>To-dos due</h3>${due.length ? due.map(t => `<button class="calendar-task calendar-due-task" data-edit="${esc(t.id)}" aria-label="Edit task ${esc(t.title)}"><span class="space-dot ${esc(categories[t.category]?.color || 'purple')}"></span><span>${esc(t.title)}</span><small>Anytime ${isDone(t, state.selectedDate) ? '· Completed' : ''}</small></button>`).join('') : '<p class="compact-info">No one-time tasks due.</p>'}${selectedRituals ? '<p class="calendar-ritual-note">Daily and weekly rituals stay in <strong>My Day</strong>, keeping this calendar clear.</p>' : ''}</aside></div>`;
   }
   function renderTimetable() {
     const weekdays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -579,7 +583,15 @@
   function renderFocus() {
     const date = today(), total = state.focusLog.filter(s => s.date === date).reduce((n, s) => n + s.minutes, 0);
     const recent = [...state.focusLog].reverse().slice(0, 5);
-    return `<section class="page-intro"><div class="eyebrow">DEEP WORK, MADE SIMPLE</div><h1>Focus studio</h1><p>One thing at a time. Choose a task, set a timer, and give it your attention.</p></section><div class="focus-layout"><section class="timer-panel"><div class="eyebrow">YOUR FOCUS SPACE</div><div class="timer-ring" id="timer-ring"><div class="timer-ring-inner"><div id="timer-display" class="timer-display">25:00</div><div id="timer-state" class="timer-state">Ready to begin</div></div></div><div class="timer-presets">${[15,20,25,30,45,60].map(m => `<button class="timer-preset ${state.focus.duration === m * 60 ? 'selected' : ''}" data-timer-preset="${m}" ${state.focus.running ? 'disabled' : ''}>${m} min</button>`).join('')}</div><div class="timer-actions"><button class="primary-button" id="timer-toggle">${ico(state.focus.running ? 'pause' : 'play')} ${state.focus.running ? 'Pause' : 'Start focus'}</button><button class="outline-button" id="timer-reset">Reset</button></div><p class="compact-info">Sessions log after the full timer finishes. Keep this tab open while focusing.</p></section><aside class="card timer-context"><h3>Bring purpose to your session</h3><p>Whether you're preparing for an exam, practicing a language, or making progress on a project, a focused session is a real win.</p><label for="focus-task">Focus on</label><select id="focus-task"><option value="">An open work session</option>${dailyTasks(date, false).filter(t => !isDone(t, date)).map(t => `<option value="${esc(t.id)}" ${state.focus.linkedTaskId === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select><div class="group-header"><h2>Today's focus</h2><span>${hours(total)} logged</span></div><div class="session-list">${recent.length ? recent.map(s => `<div class="session-item"><span>${esc(s.date)} · ${esc(s.label || 'Focus session')}</span><strong>${hours(s.minutes)}</strong></div>`).join('') : '<p class="compact-info">Your completed sessions will appear here.</p>'}</div></aside></div>`;
+    return `<section class="page-intro"><div class="eyebrow">DEEP WORK, MADE SIMPLE</div><h1>Focus studio</h1><p>One thing at a time. Choose a task, set a timer, and give it your attention.</p></section><div class="focus-layout"><section class="timer-panel"><div class="eyebrow">YOUR FOCUS SPACE</div><div class="timer-ring" id="timer-ring"><div class="timer-ring-inner"><div id="timer-display" class="timer-display">25:00</div><div id="timer-state" class="timer-state">Ready to begin</div></div></div><div class="timer-presets">${[15,20,25,30,45,60].map(m => `<button class="timer-preset ${state.focus.duration === m * 60 ? 'selected' : ''}" data-timer-preset="${m}" ${state.focus.running ? 'disabled' : ''}>${m} min</button>`).join('')}</div><div class="timer-actions"><button class="primary-button" id="timer-toggle">${ico(state.focus.running ? 'pause' : 'play')} ${state.focus.running ? 'Pause' : 'Start focus'}</button><button class="outline-button" id="timer-reset">Reset</button></div><p class="compact-info">Sessions log after the full timer finishes. Keep this tab open while focusing.</p></section><aside class="card timer-context"><h3>Bring purpose to your session</h3><p>Whether you're preparing for an exam, practicing a language, or making progress on a project, a focused session is a real win.</p><label for="focus-task">Focus on</label><select id="focus-task"><option value="">An open work session</option>${(()=>{
+      const active=dailyTasks(date,false).filter(t=>!isDone(t,date));
+      const ids=priorityIdsForDate(date);
+      const picked=ids.map(id=>active.find(t=>t.id===id)).filter(Boolean);
+      const rest=active.filter(t=>!ids.includes(t.id));
+      const options=rows=>rows.map(t=>`<option value="${esc(t.id)}" ${state.focus.linkedTaskId===t.id?'selected':''}>${esc(t.title)}</option>`).join('');
+      return (picked.length?`<optgroup label="Your priorities">${options(picked)}</optgroup>`:'')+
+        (rest.length?`<optgroup label="Other unfinished tasks">${options(rest)}</optgroup>`:'');
+    })()}</select><div class="group-header"><h2>Today's focus</h2><span>${hours(total)} logged</span></div><div class="session-list">${recent.length ? recent.map(s => `<div class="session-item"><span>${esc(s.date)} · ${esc(s.label || 'Focus session')}</span><strong>${hours(s.minutes)}</strong></div>`).join('') : '<p class="compact-info">Your completed sessions will appear here.</p>'}</div></aside></div>`;
   }
   function renderResources() {
     const hasCyberInterest = state.tasks.some(t => t.category === 'cyber' || /cybersecurity|penetration test|web security/i.test(t.title));
@@ -1012,12 +1024,22 @@
         'Remove plan', removeCompassPlan);return;
     }
     if (t.dataset.compassOpen) { compassOpen=t.dataset.compassOpen==='yes';compassDraft=null;render();return; }
+    if (t.dataset.priorityRemove) {
+      const ids=priorityIdsForDate(state.selectedDate).filter(id=>id!==t.dataset.priorityRemove);
+      if(persistPriorityIds(state.selectedDate,ids)){render();toast('Priority removed. Your task remains in the agenda.');}
+      return;
+    }
+    if (t.dataset.compassFind) { compassOpen=true;compassDraft=null;render();return; }
     if (t.dataset.compassHide) { compassDirectionVisible=false;render();return; }
     if (t.dataset.compassPreview || t.dataset.compassAdjust) {
       if(t.dataset.compassAdjust && compassChosen.size>1) {
         const tasks=[...compassChosen].map(id=>state.tasks.find(task=>task.id===id)).filter(Boolean);
         const least=tasks.slice().sort((a,b)=>(priorityRank[b.priority]??1)-(priorityRank[a.priority]??1))[0];
-        if(least){compassChosen.delete(least.id);toast(`Removed “${least.title}” from this preview only. The task is unchanged.`);}
+        if(least){
+          const reduced=[...compassChosen].filter(id=>id!==least.id);
+          if(!persistPriorityIds(state.selectedDate,reduced))return;
+          toast(`Removed “${least.title}” from today's priorities. The task remains in the agenda.`);
+        }
       }
       const now=new Date(), localNow=now.getHours()*60+now.getMinutes();
       const requestedStart=DayframeCompass.toMin(compassWindow.start);
@@ -1030,9 +1052,9 @@
     if (t.dataset.compassFocus) {
       const saved=approvedCompassPlan(state.selectedDate);
       const fromDraft=!!compassDraft&&[...compassDraft.sessions,...(compassDraft.pinned||[])].some(p=>p.id===t.dataset.compassFocus);
-      const fromSaved=!!saved && saved.sourceHash===compassSourceHash(state.selectedDate) &&
-        (saved.priorityTaskIds||[]).includes(t.dataset.compassFocus);
-      if(state.selectedDate!==today() || (!fromDraft&&!fromSaved)) return;
+      const linked=state.tasks.find(task=>task.id===t.dataset.compassFocus);
+      const fromSaved=priorityIdsForDate(state.selectedDate).includes(t.dataset.compassFocus);
+      if(state.selectedDate!==today() || !linked || isDone(linked,today()) || (!fromDraft&&!fromSaved)) return;
       state.focus.linkedTaskId=t.dataset.compassFocus;
       setView('focus');toast('Your task is ready. Start focus when you are ready.');return;
     }
@@ -1070,11 +1092,14 @@
 
     if(e.target.matches('[data-compass-choice]')) {
       const id=e.target.dataset.compassChoice;
+      const next=new Set(priorityIdsForDate(state.selectedDate));
       if(e.target.checked) {
-        if(compassChosen.size>=3){e.target.checked=false;toast('Choose up to three priorities.');return;}
-        compassChosen.add(id);
-      } else compassChosen.delete(id);
+        if(next.size>=3){e.target.checked=false;toast('Choose up to three priorities.');return;}
+        next.add(id);
+      } else next.delete(id);
+      if(!persistPriorityIds(state.selectedDate,[...next]))return;
       compassDraft=null;render();
+      toast(e.target.checked ? 'Priority saved. Start working or find time when ready.' : 'Priority removed. The task is unchanged.');
       // Replacing the UI must not strand keyboard users at the start of the page.
       // Restore focus to the same task after a priority checkbox is toggled.
       [...document.querySelectorAll('[data-compass-choice]')]

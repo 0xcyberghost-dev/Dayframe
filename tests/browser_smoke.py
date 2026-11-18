@@ -110,10 +110,9 @@ with sync_playwright() as pw:
     p.locator('[data-compass-open="yes"]').click()
     assert p.locator('[data-compass-choice="t1"]').is_checked()
     p.locator('[data-compass-choice="t3"]').check()
+    # The test's planning window must remain usable even when CI runs after 18:00.
+    p.locator('#compass-until').fill('23:55')
     p.locator('[data-compass-preview]').click()
-    print('DIAGNOSTIC browser JS errors:',errors,flush=True)
-    print('DIAGNOSTIC proposed preview:',p.locator('.compass-proposal').count(),
-          'body=',p.locator('.compass-card').inner_text()[-1300:],flush=True)
     assert p.get_by_text('Suggested day').count()>=1
     assert p.locator('.compass-pinned [data-compass-focus="t1"]').count()==1
     assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==before_tasks
@@ -148,6 +147,7 @@ with sync_playwright() as pw:
     p.locator('[data-compass-open="yes"]').click()
     assert p.locator('[data-compass-choice="scheduled-1"]').count()==1
     p.locator('[data-compass-choice="scheduled-1"]').check()
+    p.locator('#compass-until').fill('23:55')
     p.locator('[data-compass-preview]').click()
     assert p.locator('.compass-already-set').count()==1
     assert p.evaluate("localStorage.getItem('dayframe.tasks.v1')")==original
@@ -260,6 +260,7 @@ with sync_playwright() as pw:
     ctx,p=page({'dayframe.tasks.v1':json.dumps([pinned_today])})
     p.locator('[data-compass-open="yes"]').click()
     p.locator('[data-compass-choice="focus-once"]').check()
+    p.locator('#compass-until').fill('23:55')
     p.locator('[data-compass-preview="yes"]').click()
     assert p.locator('[data-compass-accept="1"]').count()==1
     p.locator('[data-compass-accept="1"]').click()

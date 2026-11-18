@@ -355,5 +355,48 @@ with sync_playwright() as pw:
         assert not errors,errors
         print('PASS rejected storage write never reports successful '+kind+' creation')
         ctx.close()
+    # Timetable safety: exact same subject/day/start is blocked even if duration
+    # differs, editing itself is allowed, and other subjects may overlap only
+    # after an explicit warning and opt-in.
+    period={'id':'demo-french','subject':'French','weekdays':[0],
+            'time':'09:00','duration':60,'location':'','color':'blue','showInDay':True}
+    ctx,p=page({'dayframe.timetable.v1':json.dumps([period])})
+    p.locator('#primary-nav [data-view="timetable"]').click()
+    assert p.locator('.class-period').count()==1
+    def enter_period(subject,time,duration=60):
+        p.locator('[data-add-period="1"]').first.click()
+        form=p.locator('#timetable-form')
+        form.locator('[name="subject"]').fill(subject)
+        form.locator('input[name="weekday"]').uncheck() if False else None
+        for box in form.locator('input[name="weekday"]').all():
+            if box.is_checked():box.uncheck()
+        form.locator('input[name="weekday"][value="0"]').check()
+        form.locator('[name="time"]').fill(time)
+        form.locator('[name="duration"]').fill(str(duration))
+        form.locator('button[type="submit"]').click()
+    enter_period(' french  ','09:00',30)
+    assert p.locator('#confirm-title').inner_text()=='This period already exists'
+    assert p.locator('#timetable-backdrop').is_visible()
+    assert p.locator('#confirm-proceed').inner_text()=='Edit existing period'
+    assert len(p.evaluate("JSON.parse(localStorage.getItem('dayframe.timetable.v1'))"))==1
+    p.locator('#confirm-proceed').click()
+    assert p.locator('#timetable-form [name="subject"]').input_value()=='French'
+    p.locator('#timetable-form button[type="submit"]').click()
+    assert p.locator('#confirmation-backdrop').is_hidden()
+    assert len(p.evaluate("JSON.parse(localStorage.getItem('dayframe.timetable.v1'))"))==1
+    enter_period('Mathematics','09:30',60)
+    assert p.locator('#confirm-title').inner_text()=='Possible scheduling conflict'
+    assert 'French' in p.locator('#confirm-message').inner_text()
+    assert p.locator('#confirm-cancel').inner_text()=='Change time'
+    assert len(p.evaluate("JSON.parse(localStorage.getItem('dayframe.timetable.v1'))"))==1
+    p.locator('#confirm-cancel').click()
+    assert p.locator('#timetable-backdrop').is_visible()
+    p.locator('#timetable-form button[type="submit"]').click()
+    p.locator('#confirm-proceed').click()
+    assert len(p.evaluate("JSON.parse(localStorage.getItem('dayframe.timetable.v1'))"))==2
+    assert p.locator('.class-period').count()==2
+    assert not errors,errors
+    print('PASS timetable exact duplicate prevention, edit exemption, overlap caution and keep-both')
+    ctx.close()
     browser.close()
 print('ALL DOM SMOKE CHECKS PASSED (test storage, not live deployment)')

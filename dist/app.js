@@ -948,7 +948,12 @@
         if(compassChosen.size>=3){e.target.checked=false;toast('Choose up to three priorities.');return;}
         compassChosen.add(id);
       } else compassChosen.delete(id);
-      compassDraft=null;render();return;
+      compassDraft=null;render();
+      // Replacing the UI must not strand keyboard users at the start of the page.
+      // Restore focus to the same task after a priority checkbox is toggled.
+      [...document.querySelectorAll('[data-compass-choice]')]
+        .find(input=>input.dataset.compassChoice===id)?.focus({preventScroll:true});
+      return;
     }
     if(e.target.id==='compass-from' || e.target.id==='compass-until') {
       compassWindow[e.target.id==='compass-from'?'start':'end']=e.target.value;

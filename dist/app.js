@@ -1026,7 +1026,12 @@
     if (t.dataset.compassOpen) { compassOpen=t.dataset.compassOpen==='yes';compassDraft=null;render();return; }
     if (t.dataset.priorityRemove) {
       const ids=priorityIdsForDate(state.selectedDate).filter(id=>id!==t.dataset.priorityRemove);
-      if(persistPriorityIds(state.selectedDate,ids)){render();toast('Priority removed. Your task remains in the agenda.');}
+      if(persistPriorityIds(state.selectedDate,ids)){
+        render();toast('Priority removed. Your task remains in the agenda.');
+        const next=[...document.querySelectorAll('[data-compass-choice]')]
+          .find(input=>input.dataset.compassChoice===t.dataset.priorityRemove);
+        (next || document.querySelector('[data-compass-open]'))?.focus({preventScroll:true});
+      }
       return;
     }
     if (t.dataset.compassFind) { compassOpen=true;compassDraft=null;render();return; }
@@ -1102,8 +1107,11 @@
       toast(e.target.checked ? 'Priority saved. Start working or find time when ready.' : 'Priority removed. The task is unchanged.');
       // Replacing the UI must not strand keyboard users at the start of the page.
       // Restore focus to the same task after a priority checkbox is toggled.
-      [...document.querySelectorAll('[data-compass-choice]')]
-        .find(input=>input.dataset.compassChoice===id)?.focus({preventScroll:true});
+      const matching=[...document.querySelectorAll('[data-compass-choice]')]
+        .find(input=>input.dataset.compassChoice===id);
+      const remove=[...document.querySelectorAll('[data-priority-remove]')]
+        .find(button=>button.dataset.priorityRemove===id);
+      (matching || remove)?.focus({preventScroll:true});
       return;
     }
     if(e.target.id==='compass-from' || e.target.id==='compass-until') {

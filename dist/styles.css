@@ -141,3 +141,9 @@
 .compass-next-action .outline-button:focus-visible{outline:3px solid #675bea;outline-offset:2px}
 .compass-done-note{font-size:11px;color:#37775a;margin:9px 0 0;line-height:1.5}
 @media(max-width:510px){.compass-next-action .outline-button{width:100%}}
+
+
+/* Calendar acknowledges an approved Compass plan without disguising suggested slots as events. */
+.calendar-plan-status{margin:12px 0 10px;padding:10px 12px;border-radius:10px;background:#f6f4ff;border:1px solid #e3dfff}
+.calendar-plan-status strong{display:block;font:800 11px 'Manrope',sans-serif;color:#5046ad;line-height:1.5}
+.calendar-plan-status small{display:block;margin-top:3px;font-size:10px;line-height:1.6;color:#74718d}

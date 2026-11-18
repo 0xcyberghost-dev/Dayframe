@@ -44,11 +44,11 @@
     return result.sort((a,b)=>a.start-b.start || a.end-b.end);
   }
   function propose({date,tasks=[],events=[],timetable=[],selectedIds=[],start='09:00',end='18:00',gap=10}={}) {
-    if (!validDate(date)) return {error:'Choose a valid calendar date.',sessions:[],unplaced:[],commitments:[],availableMinutes:0,selectedMinutes:0};
+    if (!validDate(date)) return {date,error:'Choose a valid calendar date.',sessions:[],unplaced:[],commitments:[],availableMinutes:0,selectedMinutes:0};
     const dayStart=toMin(start),dayEnd=toMin(end);
     if (dayStart===null || dayEnd===null || dayEnd<=dayStart || dayEnd-dayStart>900)
-      return {error:'Choose a planning window between 15 minutes and 15 hours.',sessions:[],unplaced:[],commitments:[],availableMinutes:0,selectedMinutes:0};
-    if (dayEnd-dayStart<15) return {error:'Your planning window must be at least 15 minutes.',sessions:[],unplaced:[],commitments:[],availableMinutes:0,selectedMinutes:0};
+      return {date,error:'Choose a planning window between 15 minutes and 15 hours.',sessions:[],unplaced:[],commitments:[],availableMinutes:0,selectedMinutes:0};
+    if (dayEnd-dayStart<15) return {date,error:'Your planning window must be at least 15 minutes.',sessions:[],unplaced:[],commitments:[],availableMinutes:0,selectedMinutes:0};
     gap=Number.isInteger(gap)?Math.min(60,Math.max(0,gap)):10;
     const commitments=fixedCommitments({date,tasks,events,timetable});
     const blocked=commitments.map(({start,end})=>({start,end}));

@@ -224,6 +224,20 @@ with sync_playwright() as pw:
     assert p.locator('.compass-saved-peek').count()==1
     assert p.locator('.compass-saved-peek').get_by_text('0 of 1 priorities completed').count()==1
     assert p.get_by_role('button',name='Review saved plan',exact=False).count()==1
+    # Calendar should acknowledge the approved plan, but its suggested times
+    # must never masquerade as fixed events or create extra month-grid dots.
+    p.locator('[data-view="calendar"]').first.click()
+    assert p.locator('.selected-day .calendar-plan-status').count()==1
+    assert p.locator('.selected-day .calendar-plan-status').get_by_text('Day plan saved').count()==1
+    assert p.locator('.selected-day .calendar-plan-status').get_by_text('1 suggested session',exact=False).count()==1
+    assert p.locator('.selected-day .event-row').count()==1
+    assert p.locator('.selected-day .calendar-plan-link').get_by_text('View day plan',exact=False).count()==1
+    p.set_viewport_size({'width':390,'height':844})
+    assert p.evaluate('document.documentElement.scrollWidth<=window.innerWidth+5')
+    p.locator('.selected-day [data-calendar-plan="1"]').click()
+    assert p.locator('.compass-saved').count()==1
+    p.locator('[data-compass-open="no"]').click()
+    assert p.locator('.compass-saved-peek').count()==1
     # Completing the priority changes progress; it is NOT a schedule conflict.
     p.locator('[data-toggle="t1"]').click()
     assert p.locator('.compass-saved-peek').get_by_text('1 of 1 priorities completed').count()==1

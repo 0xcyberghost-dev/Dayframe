@@ -398,5 +398,32 @@ with sync_playwright() as pw:
     assert not errors,errors
     print('PASS timetable exact duplicate prevention, edit exemption, overlap caution and keep-both')
     ctx.close()
+    # Area counts are distinct tasks vs due occurrences; the Coming up panel
+    # shows unfinished tasks, avoids repeated rituals and never implies events.
+    day=_today_date.today().isoformat()
+    area_ritual={**task,'id':'area-daily','title':'Daily activity','category':'wellness','dueDate':day,
+                 'repeat':'daily','completed':False,'completedDates':[]}
+    area_todo={**task,'id':'area-todo','title':'One-time activity','category':'wellness','dueDate':day,
+               'repeat':'none','completed':False}
+    area_done={**task,'id':'area-done','title':'Already finished','category':'wellness','dueDate':day,
+               'repeat':'none','completed':True}
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([area_ritual,area_todo,area_done])})
+    p.locator('#spaces-nav [data-category="wellness"]').click()
+    stats=p.locator('.area-stats')
+    assert stats.get_by_text('Total tasks').count()==1
+    assert stats.get_by_text('Done on today\'s list').count()==1
+    assert stats.get_by_text('Of 3 due today').count()==1
+    assert stats.get_by_text('Not yet done · 9 task occurrences, 1 done').count()==1
+    coming=p.locator('.area-upcoming')
+    assert coming.get_by_text('Daily activity',exact=False).count()==1
+    assert coming.get_by_text('One-time activity').count()==1
+    assert coming.get_by_text('Already finished').count()==0
+    assert p.locator('.area-section').get_by_text('Calendar events are not included.',exact=False).count()==1
+    assert p.locator('.area-hero [data-add-area-task]').count()==1
+    assert p.locator('.area-task-heading [data-add-area-task]').count()==0
+    assert p.locator('#add-task-top').is_hidden()
+    assert not errors,errors
+    print('PASS Area distinct-task and outstanding-occurrence stats, recurring summary and CTA clarity')
+    ctx.close()
     browser.close()
 print('ALL DOM SMOKE CHECKS PASSED (test storage, not live deployment)')

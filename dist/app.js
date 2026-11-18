@@ -589,20 +589,36 @@
     const id = state.activeArea, area = categories[id];
     if (!area) return `<div class="card task-empty"><strong>This area is no longer available.</strong><button data-view="workspace">View your workspace</button></div>`;
     const tasks = state.tasks.filter(t=>t.category===id).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||(a.time||'').localeCompare(b.time||''));
-    const completed = tasks.filter(t=>occurs(t,today())&&isDone(t,today())).length;
+    const todayDate = today();
+    const dueToday = tasks.filter(t=>occurs(t,todayDate));
+    // This counts today's due occurrences that are done; the current data model
+    // does not store completion timestamps for one-time tasks.
+    const completed = dueToday.filter(t=>isDone(t,todayDate)).length;
     const next = [];
-    for(let d=0;d<7;d++){const date=addDays(today(),d);for(const t of tasks)if(occurs(t,date))next.push({t,date});}
+    for(let d=0;d<7;d++){const date=addDays(todayDate,d);for(const t of tasks)if(occurs(t,date))next.push({t,date});}
     next.sort((a,b)=>a.date.localeCompare(b.date)||(a.t.time||'99:99').localeCompare(b.t.time||'99:99'));
+    const outstanding = next.filter(({t,date})=>!isDone(t,date));
+    const finished = next.length-outstanding.length;
+    const seenRoutines = new Set();
+    const comingUp = outstanding.filter(({t})=>{
+      if (t.repeat === 'none') return true;
+      if (seenRoutines.has(t.id)) return false;
+      seenRoutines.add(t.id);
+      return true;
+    }).slice(0,6);
     const ideas=ideasForArea(id);
     return `<div class="area-dashboard"><section class="card area-hero"><div class="area-heading"><span class="area-hero-icon ${esc(area.color)}">${ico('grid')}</span><div><div class="eyebrow">MY AREAS / YOUR FOCUS SPACE</div><h1>${esc(area.name)}</h1><p>${area.goal ? esc(area.goal) : 'Give this part of your life its own plans and progress. Add a goal to make this space more personal.'}</p></div></div><div class="area-hero-buttons"><button class="outline-button" data-edit-area="${esc(id)}">${ico('edit')} Customize</button><button class="outline-button" data-delete-area="${esc(id)}">${ico('trash')} Delete area</button><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} New task</button></div></section>
-      <div class="area-stats"><div class="card"><span>Total tasks</span><strong>${tasks.length}</strong><small>In this area</small></div><div class="card"><span>Completed today</span><strong>${completed}</strong><small>Keep up the momentum</small></div><div class="card"><span>Next 7 days</span><strong>${next.length}</strong><small>Planned sessions</small></div></div>
-      <div class="area-sections"><section class="card area-section"><div class="section-heading"><div><h2>Ideas to get started</h2><p>Small suggestions for ${esc(area.name)}. Nothing is added until you save it.</p></div></div><div class="area-ideas">${ideas.map((idea,i)=>`<button data-area-idea="${i}"><span>${ico('sparkles')}</span><strong>${esc(idea[0])}</strong>${ico('plus')}</button>`).join('')}</div></section><section class="card area-section"><div class="section-heading"><div><h2>Coming up</h2><p>What is already on your calendar in this area.</p></div></div>${next.length?`<div class="area-upcoming">${next.slice(0,6).map(({t,date})=>`<div><span>${dateLabel(date,{month:'short',day:'numeric'})}</span><strong>${esc(t.title)}</strong><small>${formatTime(t.time)}</small></div>`).join('')}</div>`:'<p class="compact-info">Nothing coming up yet. Use New task or a suggestion to begin.</p>'}</section></div>
-      <div class="section-heading area-task-heading"><div><h2>Tasks in ${esc(area.name)}</h2><span>${tasks.length} total · manage each task here</span></div><button class="subtle-button" data-add-area-task="${esc(id)}">+ Add task</button></div>${tasks.length?`<div class="card task-list">${tasks.map(t=>taskRow(t,t.repeat!=='none'&&t.dueDate<=today()?today():t.dueDate)).join('')}</div>`:`<div class="card area-empty"><p>No tasks in ${esc(area.name)} yet. Start with a small action.</p><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} Add your first task</button></div>`}</div>`;
+      <div class="area-stats"><div class="card"><span>Total tasks</span><strong>${tasks.length}</strong><small>Distinct tasks in this area</small></div><div class="card"><span>Done on today's list</span><strong>${completed}</strong><small>Of ${dueToday.length} due today</small></div><div class="card"><span>Next 7 days</span><strong>${outstanding.length}</strong><small>Not yet done · ${next.length} task occurrences, ${finished} done</small></div></div>
+      <div class="area-sections"><section class="card area-section"><div class="section-heading"><div><h2>Ideas to get started</h2><p>Small suggestions for ${esc(area.name)}. Nothing is added until you save it.</p></div></div><div class="area-ideas">${ideas.map((idea,i)=>`<button data-area-idea="${i}"><span>${ico('sparkles')}</span><strong>${esc(idea[0])}</strong>${ico('plus')}</button>`).join('')}</div></section><section class="card area-section"><div class="section-heading"><div><h2>Coming up</h2><p>Unfinished tasks due in this area over the next 7 days. Calendar events are not included.</p></div></div>${comingUp.length?`<div class="area-upcoming">${comingUp.map(({t,date})=>`<div><span>${dateLabel(date,{month:'short',day:'numeric'})}</span><strong>${esc(t.title)}${t.repeat!=='none' ? ` · ${esc(t.repeat)}` : ''}</strong><small>${formatTime(t.time)}</small></div>`).join('')}</div>`:'<p class="compact-info">No unfinished tasks due in this area over the next 7 days.</p>'}</section></div>
+      <div class="section-heading area-task-heading"><div><h2>Tasks in ${esc(area.name)}</h2><span>${tasks.length} total · manage each task here</span></div></div>${tasks.length?`<div class="card task-list">${tasks.map(t=>taskRow(t,t.repeat!=='none'&&t.dueDate<=today()?today():t.dueDate)).join('')}</div>`:`<div class="card area-empty"><p>No tasks in ${esc(area.name)} yet. Start with a small action.</p><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} Add your first task</button></div>`}</div>`;
   }
   function render() {
     const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'All tasks', timetable: 'Timetable', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', area:categories[state.activeArea]?.name || 'My area' };
     $('#view-content').innerHTML = recoveryBanner() + ({ today: renderToday, calendar: renderCalendar, upcoming: renderUpcoming, all: renderAll, timetable: renderTimetable, focus: renderFocus, resources: renderResources, workspace: renderWorkspace, area:renderAreaDashboard }[state.view] || renderToday)();
     $('#breadcrumb-current').textContent = titles[state.view];
+    // Keep a quick-create action on My Day and All Tasks. Context-specific
+    // pages have their own purpose-driven primary controls (Add period, etc.).
+    $('#add-task-top').style.display = ['today','all'].includes(state.view) ? '' : 'none';
     document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === state.view));
     $('#spaces-nav').innerHTML = Object.entries(categories).map(([id, c]) => `<div class="space-item"><button data-category="${esc(id)}" class="${state.view==='area'&&state.activeArea===id?'selected':''}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span></button><button class="space-edit" data-edit-area="${esc(id)}" aria-label="Customize ${esc(c.name)}" title="Customize area">${ico('edit')}</button></div>`).join('');
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time';

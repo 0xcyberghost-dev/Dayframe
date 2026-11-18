@@ -138,8 +138,6 @@ with sync_playwright() as pw:
     print('PASS keyboard focus retained through priority selection and deselection')
     ctx.close()
 
-    ctx.close()
-
     scheduled={**task,'id':'scheduled-1','title':'Already on calendar','time':'09:45'}
     ctx,p=page({'dayframe.tasks.v1':json.dumps([scheduled])})
     original=p.evaluate("localStorage.getItem('dayframe.tasks.v1')")

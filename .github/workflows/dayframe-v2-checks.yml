@@ -6,6 +6,7 @@ on:
     paths:
       - "dist/**"
       - "tests/**"
+      - "alpha/**"
       - ".github/workflows/dayframe-v2-checks.yml"
   workflow_dispatch:
 
@@ -49,3 +50,20 @@ jobs:
         env:
           DAYFRAME_BROWSER: chromium
         run: python tests/real_origin_storage.py
+      - name: Assemble founder-only internal alpha package
+        if: success()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/dayframe-alpha-01"
+          cp -R dist "$RUNNER_TEMP/dayframe-alpha-01/dist"
+          cp alpha/START_HERE.md alpha/TESTING_CHECKLIST.md alpha/START_DAYFRAME.cmd "$RUNNER_TEMP/dayframe-alpha-01/"
+          printf 'Dayframe V2 - Internal Alpha 01\nBranch head: %s\nVerified workflow run: %s\nChecked-out GitHub ref: %s\nPrivate local test package, NOT the live website.\n' \
+            "${{ github.event.pull_request.head.sha || github.sha }}" "$GITHUB_RUN_ID" "$GITHUB_SHA" > "$RUNNER_TEMP/dayframe-alpha-01/BUILD_INFO.txt"
+      - name: Upload internal alpha ZIP (only when tests pass)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dayframe-V2-Internal-Alpha-01
+          path: ${{ runner.temp }}/dayframe-alpha-01/
+          if-no-files-found: error
+          retention-days: 30

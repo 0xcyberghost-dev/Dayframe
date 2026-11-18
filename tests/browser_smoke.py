@@ -281,5 +281,79 @@ with sync_playwright() as pw:
     assert p.evaluate("localStorage.getItem('dayframe.plans.v1')")=='{invalid plans'
     assert not errors,errors
     print('PASS invalid approved-plan storage is preserved')
-    ctx.close();browser.close()
+    ctx.close()
+
+    # Calendar month remains intact; the new Upcoming tab reads the very same
+    # task/event records for the next fourteen days and never repeats a ritual
+    # once for every day. The user's unrelated search must not hide upcoming tasks.
+    from datetime import date as _today_date, timedelta as _days
+    tmr=(_today_date.today()+_days(days=1)).isoformat()
+    outside=(_today_date.today()+_days(days=14)).isoformat()
+    timed={**task,'id':'lookahead-task','title':'Finish demo assignment','dueDate':tmr,'time':'14:00','repeat':'none'}
+    daily={**task,'id':'lookahead-routine','title':'Quiet daily reading','dueDate':d,'time':'','repeat':'daily'}
+    far={**task,'id':'outside-window','title':'Next month placeholder','dueDate':outside,'repeat':'none'}
+    appointment={**event,'id':'lookahead-event','title':'Demo presentation','date':tmr,'time':'09:30'}
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([timed,daily,far]),
+                'dayframe.events.v2':json.dumps([appointment])})
+    p.locator('#primary-nav [data-view="calendar"]').click()
+    assert p.locator('.calendar-grid').count()==1
+    assert p.locator('.calendar-view-tabs [data-calendar-mode="month"][aria-pressed="true"]').count()==1
+    p.locator('[data-calendar-mode="upcoming"]').click()
+    upcoming=p.locator('.calendar-upcoming')
+    assert p.locator('.calendar-grid').count()==0
+    assert upcoming.get_by_text('Finish demo assignment').count()==1
+    assert upcoming.get_by_text('Demo presentation').count()==1
+    assert upcoming.get_by_text('Quiet daily reading').count()==1
+    assert upcoming.get_by_text('Next month placeholder').count()==0
+    assert upcoming.locator('.upcoming-mark.event').count()==1
+    assert upcoming.locator('.upcoming-mark.task').count()==2
+    # A global search used elsewhere should not silently filter the look-ahead.
+    p.locator('#global-search').fill('unrelated search')
+    p.locator('#primary-nav [data-view="calendar"]').click()
+    assert p.locator('.calendar-upcoming').get_by_text('Finish demo assignment').count()==1
+    assert p.locator('.calendar-upcoming').get_by_text('Demo presentation').count()==1
+    p.locator('[data-calendar-mode="month"]').click()
+    assert p.locator('.calendar-grid').count()==1
+    assert p.locator('.calendar-view-tabs [data-calendar-mode="month"][aria-pressed="true"]').count()==1
+    assert p.locator('.selected-day').count()==1
+    assert not errors,errors
+    print('PASS Calendar/Upcoming switch, shared events/tasks, 14-day window, recurrence, search isolation')
+    ctx.close()
+
+    # The UI MUST NOT claim that a new task or event was saved when localStorage
+    # rejects the write. The edit dialog stays available and previous data remains.
+    for kind in ('task','event'):
+        ctx,p=page()
+        key='dayframe.tasks.v1' if kind=='task' else 'dayframe.events.v2'
+        original=p.evaluate('(key) => localStorage.getItem(key)',key)
+        p.evaluate("""() => {
+          const storage=window.localStorage, original=storage.setItem.bind(storage);
+          storage.setItem=(key,value)=>{
+            if (key==='dayframe.safety.journal.v1') throw new Error('simulated quota failure');
+            return original(key,value);
+          };
+        }""")
+        if kind=='task':
+            p.locator('#add-task-top').click()
+            p.locator('#task-form [name="title"]').fill('Unsaved demo task')
+            p.locator('#task-form [name="dueDate"]').fill(tmr)
+            p.locator('#task-form button[type="submit"]').click()
+            assert p.locator('#modal-backdrop').is_visible()
+        else:
+            p.locator('#primary-nav [data-view="calendar"]').click()
+            p.locator('[data-add-event="1"]').first.click()
+            p.locator('#event-form [name="title"]').fill('Unsaved demo appointment')
+            p.locator('#event-form [name="date"]').fill(tmr)
+            p.locator('#event-form [name="time"]').fill('11:00')
+            p.locator('#event-form button[type="submit"]').click()
+            assert p.locator('#event-backdrop').is_visible()
+        assert p.evaluate('(key) => localStorage.getItem(key)',key)==original
+        assert p.locator('.data-recovery-banner strong').inner_text()=='Your latest change was not saved'
+        assert 'NOT saved' in p.locator('#toast').inner_text()
+        assert 'New task added' not in p.locator('#toast').inner_text()
+        assert 'Event added to your calendar' not in p.locator('#toast').inner_text()
+        assert not errors,errors
+        print('PASS rejected storage write never reports successful '+kind+' creation')
+        ctx.close()
+    browser.close()
 print('ALL DOM SMOKE CHECKS PASSED (test storage, not live deployment)')

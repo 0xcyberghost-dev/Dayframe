@@ -223,7 +223,7 @@ with sync_playwright() as pw:
     p.locator('[data-compass-open="no"]').click()
     assert p.locator('.compass-saved-peek').count()==1
     assert p.locator('.compass-saved-peek').get_by_text('0 of 1 priorities completed').count()==1
-    assert p.get_by_role('button',name='Review saved plan',exact=False).count()==1
+    assert p.get_by_role('button',name='Choose priorities',exact=False).count()==1
     # Calendar should acknowledge the approved plan, but its suggested times
     # must never masquerade as fixed events or create extra month-grid dots.
     p.locator('[data-view="calendar"]').first.click()
@@ -231,7 +231,7 @@ with sync_playwright() as pw:
     assert p.locator('.selected-day .calendar-plan-status').get_by_text('Day plan saved').count()==1
     assert p.locator('.selected-day .calendar-plan-status').get_by_text('1 suggested session',exact=False).count()==1
     assert p.locator('.selected-day .event-row').count()==1
-    assert p.locator('.selected-day .calendar-plan-link').get_by_text('View day plan',exact=False).count()==1
+    assert p.locator('.selected-day .calendar-plan-link').get_by_text('Review priorities',exact=False).count()==1
     p.set_viewport_size({'width':390,'height':844})
     assert p.evaluate('document.documentElement.scrollWidth<=window.innerWidth+5')
     p.locator('.selected-day [data-calendar-plan="1"]').click()
@@ -260,16 +260,16 @@ with sync_playwright() as pw:
     assert p.locator('[data-compass-accept="1"]').count()==1
     p.locator('[data-compass-accept="1"]').click()
     p.locator('[data-compass-open="no"]').click()
-    assert p.locator('.compass-next-action [data-compass-focus="focus-once"]').count()==1
+    assert p.locator('.compass-pinned [data-compass-focus="focus-once"]').count()==1
     assert p.evaluate('document.documentElement.scrollWidth <= window.innerWidth+5')
-    p.locator('.compass-next-action [data-compass-focus="focus-once"]').click()
+    p.locator('.compass-pinned [data-compass-focus="focus-once"]').click()
     assert p.locator('#focus-task').input_value()=='focus-once'
     assert 'Start focus' in p.locator('#timer-toggle').inner_text()
     assert p.locator('#timer-display').inner_text()=='25:00'
     p.locator('[data-view="today"]').first.click()
     p.locator('[data-toggle="focus-once"]').click()
-    assert p.locator('.compass-next-action').count()==0
-    assert p.get_by_text('Your approved priorities for this day are complete.').count()==1
+    assert p.locator('.compass-pinned [data-compass-focus]').count()==0
+    assert p.locator('.compass-pinned').get_by_text('Your selected priorities are complete.').count()==1
     assert p.locator('.compass-saved-peek').get_by_text('Plan saved').count()==1
     assert not errors,errors
     print('PASS approved-plan one-click Focus handoff, no automatic timer start, and completed-day state')
@@ -424,6 +424,36 @@ with sync_playwright() as pw:
     assert p.locator('#add-task-top').is_hidden()
     assert not errors,errors
     print('PASS Area distinct-task and outstanding-occurrence stats, recurring summary and CTA clarity')
+    ctx.close()
+
+    # Priorities are immediately visible and persisted; no schedule approval is
+    # necessary. The task is not marked complete simply by choosing a priority.
+    demo1={**task,'id':'priority-first','title':'Complete mathematics assignment','time':''}
+    demo2={**task,'id':'priority-second','title':'Review lecture notes','time':''}
+    ctx,p=page({'dayframe.tasks.v1':json.dumps([demo1,demo2])})
+    p.locator('[data-compass-choice="priority-first"]').check()
+    persisted=p.evaluate("JSON.parse(localStorage.getItem('dayframe.priorities.v1'))")
+    assert len(persisted)==1 and persisted[0]['taskIds']==['priority-first']
+    assert p.locator('.compass-pinned').get_by_text('Complete mathematics assignment').count()==1
+    assert p.locator('.compass-pinned [data-compass-focus="priority-first"]').count()==1
+    assert p.locator('.compass-pinned [data-compass-find="1"]').count()==1
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.plans.v1') || '[]')")==[]
+    p.locator('.compass-pinned [data-compass-find="1"]').click()
+    assert p.locator('.compass-hours').count()==1
+    p.locator('[data-compass-open="no"]').click()
+    p.locator('.compass-pinned [data-compass-focus="priority-first"]').click()
+    assert p.locator('#focus-task').input_value()=='priority-first'
+    assert p.locator('#focus-task optgroup[label="Your priorities"]').count()==1
+    assert p.locator('#focus-task optgroup').first.locator('option').first.get_attribute('value')=='priority-first'
+    assert 'Start focus' in p.locator('#timer-toggle').inner_text()
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.tasks.v1'))[0].completed")==False
+    p.locator('#primary-nav [data-view="today"]').click()
+    p.locator('.compass-pinned [data-priority-remove="priority-first"]').click()
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.priorities.v1'))[0].taskIds")==[]
+    assert p.locator('.compass-pinned [data-compass-focus]').count()==0
+    assert p.evaluate("JSON.parse(localStorage.getItem('dayframe.tasks.v1')).length")==2
+    assert not errors,errors
+    print('PASS immediate priority save, visible cards, optional Find time, Focus handoff, safe removal')
     ctx.close()
     browser.close()
 print('ALL DOM SMOKE CHECKS PASSED (test storage, not live deployment)')

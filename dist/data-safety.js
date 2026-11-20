@@ -57,7 +57,7 @@
     'dayframe.plans.v1': validPlans,
     'dayframe.priorities.v1': validPriorities,
     'dayframe.tasks.v1': x => Array.isArray(x) && x.length <= 10000 && x.every(validTask) && uniqueIds(x),
-    'dayframe.settings.v1': x => plain(x) && (!x.name || str(x.name,40)) && (!x.clock || ['12','24'].includes(x.clock)),
+    'dayframe.settings.v1': x => plain(x) && (!x.name || str(x.name,40)) && (!x.clock || ['12','24'].includes(x.clock)) && (x.availableFrom===undefined || validTime(x.availableFrom)) && (x.availableUntil===undefined || validTime(x.availableUntil)) && (x.availableFrom===undefined || x.availableUntil===undefined || (Number(x.availableUntil.slice(0,2))*60+Number(x.availableUntil.slice(3)))-(Number(x.availableFrom.slice(0,2))*60+Number(x.availableFrom.slice(3)))>=15 && (Number(x.availableUntil.slice(0,2))*60+Number(x.availableUntil.slice(3)))-(Number(x.availableFrom.slice(0,2))*60+Number(x.availableFrom.slice(3)))<=900),
     'dayframe.focus.v1': x => Array.isArray(x) && x.length <= 5000 && x.every(validFocus),
     'dayframe.areas.v2': validAreas,
     'dayframe.hiddenAreas.v1': x => Array.isArray(x) && x.length <= 50 && x.every(id),
@@ -209,7 +209,9 @@
     const tasks = data.tasks.map(t=>({ id:t.id,title:t.title,category:t.category,dueDate:t.dueDate,time:t.time||'',duration:Number(t.duration),priority:t.priority||'medium',repeat:t.repeat||'none',notes:t.notes||'',reminder:[-1,0,5,10,30].includes(Number(t.reminder))?Number(t.reminder):-1,completed:!!t.completed,completedDates:Array.isArray(t.completedDates)?[...new Set(t.completedDates)]:[] }));
     const normalizedEvents=events.map(e=>({id:e.id,title:e.title,date:e.date,time:e.time,duration:Number(e.duration||60),reminder:[-1,0,5,10,30].includes(Number(e.reminder))?Number(e.reminder):-1,location:e.location||''}));
     const normalizedTimetable=timetable.map(p=>({id:p.id,subject:p.subject,weekdays:[...new Set(p.weekdays)].sort((a,b)=>a-b),time:p.time,duration:Number(p.duration),location:p.location||'',color:['purple','orange','blue','green'].includes(p.color)?p.color:'blue',showInDay:p.showInDay!==false}));
-    const settings = {name:str(data.settings?.name,40)?data.settings.name:'',clock:data.settings?.clock==='24'?'24':'12'};
+    const savedFrom=data.settings?.availableFrom,savedUntil=data.settings?.availableUntil;
+    const windowValid=validTime(savedFrom) && validTime(savedUntil) && (Number(savedUntil.slice(0,2))*60+Number(savedUntil.slice(3)))-(Number(savedFrom.slice(0,2))*60+Number(savedFrom.slice(3)))>=15 && (Number(savedUntil.slice(0,2))*60+Number(savedUntil.slice(3)))-(Number(savedFrom.slice(0,2))*60+Number(savedFrom.slice(3)))<=900;
+    const settings = {name:str(data.settings?.name,40)?data.settings.name:'',clock:data.settings?.clock==='24'?'24':'12',availableFrom:windowValid?savedFrom:'09:00',availableUntil:windowValid?savedUntil:'18:00'};
     return {tasks,events:normalizedEvents,timetable:normalizedTimetable,plans,priorities,focusLog:focusLog.map(s=>({date:s.date,minutes:s.minutes,label:s.label || 'Focus session'})),areas:categories,hiddenAreas,settings};
   }
   return {JOURNAL_KEY,DATA_KEYS,validDate,validTime,validTask,normalizeImport,createStore};

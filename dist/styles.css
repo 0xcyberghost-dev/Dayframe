@@ -206,3 +206,141 @@
  .compass-priority-actions{margin-left:0}
  .compass-priority-actions button{flex:1 1 auto}
 }
+
+/* Focus / Priority Handoff Stage 03 additions */
+.focus-outcome{margin-top:18px;padding:19px;border:1px solid #e7e5fb;background:#faf9ff;border-radius:14px;box-shadow:none}
+.focus-outcome h3{font:800 15px/1.4 'Manrope',sans-serif;margin:7px 0}
+.focus-outcome p{color:#667085;font-size:12px;line-height:1.6;margin:8px 0 13px}
+.focus-outcome-actions{display:flex;flex-wrap:wrap;gap:9px}
+.focus-outcome-actions button{white-space:normal;min-height:42px}
+.focus-outcome-actions{flex-direction:column}
+.focus-outcome-actions button{width:100%}
+
+/* Focus / Priority Handoff Stage 03 additions */
+.focus-priority-summary{display:grid;gap:6px;margin:15px 0 18px;padding:13px 14px;border:1px solid #e9e8fa;border-radius:11px;background:#faf9ff;color:#565d75;font-size:12px}
+.focus-priority-summary strong{color:#262d43}
+.focus-priority-summary small{color:#7a8198;line-height:1.5;overflow-wrap:anywhere}
+.focus-priority-summary button{justify-self:start;margin-top:5px;white-space:normal}
+
+/* Focus / Priority Handoff Stage 03 additions */
+.focus-handoff{margin-top:15px;padding:19px;border:1px solid #e8e6fa;border-radius:14px;background:#fff;box-shadow:none}
+.focus-handoff h3{font:800 15px/1.45 'Manrope',sans-serif;margin:7px 0}
+.focus-handoff p{font-size:12px;color:#697387;margin:8px 0 13px;line-height:1.6}
+.focus-handoff button{margin:4px 8px 4px 0;white-space:normal}
+.focus-handoff button{width:100%;margin:5px 0}
+
+/* Focus / Priority Handoff Stage 03 additions */
+.focus-skip-break{margin-top:12px}
+
+/* F1 — one task can be a priority without changing its completion or schedule. */
+.task-priority-option{border:1px solid #e8e5fb;background:#faf9ff;border-radius:12px;padding:13px 15px;display:grid;gap:7px}
+.task-priority-option label{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:750;cursor:pointer}
+.task-priority-option input{width:19px;height:19px;flex:none;accent-color:#6154e8}
+.task-priority-option small{color:#677189;line-height:1.6;font-size:11px}
+.task-priority-button{border:1px solid #dad8ed;color:#524ac5;background:#fff;border-radius:9px;min-height:36px;padding:7px 11px;font-weight:750;font-size:11px;cursor:pointer;white-space:nowrap}
+.task-priority-button.is-priority{background:#efedff;border-color:#bbb4fc;color:#443cb3}
+.task-priority-button:focus-visible{outline:3px solid #9089ff;outline-offset:2px}
+@media(max-width:670px){.task-row{flex-wrap:wrap}.task-priority-button{margin-left:44px;white-space:normal}}
+
+/* F2: explicit daily rituals and deliberate quick-start task creation */
+.ritual-item{align-items:flex-start;gap:9px;padding:10px 0;border-bottom:1px solid #eceef5}
+.ritual-item:last-child{border-bottom:0}
+.ritual-item .routine-item-copy{flex:1;min-width:0}
+.ritual-item .routine-item-copy strong{display:block;line-height:1.5}
+.ritual-item .routine-item-copy span{display:block;line-height:1.6}
+.ritual-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.ritual-action{border:1px solid #deddf0;border-radius:9px;background:#fff;color:#5d567e;font-weight:750;font-size:10px;min-height:35px;padding:7px 10px;white-space:normal;text-align:center}
+.ritual-action:hover,.ritual-action:focus-visible{background:#f2f0ff;border-color:#b9b4fa;color:#514bd0}
+.ritual-action.is-priority{background:#f0efff;color:#5750ce;border-color:#cac6fa}
+.ritual-action:disabled{opacity:.5;cursor:not-allowed}
+.ritual-note{font-size:10px;color:#798398;line-height:1.6;margin:12px 0 0}
+.quickstart-duplicate{border:1px solid #e7d7ac;border-radius:12px;background:#fffaf0;padding:14px;color:#63512c}
+.quickstart-duplicate[hidden]{display:none}
+.quickstart-duplicate strong{font-size:12px}
+.quickstart-duplicate p{font-size:11px;line-height:1.5;margin:8px 0}
+.quickstart-duplicate-actions{display:flex;gap:8px;flex-wrap:wrap}
+.quickstart-duplicate-actions button{min-height:40px}
+@media(max-width:510px){.ritual-actions{gap:5px}.ritual-action{flex:1 1 auto;min-width:80px}.ritual-item{align-items:start}.ritual-note{line-height:1.65}}
+
+/* F3: availability controls live in Preferences rather than on Daily Compass. */
+.compass-availability{padding:15px 16px;border:1px solid var(--border, #e5e7f1);border-radius:13px;background:#fafaff;margin:14px 0;color:#243050}
+.compass-availability strong{display:block;font-size:14px;margin-bottom:5px}
+.compass-availability p{font-size:12px;line-height:1.55;color:#57627c;margin:5px 0 12px}
+.compass-availability button{font-size:12px;min-height:36px}
+.availability-preferences{padding:15px;border:1px solid #dedff1;border-radius:12px;background:#f9f9ff}
+.availability-preferences>strong{display:block;margin-bottom:5px}
+.availability-preferences>p,.availability-preferences>small{font-size:12px;color:#66708b;line-height:1.55}
+.availability-preference-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.availability-preference-row label{min-width:0}
+.availability-preference-row input{max-width:100%;width:100%;box-sizing:border-box}
+@media(max-width:390px){.availability-preference-row{grid-template-columns:1fr 1fr;gap:8px}}
+
+/* F4 — priority-first Focus Studio (mobile-friendly, no duplicate task records) */
+.focus-priority-picker { margin: 18px 0 16px; }
+.focus-picker-heading { display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap; }
+.focus-picker-heading h3 { margin:0;font-size:15px; }
+.focus-picker-heading span { color:#72768d;font-size:12px; }
+.focus-priority-options { display:grid;gap:9px; }
+.focus-priority-choice { appearance:none;width:100%;display:flex;align-items:center;text-align:left;gap:10px;border:1px solid #e3e4f3;border-radius:13px;padding:11px 12px;background:#fff;color:#1a2443;min-height:62px;cursor:pointer; }
+.focus-priority-choice:hover:not(:disabled) { border-color:#8078ed;background:#faf9ff; }
+.focus-priority-choice:focus-visible { outline:3px solid #9992fa;outline-offset:2px; }
+.focus-priority-choice.is-selected { border-color:#6055e9;background:#f5f4ff; }
+.focus-priority-choice:disabled { cursor:not-allowed;opacity:.65; }
+.focus-priority-index { display:flex;justify-content:center;align-items:center;flex:0 0 29px;height:29px;border-radius:9px;background:#efecff;color:#6055e9;font-weight:700;font-size:13px; }
+.focus-priority-info { flex:1 1 0;min-width:0; }
+.focus-priority-info strong { display:block;font-size:13px;line-height:1.45;overflow-wrap:anywhere; }
+.focus-priority-info small { display:block;color:#73778e;font-size:11px;margin-top:3px; }
+.focus-priority-state { flex:0 0 auto;color:#5d55e1;font-weight:700;font-size:11px; }
+.focus-active-task { display:flex;flex-direction:column;gap:4px;background:#f7f8fc;padding:12px 14px;border-radius:12px;margin-top:14px; }
+.focus-active-task small { letter-spacing:.06em;color:#73778e;font-size:10px;font-weight:700; }
+.focus-active-task strong { color:#25264c;overflow-wrap:anywhere; }
+.focus-active-task span { color:#70768e;font-size:11px;line-height:1.45; }
+.focus-other-tasks { border:1px solid #e7e7f1;border-radius:12px;padding:12px;margin-bottom:20px; }
+.focus-other-tasks summary { cursor:pointer;font-size:13px;font-weight:700;color:#4f49ba;min-height:26px; }
+.focus-other-tasks[open] summary { margin-bottom:12px; }
+.focus-other-tasks label { display:block;margin-bottom:8px;font-size:12px; }
+.focus-other-tasks select { width:100%;max-width:100%;min-width:0; }
+@media(max-width:480px) { .focus-priority-choice { min-height:64px;padding:11px 9px; } .focus-priority-index { flex-basis:27px;height:27px; } .focus-priority-state { font-size:10px; } }
+
+/* F5 — Mobile My Day: put important information before supplementary cards.
+   No duplicate HTML, tasks, or analytics: the same nodes are rearranged
+   visually only at the mobile navigation breakpoint. Desktop is unchanged. */
+@media (max-width:780px) {
+  .content-grid { display:flex; flex-direction:column; gap:0; }
+  .content-grid > .main-column,
+  .content-grid > .right-column { display:contents; }
+  .content-grid > .main-column > *,
+  .content-grid > .right-column > * { order:8; min-width:0; width:100%; }
+  .content-grid .welcome { order:1; }
+  .content-grid .quick-capture { order:2; }
+  .content-grid .quick-hint { order:3; }
+  .content-grid .progress-card { order:4; margin:0 0 13px; }
+  .content-grid .stats-grid { order:5; grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:18px; }
+  .content-grid .stats-grid > .stat-card:first-child { display:none; }
+  .content-grid .compass-card { order:6; margin-bottom:14px; }
+  .content-grid .focus-card { order:7; }
+  .content-grid .rituals-card { order:9; }
+  .content-grid .templates-card { order:10; }
+  .content-grid .right-card { margin-bottom:14px; }
+  .content-grid .progress-card { display:grid; grid-template-columns:92px minmax(0,1fr); grid-template-rows:auto auto auto auto; align-items:center; gap:3px 15px; padding:15px 17px; }
+  .content-grid .progress-card h2, .content-grid .progress-card > .card-subtitle { grid-column:1/-1; margin:0; }
+  .content-grid .progress-card > .card-subtitle { margin-bottom:7px; }
+  .content-grid .progress-card .progress-circle { grid-column:1; grid-row:3 / span 2; width:86px; height:86px; margin:0; }
+  .content-grid .progress-card .progress-circle:after { width:70px; height:70px; }
+  .content-grid .progress-card .progress-center strong { font-size:22px; }
+  .content-grid .progress-card .progress-footer { grid-column:2; min-width:0; font-size:11px; padding:7px 0; }
+  .content-grid .focus-card { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:14px 17px; }
+  .content-grid .focus-card h2 { margin:0; font-size:13px; }
+  .content-grid .focus-card .card-subtitle,
+  .content-grid .focus-card .focus-time,
+  .content-grid .focus-card .focus-caption { display:none; }
+  .content-grid .focus-card button { margin:0 0 0 auto; min-height:44px; }
+  .content-grid .rituals-card,
+  .content-grid .templates-card { grid-column:auto; }
+}
+@media (max-width:370px) {
+  .content-grid .progress-card { grid-template-columns:80px minmax(0,1fr); gap:3px 10px; padding:12px; }
+  .content-grid .progress-card .progress-circle { width:77px; height:77px; }
+  .content-grid .progress-card .progress-circle:after { width:63px; height:63px; }
+  .content-grid .focus-card button { width:100%; }
+}

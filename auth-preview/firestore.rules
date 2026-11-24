@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function ownsWorkspace(uid) {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == uid
+        && get(/databases/$(database)/documents/betaMembers/$(uid)).data.enabled == true;
+    }
+
+    function validId(value) {
+      return value is string && value.matches('^[A-Za-z0-9_-]{1,80}$');
+    }
+
+    function validDate(value) {
+      return value is string
+        && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function validText(value, limit) {
+      return value is string && value.size() > 0 && value.size() <= limit
+        && value.matches('^[\\s\\S]*[^\\s][\\s\\S]*$');
+    }
+
+    function validProfile(data) {
+      return data.keys().hasAll(['onboardingComplete'])
+        && data.keys().hasOnly(['onboardingComplete'])
+        && data.onboardingComplete is bool;
+    }
+
+    function validArea(data) {
+      return data.keys().hasAll(['name', 'color'])
+        && data.keys().hasOnly(['name', 'color'])
+        && validText(data.name, 32)
+        && data.color in ['orange', 'blue', 'purple', 'green'];
+    }
+
+    function validTask(data, uid) {
+      return data.keys().hasAll(['title', 'areaId', 'dueDate', 'durationMinutes', 'repeat', 'completed'])
+        && data.keys().hasOnly(['title', 'areaId', 'dueDate', 'durationMinutes', 'repeat', 'completed'])
+        && validText(data.title, 120)
+        && validId(data.areaId)
+        && validDate(data.dueDate)
+        && data.durationMinutes is int
+        && data.durationMinutes >= 5 && data.durationMinutes <= 240
+        && data.repeat in ['none', 'daily']
+        && data.completed is bool
+        && getAfter(/databases/$(database)/documents/users/$(uid)/areas/$(data.areaId)).data.name is string;
+    }
+
+    function priorityExists(uid, date, taskId) {
+      return validId(taskId)
+        && getAfter(/databases/$(database)/documents/users/$(uid)/tasks/$(taskId)).data.dueDate == date;
+    }
+
+    function validPriorities(data, uid, date) {
+      let ids = data.priorityTaskIds;
+      return data.keys().hasAll(['priorityTaskIds'])
+        && data.keys().hasOnly(['priorityTaskIds'])
+        && validDate(date)
+        && ids is list && ids.size() <= 3 && ids.toSet().size() == ids.size()
+        && (ids.size() < 1 || priorityExists(uid, date, ids[0]))
+        && (ids.size() < 2 || priorityExists(uid, date, ids[1]))
+        && (ids.size() < 3 || priorityExists(uid, date, ids[2]));
+    }
+
+    // Membership documents are provisioned by a trusted administrator.
+    match /betaMembers/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow get: if ownsWorkspace(uid);
+      allow create, update: if ownsWorkspace(uid) && validProfile(request.resource.data);
+
+      match /areas/{areaId} {
+        allow get, list: if ownsWorkspace(uid);
+        allow create, update: if ownsWorkspace(uid) && validId(areaId) && validArea(request.resource.data);
+      }
+
+      match /tasks/{taskId} {
+        allow get, list: if ownsWorkspace(uid);
+        allow create: if ownsWorkspace(uid) && validId(taskId)
+          && validTask(request.resource.data, uid) && request.resource.data.completed == false;
+        allow update: if ownsWorkspace(uid) && validTask(request.resource.data, uid)
+          && request.resource.data.dueDate == resource.data.dueDate
+          && request.resource.data.completed == resource.data.completed;
+      }
+
+      match /days/{date} {
+        allow get, list: if ownsWorkspace(uid);
+        allow create, update: if ownsWorkspace(uid) && validPriorities(request.resource.data, uid, date);
+      }
+    }
+  }
+}

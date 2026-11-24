@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dayframe · Sign in to Dayframe</title>
+  <link rel="stylesheet" href="./landing.css">
+</head>
+<body>
+  <header class="site-header frame">
+    <a class="brand" href="./" aria-label="Dayframe home">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>dayframe<span class="wordmark-dot">.</span></span>
+    </a>
+  </header>
+  <main class="frame entry account-entry" data-account-mode="login">
+    <h1>Sign in to Dayframe</h1>
+    <form id="account-form" hidden>
+      <label for="email">Email address</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" >
+      
+      <button class="button primary" type="submit">Sign in</button>
+      <button class="button text-button" id="reset-password" type="button">Reset password</button>
+    </form>
+    <div id="verify-actions" hidden>
+      <button class="button primary" id="check-verification" type="button">I verified my email</button>
+      <button class="button text-button" id="resend-verification" type="button">Resend verification</button>
+      <button class="button text-button" id="account-sign-out" type="button">Sign out</button>
+    </div>
+    <p id="account-status" role="status">Connecting to the local auth emulator…</p>
+    <a class="button text-button" href="/signup.html">Create an account</a>
+  </main>
+  <script type="module" src="/generated/account.js"></script>
+</body>
+</html>

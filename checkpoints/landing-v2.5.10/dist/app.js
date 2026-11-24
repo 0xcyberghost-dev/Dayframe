@@ -1,0 +1,1962 @@
+(() => {
+  'use strict';
+  const STORE_KEY = 'dayframe.tasks.v1';
+  const SETTINGS_KEY = 'dayframe.settings.v1';
+  const FOCUS_KEY = 'dayframe.focus.v1';
+  const AREAS_KEY = 'dayframe.areas.v2';
+  const HIDDEN_AREAS_KEY = 'dayframe.hiddenAreas.v1';
+  const EVENTS_KEY = 'dayframe.events.v2';
+  const TIMETABLE_KEY = 'dayframe.timetable.v1';
+  const PLANS_KEY = 'dayframe.plans.v1';
+  const PRIORITIES_KEY = 'dayframe.priorities.v1';
+  const MIGRATION_KEY = 'dayframe.generalized.v2';
+  const defaultAreas = {
+    learning: { name: 'Learning', short: 'Learning', color: 'orange' },
+    work: { name: 'Work & projects', short: 'Work', color: 'blue' },
+    personal: { name: 'Personal', short: 'Personal', color: 'purple' },
+    wellness: { name: 'Wellbeing', short: 'Wellbeing', color: 'green' }
+  };
+  const resourceCatalog = [
+    { id:'language', icon:'globe', color:'green', title:'Language learning', desc:'Practice a new language in small, repeatable sessions.', label:'Explore lessons', search:'best language learning resources and courses', options:[
+      {name:'Duolingo',style:'Short lessons',description:'Bite-sized language exercises that fit into a daily routine.',url:'https://www.duolingo.com/'},
+      {name:'Busuu',style:'Structured lessons',description:'Guided lessons and language practice focused on communication.',url:'https://www.busuu.com/'},
+      {name:'Language Transfer',style:'Audio learning',description:'Listen, think, and answer aloud through audio language courses.',url:'https://www.languagetransfer.org/courses'},
+      {name:'Memrise',style:'Vocabulary',description:'Learn words and phrases with listening and vocabulary activities.',url:'https://www.memrise.com/'}
+    ]},
+    { id:'school',icon:'school',color:'blue',title:'School & university',desc:'Work through subjects, tutorials, and self-paced lessons.',label:'Browse study platforms',search:'online school university courses study resources',options:[
+      {name:'Khan Academy',style:'Guided practice',description:'Subject lessons and practice for school-level learning.',url:'https://www.khanacademy.org/'},
+      {name:'MIT OpenCourseWare',style:'University materials',description:'Lecture notes, readings, and course materials from MIT.',url:'https://ocw.mit.edu/'},
+      {name:'OpenStax',style:'Textbooks',description:'Open educational textbooks across many subjects.',url:'https://openstax.org/subjects'},
+      {name:'edX',style:'Online courses',description:'Browse courses offered by universities and learning institutions.',url:'https://www.edx.org/'},
+      {name:'OpenLearn',style:'Self-paced courses',description:'Explore short courses and learning materials from The Open University.',url:'https://www.open.edu/openlearn/'}
+    ]},
+    { id:'academic',icon:'search',color:'orange',title:'Academic research',desc:'Find papers and articles related to a topic you are studying.',label:'Compare research sources',search:'academic papers scholarly articles search engines',options:[
+      {name:'Google Scholar',style:'Scholarly search',description:'Search across academic articles, books, and citations.',url:'https://scholar.google.com/'},
+      {name:'Semantic Scholar',style:'Research discovery',description:'Explore scientific papers and citation relationships.',url:'https://www.semanticscholar.org/'},
+      {name:'DOAJ',style:'Open-access journals',description:'Browse peer-reviewed open-access journals.',url:'https://doaj.org/'},
+      {name:'arXiv',style:'Research preprints',description:'Find preprints in science, mathematics, and computing.',url:'https://arxiv.org/'},
+      {name:'CORE',style:'Open-access papers',description:'Discover research papers available through open-access repositories.',url:'https://core.ac.uk/'}
+    ]},
+    { id:'wellness',icon:'heart',color:'green',title:'Movement & wellbeing',desc:'Create a little room for exercise, stretches, and healthy habits.',label:'See activity resources',search:'beginner movement stretching fitness exercise videos',options:[
+      {name:'NHS Exercise',style:'Guides & videos',description:'Movement guidance, walking ideas, and exercise videos.',url:'https://www.nhs.uk/live-well/exercise/'},
+      {name:'ACE Exercise Library',style:'Exercise reference',description:'Look up movements and exercise techniques.',url:'https://www.acefitness.org/resources/everyone/exercise-library/'},
+      {name:'CDC Physical Activity',style:'Health guidance',description:'Read public-health information about being physically active.',url:'https://www.cdc.gov/physical-activity-basics/'},
+      {name:'Yoga With Adriene',style:'Video practice',description:'Explore yoga videos and gentle movement routines.',url:'https://yogawithadriene.com/'}
+    ]},
+    { id:'web',icon:'book',color:'blue',title:'Web development',desc:'Research the web platform, JavaScript, browsers, and APIs.',label:'Choose a coding resource',search:'learn web development courses HTML CSS JavaScript',options:[
+      {name:'MDN Web Docs',style:'Documentation',description:'Clear guides and references for the web platform.',url:'https://developer.mozilla.org/en-US/docs/Learn_web_development'},
+      {name:'freeCodeCamp',style:'Hands-on lessons',description:'Practice coding through structured exercises and projects.',url:'https://www.freecodecamp.org/learn/'},
+      {name:'The Odin Project',style:'Project-based path',description:'Follow a full-stack curriculum built around projects.',url:'https://www.theodinproject.com/paths'},
+      {name:'web.dev',style:'Web platform courses',description:'Study modern web development and performance topics.',url:'https://web.dev/learn'},
+      {name:'W3Schools',style:'Quick tutorials',description:'Review examples and introductory web tutorials.',url:'https://www.w3schools.com/'}
+    ]},
+    { id:'discovery',icon:'clock',color:'orange',title:'Focused research',desc:'Make a specific question part of your schedule, then explore it.',label:'Find research websites',search:'general reference sources books archives research',options:[
+      {name:'Wikipedia',style:'Starting overview',description:'Get background and follow references to investigate further.',url:'https://www.wikipedia.org/'},
+      {name:'Internet Archive',style:'Digital archive',description:'Explore digitized books, media, and historical materials.',url:'https://archive.org/'},
+      {name:'Britannica',style:'Encyclopedia',description:'Read edited overviews of topics, people, and events.',url:'https://www.britannica.com/'},
+      {name:'Project Gutenberg',style:'Digital books',description:'Find a large collection of older public-domain books.',url:'https://www.gutenberg.org/'},
+      {name:'Google Books',style:'Book discovery',description:'Search within and discover books on your topic.',url:'https://books.google.com/'}
+    ]},
+    { id:'cyber',icon:'shield',color:'',title:'Cybersecurity practice',desc:'Practice safely in authorized, guided security learning labs.',label:'Compare training labs',search:'authorized cybersecurity training labs web security practice',options:[
+      {name:'PortSwigger Web Security Academy',style:'Interactive web labs',description:'Guided web security lessons and deliberately vulnerable labs.',url:'https://portswigger.net/web-security'},
+      {name:'TryHackMe',style:'Learning paths',description:'Hands-on security rooms and structured learning content.',url:'https://tryhackme.com/'},
+      {name:'CyLab Security Academy',style:'Security challenges',description:'Educational security exercises from the team behind picoCTF.',url:'https://www.picoctf.org/'},
+      {name:'OWASP WebGoat',style:'Local training app',description:'An intentionally insecure app for authorized learning exercises.',url:'https://owasp.org/www-project-webgoat/'}
+    ]}
+  ];
+  const categories = { ...defaultAreas };
+  const priorityRank = { high: 0, medium: 1, low: 2 };
+  const $ = (selector) => document.querySelector(selector);
+  const esc = (text) => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const ico = (name, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const uid = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const fmtDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const parseDate = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+  const today = () => fmtDate(new Date());
+  const addDays = (iso, days) => { const d = parseDate(iso); d.setDate(d.getDate() + days); return fmtDate(d); };
+  const dateLabel = (iso, options = { weekday: 'long', month: 'long', day: 'numeric' }) => parseDate(iso).toLocaleDateString(undefined, options);
+  const hours = (minutes) => minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes}m`;
+  const timeToMins = (time) => { const [h, m] = String(time || '00:00').split(':').map(Number); return h * 60 + m; };
+  const minsToTime = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+  const safeStore = DayframeDataSafety.createStore(localStorage);
+  safeStore.recover(); // Roll back any interrupted multi-key write before reading records.
+  const loadJSON = (key, fallback) => safeStore.read(key, fallback);
+  let storageFailure = false;
+  let appReady = false;
+  let migrationPending = false;
+  let lastArrangeUndo = null;
+  let lastCommitted = null;
+  let rawRecoveryExported = false;
+  // Daily Compass V2: opt-in, read-only session preview. No migrations or writes.
+  let compassOpen = false, compassDirectionVisible = true, compassDraft = null;
+  let lastPlanUndo = null;
+  let compassDate = ''; // F3 availability is a saved preference, not an extra daily form.
+  const compassChosen = new Set();
+  function currentSnapshot() {
+    return JSON.parse(JSON.stringify({ tasks:state.tasks, settings:state.settings, focusLog:state.focusLog,
+      events:state.events,timetable:state.timetable,plans:state.plans,priorities:state.priorities,areas:categories,hiddenAreas:[...hiddenAreas] }));
+  }
+  function restoreSnapshot(snapshot) {
+    if (!snapshot) return;
+    for (const key of ['tasks','settings','focusLog','events','timetable','plans','priorities']) state[key]=snapshot[key];
+    for (const key of Object.keys(categories)) delete categories[key];
+    Object.assign(categories,snapshot.areas);
+    hiddenAreas.clear(); for (const id of snapshot.hiddenAreas) hiddenAreas.add(id);
+  }
+  function save() {
+    compassDraft = null; // Any saved edit invalidates a previously calculated proposal.
+    const values = { [STORE_KEY]:state.tasks,[SETTINGS_KEY]:state.settings,[FOCUS_KEY]:state.focusLog,
+      [AREAS_KEY]:categories,[HIDDEN_AREAS_KEY]:[...hiddenAreas],[EVENTS_KEY]:state.events,[TIMETABLE_KEY]:state.timetable,[PLANS_KEY]:state.plans,[PRIORITIES_KEY]:state.priorities };
+    if (migrationPending) values[MIGRATION_KEY]='1';
+    if (safeStore.write(values)) { migrationPending=false; storageFailure=false; lastCommitted=currentSnapshot(); return true; }
+    restoreSnapshot(lastCommitted);
+    storageFailure=true;
+    if (appReady) {
+      render();
+      toast('Your changes were NOT saved. Existing saved data was preserved; check browser storage.');
+    }
+    return false;
+  }
+  function recoveryBanner() {
+    if (!safeStore.issues.length && !storageFailure && !safeStore.conflict) return '';
+    const isConcurrent = safeStore.conflict;
+    const isCorrupt = safeStore.issues.length > 0;
+    const title = isConcurrent ? 'Another Dayframe tab updated your data' :
+      isCorrupt ? 'Stored data needs attention' : 'Your latest change was not saved';
+    const message = isConcurrent ?
+      'This tab stopped saving to avoid overwriting newer changes. Close your other Dayframe tab and reload this page. You can download a raw recovery copy first if needed.' :
+      isCorrupt ? 'Some saved Dayframe records could not be read. They have not been overwritten. Download a raw recovery copy before deciding whether to discard damaged values.' :
+      'Browser storage may be full or unavailable. Existing stored records were not intentionally replaced. Download a backup before making more changes.';
+    return `<section role="alert" class="data-recovery-banner"><strong>${title}</strong>
+      <p>${message}</p>
+      <button class="outline-button" data-export-recovery="1">Download raw recovery data</button>
+      ${isCorrupt && !isConcurrent ? `<button class="outline-button" data-reset-invalid="1">Discard damaged records…</button>` : ''}
+    </section>`;
+  }
+  function downloadRecovery() {
+    const payload=JSON.stringify(safeStore.exportRaw(),null,2);
+    const blob=new Blob([payload],{type:'application/json'});
+    const link=document.createElement('a'); link.href=URL.createObjectURL(blob);link.download=`dayframe-raw-recovery-${today()}.json`;
+    link.click(); setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    rawRecoveryExported=true;
+    toast('Raw recovery downloaded. Keep it private: it may contain personal tasks and notes.');
+  }
+
+  const hiddenAreas = new Set((Array.isArray(loadJSON(HIDDEN_AREAS_KEY, [])) ? loadJSON(HIDDEN_AREAS_KEY, []) : []).filter(id=>Object.hasOwn(defaultAreas,id)));
+  for(const id of hiddenAreas) delete categories[id];
+  const savedAreas = loadJSON(AREAS_KEY, {});
+  if (savedAreas && typeof savedAreas === 'object' && !Array.isArray(savedAreas)) {
+    for (const [id, area] of Object.entries(savedAreas)) if (!hiddenAreas.has(id) && /^[a-z0-9-]{1,70}$/.test(id) && area && typeof area.name === 'string' && area.name.length <= 32 && ['purple','orange','blue','green'].includes(area.color)) categories[id] = {...area,goal:String(area.goal || '').slice(0,240)};
+  }
+  const makeTask = (title, category, at, duration, priority = 'medium', repeat = 'none', notes = '') => ({ id: uid(), title, category, dueDate: today(), time: at, duration, priority, repeat, notes, reminder: -1, completed: false, completedDates: [] });
+  const firstRun = !safeStore.has(STORE_KEY);
+  const loadedTasks = loadJSON(STORE_KEY, null);
+  const state = {
+    tasks: Array.isArray(loadedTasks) ? loadedTasks : [],
+    settings: { name: '', clock: '12', availableFrom: '09:00', availableUntil: '18:00', ...(firstRun ? { onboardingComplete: false } : {}), ...loadJSON(SETTINGS_KEY, {}) },
+    focusLog: Array.isArray(loadJSON(FOCUS_KEY, [])) ? loadJSON(FOCUS_KEY, []) : [],
+    events: Array.isArray(loadJSON(EVENTS_KEY, [])) ? loadJSON(EVENTS_KEY, []) : [],
+    plans: Array.isArray(loadJSON(PLANS_KEY, [])) ? loadJSON(PLANS_KEY, []) : [],
+    priorities: Array.isArray(loadJSON(PRIORITIES_KEY, [])) ? loadJSON(PRIORITIES_KEY, []) : [],
+    timetable: Array.isArray(loadJSON(TIMETABLE_KEY, [])) ? loadJSON(TIMETABLE_KEY, []).filter(p => p && typeof p.id === 'string' && typeof p.subject === 'string' && Array.isArray(p.weekdays) && p.weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && /^\d{2}:\d{2}$/.test(p.time || '') && Number(p.duration) >= 15 && Number(p.duration) <= 480) : [],
+    view: 'today', selectedDate: today(), calendarMonth: today().slice(0, 7), category: 'all', activeArea:Object.keys(categories)[0] || 'personal', search: '',
+    focus: { duration: 25 * 60, remaining: 25 * 60, running: false, deadline: 0, linkedTaskId: '' }
+  };
+  // Temporary UI selection; never confused with completion or persisted.
+  const selectedTaskIds = new Set();
+  let selectingTasks = false;
+  // Keep real user-created tasks and past completion data while neutralizing the old sample content.
+  if (!firstRun && !safeStore.has(MIGRATION_KEY)) {
+    for (const t of state.tasks) {
+      if (t.title === 'Complete one web security lab') Object.assign(t, { title: 'Make progress on an important project', category: 'work', notes: '', duration: 50 });
+      if (t.title === 'Research a security concept and write notes') Object.assign(t, { title: 'Study a topic and capture key notes', category: 'learning', duration: 30 });
+      if (t.title === 'Language practice — 30 minutes') Object.assign(t, { title: 'Language practice — 20 minutes', duration: 20 });
+    }
+    migrationPending = true;
+  }
+  if (state.tasks.some(t => t.category === 'cyber') && !categories.cyber) categories.cyber = { name: 'Cybersecurity', short: 'Cybersecurity', color: 'purple' };
+  lastCommitted=currentSnapshot();
+  if ((firstRun || migrationPending) && !safeStore.issues.length) save(); // Never overwrite damaged stored data on load.
+  let toastHandle = null;
+  let timerHandle = null;
+  // Ephemeral UI only: never infer task completion from elapsed time.
+  let sessionOutcome = null;
+  let priorityHandoff = null;
+  let focusMode = 'work';
+  const BREAK_SECONDS = 5 * 60;
+
+  function toast(message) {
+    if (storageFailure) message = 'Your changes were NOT saved. Existing data was preserved. Check storage and export a recovery copy.';
+    const el = $('#toast'); el.textContent = message; el.classList.add('show');
+    clearTimeout(toastHandle); toastHandle = setTimeout(() => el.classList.remove('show'), 3100);
+  }
+  function isDone(task, date) { return task.repeat === 'daily' || task.repeat === 'weekly' ? (task.completedDates || []).includes(date) : !!task.completed; }
+  function occurs(task, date) { return task.repeat === 'daily' ? task.dueDate <= date : task.repeat === 'weekly' ? task.dueDate <= date && parseDate(task.dueDate).getDay() === parseDate(date).getDay() : task.dueDate === date; }
+  function dailyTasks(date, filtered = true) {
+    return state.tasks.filter(t => occurs(t, date) && (!filtered || state.category === 'all' || t.category === state.category) && (!filtered || !state.search || `${t.title} ${t.notes || ''} ${categories[t.category]?.name || ''}`.toLowerCase().includes(state.search.toLowerCase()))).sort((a, b) => {
+      if (!!a.time !== !!b.time) return a.time ? -1 : 1;
+      if (a.time && b.time && a.time !== b.time) return a.time.localeCompare(b.time);
+      return (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1);
+    });
+  }
+  function formatTime(time) {
+    if (!time) return 'Anytime';
+    if (!DayframeDataSafety.validTime(time)) return 'Unscheduled';
+    const [h, m] = time.split(':').map(Number);
+    return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+  }
+  const formatMinuteTime = minutes => formatTime(minsToTime(minutes % 1440));
+  function getGreeting() { const hour = new Date().getHours(); return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'; }
+  function progress(tasks, date) { const done = tasks.filter(t => isDone(t, date)).length; return { done, total: tasks.length, percent: tasks.length ? Math.round(done / tasks.length * 100) : 0 }; }
+  function taskRow(t, date, showPriority = false, showDailyStatus = false) {
+    const done = isDone(t, date);
+    const cat = categories[t.category] || categories.personal;
+    const selected = selectedTaskIds.has(t.id);
+    return `<div class="task-row ${done ? 'done' : ''} ${selectingTasks && selected ? 'task-selected' : ''}">
+      ${selectingTasks ? `<button class="task-check selecting ${selected ? 'complete' : ''}" data-select-task="${esc(t.id)}" aria-label="${selected ? 'Deselect' : 'Select'} ${esc(t.title)} for deletion" aria-pressed="${selected}">${selected ? ico('check-circle') : ''}</button>` : `<button class="task-check ${done ? 'complete' : ''}" data-toggle="${esc(t.id)}" data-date="${date}" aria-label="${done ? 'Mark incomplete' : 'Mark complete'}: ${esc(t.title)}" aria-pressed="${done}">${done ? ico('check-circle') : ''}</button>`}
+      <div class="task-copy" title="${esc(t.notes || t.title)}"><span class="task-title">${esc(t.title)}</span><div class="task-meta"><span class="category-tag ${esc(cat.color)}">${esc(cat.name)}</span><span>${hours(Number(t.duration) || 30)}</span>${t.repeat === 'daily' || t.repeat === 'weekly' ? `<span class="meta-dot"></span><span>${t.repeat === 'weekly' ? 'Weekly' : 'Daily'}</span>` : ''}${showDailyStatus ? `<span class="meta-dot"></span><span class="listing-task-status">${done ? 'Completed' : 'Not completed'}</span>` : ''}<span class="meta-dot"></span><span class="priority-indicator ${esc(t.priority)}">${esc(t.priority)}</span></div></div>
+      <span class="task-time">${formatTime(t.time)}</span>
+      ${showPriority && !selectingTasks && !done ? `<button type="button" class="task-priority-button ${priorityIdsForDate(date).includes(t.id)?'is-priority':''}" data-agenda-priority="${esc(t.id)}" data-agenda-date="${date}" aria-pressed="${priorityIdsForDate(date).includes(t.id)}" aria-label="${priorityIdsForDate(date).includes(t.id)?'Remove from':'Make'} priority: ${esc(t.title)}">${priorityIdsForDate(date).includes(t.id)?'★ Priority':'☆ Make priority'}</button>` : ''}
+      <button class="edit-task" data-edit="${esc(t.id)}" aria-label="Edit ${esc(t.title)}">${ico('edit')}</button>
+    </div>`;
+  }
+  const eventsOn = date => state.events.filter(e => e.date === date).sort((a,b) => a.time.localeCompare(b.time));
+  const weekdayIndex = date => (parseDate(date).getDay() + 6) % 7;
+  const periodsOn = (date, forDay = false) => state.timetable.filter(p => p.weekdays.includes(weekdayIndex(date)) && (!forDay || p.showInDay !== false)).sort((a,b) => a.time.localeCompare(b.time) || a.subject.localeCompare(b.subject));
+  function periodLabel(p) { return `${formatTime(p.time)} · ${hours(Number(p.duration))}${p.location ? ` · ${esc(p.location)}` : ''}`; }
+  function dailyTimetable(date) {
+    const periods = periodsOn(date, true);
+    if (!periods.length) return '';
+    return `<div class="section-heading"><div><h2>From your timetable</h2><span>Scheduled periods · separate from to-dos</span></div><button class="subtle-button" data-view="timetable">View timetable</button></div><div class="card daily-period-list">${periods.map(p=>`<div class="daily-period"><span class="period-line ${esc(p.color || 'blue')}"></span><div class="daily-period-copy"><strong>${esc(p.subject)}</strong><small>${periodLabel(p)}</small></div><button class="outline-button" data-period-task="${esc(p.id)}" data-period-date="${date}">+ Study task</button></div>`).join('')}</div>`;
+  }
+  function eventRow(e) {
+    return `<div class="event-row"><span class="event-time">${formatTime(e.time)}</span><span class="event-mark"></span><span class="event-copy"><strong>${esc(e.title)}</strong><small>${esc(e.location || `${hours(Number(e.duration))} event`)}</small></span><button class="edit-task" data-edit-event="${esc(e.id)}" aria-label="Edit event ${esc(e.title)}">${ico('edit')}</button></div>`;
+  }
+  function taskList(tasks, date, message = 'Nothing planned here yet.', showPriority = false) {
+    if (!tasks.length) return `<div class="card task-empty"><div class="empty-icon">${ico('check-circle')}</div><strong>A little breathing room.</strong><p>${esc(message)}</p><button data-add="1">Add a task ${ico('plus')}</button></div>`;
+    return `<div class="card task-list">${tasks.map(t => taskRow(t, date, showPriority)).join('')}</div>`;
+  }
+  function selectionAction() {
+    return `<button class="outline-button select-tasks-btn" data-selection-mode="${selectingTasks ? 'off' : 'on'}">${ico('check-circle')} ${selectingTasks ? 'Done managing' : 'Manage tasks'}</button>`;
+  }
+  function selectionToolbar() {
+    if (!selectingTasks) return '';
+    const count = selectedTaskIds.size;
+    return `<div class="selection-toolbar" role="status"><span>${ico('check-circle')} <strong>${count} selected</strong><small>Select task circles, then choose Delete selected. This does not choose daily priorities.</small></span><button class="danger-button" data-delete-selected="1" ${count ? '' : 'disabled'}>${ico('trash')} Delete selected${count ? ` (${count})` : ''}</button></div>`;
+  }
+  function clearTaskSelection() { selectingTasks = false; selectedTaskIds.clear(); }
+  function weekDays(iso) {
+    const d = parseDate(iso); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => { const next = new Date(d); next.setDate(d.getDate() + i); return fmtDate(next); });
+  }
+  function weekStrip() {
+    return `<div class="week-strip" aria-label="Choose a day">${weekDays(state.selectedDate).map(iso => `<button class="day-chip ${iso === state.selectedDate ? 'active' : ''} ${iso === today() ? 'today' : ''} ${dailyTasks(iso, false).length ? 'has-tasks' : ''}" data-date-select="${iso}" aria-pressed="${iso === state.selectedDate}"><span>${dateLabel(iso, { weekday: 'short' })}</span><strong>${parseDate(iso).getDate()}</strong><i></i></button>`).join('')}</div>`;
+  }
+  function quickCapturePanel() {
+    return `<form id="quick-form" class="quick-capture"><span class="quick-capture-icon">${ico('sparkles')}</span><input id="quick-input" aria-label="Describe a task in your own words" placeholder="Try “Learn Spanish every day for 20 minutes”" maxlength="200" required /><button type="button" class="voice-button" id="voice-capture" aria-label="Speak a task" title="Speak a task">${ico('mic')}</button><button class="primary-button" type="submit">Plan it ${ico('arrow')}</button></form><p class="quick-hint">Type or speak naturally. Review the suggested details before saving.</p>`;
+  }
+  function statCard(label, value, sub, icon, color) { return `<div class="stat-card"><div class="stat-top"><span class="stat-label">${label}</span><span class="stat-icon ${color}">${ico(icon)}</span></div><div class="stat-value">${value}</div><div class="stat-foot">${sub}</div></div>`; }
+  function rightRail(date, all) {
+    const prog = progress(all, date), minutes = all.filter(t => isDone(t, date)).reduce((sum, t) => sum + Number(t.duration || 0), 0);
+    const ritualsForDay=all.filter(t => t.repeat === 'daily');
+    const routines = ritualsForDay.slice(0, 6);
+    return `<aside class="right-column" aria-label="Daily insights">
+      <section class="card right-card progress-card"><h2>Daily progress <span class="small-badge">TODAY'S FLOW</span></h2><p class="card-subtitle">Every step forward counts.</p><div class="progress-circle" style="--progress:${prog.percent}%"><div class="progress-center"><strong>${prog.percent}%</strong><span>completed</span></div></div><div class="progress-footer"><span>Tasks done</span><strong>${prog.done} / ${prog.total}</strong></div><div class="progress-footer" style="border:0;padding-top:7px"><span>Time completed</span><strong>${hours(minutes)}</strong></div></section>
+      <section class="card right-card focus-card"><h2>Focus studio ${ico('clock')}</h2><p class="card-subtitle">Protect time for deep work.</p><div class="focus-time">${String(Math.floor(state.focus.duration/60)).padStart(2,'0')}:00</div><div class="focus-caption">Your next focus session</div><button data-view="focus">${ico('play')} Start focusing</button></section>
+      <section class="card right-card rituals-card"><h2>Daily rituals ${ico('check-circle')}</h2><p class="card-subtitle">Your repeating tasks. Starting one does not mark it done.</p><div class="routine-list">${routines.length ? routines.map(t => {
+        const done=isDone(t,date), selected=priorityIdsForDate(date).includes(t.id), cap=priorityIdsForDate(date).length>=3;
+        return `<div class="routine-item ritual-item"><span class="routine-icon ${t.category === 'learning' ? 'gold' : ''}">${ico(t.category === 'learning' ? 'book' : 'check-circle')}</span><div class="routine-item-copy"><strong>${esc(t.title)}</strong><span>${hours(Number(t.duration))} · Repeats every day · ${done?'Done for this day':'Not done for this day'}</span>
+        <div class="ritual-actions">${!done && date===today()?`<button type="button" class="ritual-action" data-ritual-start="${esc(t.id)}">Start</button>`:''}
+        <button type="button" class="ritual-action" data-ritual-done="${esc(t.id)}" data-ritual-date="${date}">${done?'Undo done':'Mark done'}</button>
+        ${!done?`<button type="button" class="ritual-action ${selected?'is-priority':''}" data-ritual-priority="${esc(t.id)}" data-ritual-date="${date}" aria-pressed="${selected}" ${!selected&&cap?'disabled title="Three priorities already chosen"':''}>${selected?'★ Priority':'☆ Make priority'}</button>`:''}</div></div></div>`;
+      }).join('') : `<p class="compact-info">Create a task and set Repeat to Every day to build your routine.</p>`}</div>${ritualsForDay.length>routines.length?`<p class="ritual-note">Showing 6 of ${ritualsForDay.length} daily rituals. See the rest in Today's Agenda.</p>`:''}<button type="button" class="ritual-add-button outline-button" data-add-ritual="1">+ Create daily ritual</button><p class="ritual-note">Rituals and Today's Agenda refer to the same task. Only “Mark done” records completion.</p></section>
+      <section class="card right-card templates-card"><h2>Quick-start activities</h2><p class="card-subtitle">Suggestions only. Review the details before adding a task.</p>${[
+        ['learning', 'Language practice', '20 min · Daily habit', 'book', 'orange'],
+        ['study', 'Study session', '45 min · Focused learning', 'school', 'blue'],
+        ['wellness', 'Movement break', '15 min · Light exercise', 'heart', '']
+      ].map(([key, name, sub, icon, color]) => `<button class="template-row" data-template="${key}"><span class="template-icon ${color}">${ico(icon)}</span><span><strong>${name}</strong><small>${sub}</small></span>${ico('chevron', 'arrow')}</button>`).join('')}</section>
+    </aside>`;
+  }
+
+  // A change-detection hint, not a security primitive. Stale plans are never silently applied.
+  function compassSourceHash(date) {
+    const raw=JSON.stringify({
+      // Completion is progress, not a schedule change; finishing a task must not invalidate an approved plan.
+      tasks:state.tasks.filter(t=>occurs(t,date)).map(t=>[t.id,t.title,t.time,t.duration,t.dueDate,t.repeat,t.priority]),
+      events:eventsOn(date).map(e=>[e.id,e.date,e.time,e.duration,e.title]),
+      timetable:periodsOn(date,true).map(p=>[p.id,p.time,p.duration,p.subject,p.weekdays,p.showInDay])
+    });
+    let hash=2166136261;
+    for(let i=0;i<raw.length;i++)hash=Math.imul(hash^raw.charCodeAt(i),16777619);
+    return (hash>>>0).toString(16).padStart(8,'0');
+  }
+  function approvedCompassPlan(date) { return state.plans.find(p=>p.date===date) || null; }
+  // Priorities are saved at selection time, independently of optional time plans.
+  // Existing V2 approved plans provide a non-destructive fallback on upgrade.
+  function priorityIdsForDate(date) {
+    const saved=state.priorities.find(row=>row.date===date);
+    return saved ? [...saved.taskIds] : [...(approvedCompassPlan(date)?.priorityTaskIds || [])];
+  }
+  function setPriorityIdsInMemory(date, taskIds) {
+    const ids=[...new Set(taskIds)].filter(id=>state.tasks.some(t=>t.id===id && occurs(t,date))).slice(0,3);
+    const remaining=state.priorities.filter(row=>row.date!==date);
+    if(remaining.length>=730) return false;
+    state.priorities=[...remaining,{date,taskIds:ids,updatedAt:new Date().toISOString()}]
+      .sort((a,b)=>a.date.localeCompare(b.date));
+    return true;
+  }
+  function persistPriorityIds(date, taskIds) {
+    const ids=[...new Set(taskIds)].filter(id=>state.tasks.some(t=>t.id===id && occurs(t,date))).slice(0,3);
+    const remaining=state.priorities.filter(row=>row.date!==date);
+    if (remaining.length>=730) {toast('The saved priority limit has been reached for this browser.');return false;}
+    state.priorities=[...remaining,{date,taskIds:ids,updatedAt:new Date().toISOString()}]
+      .sort((a,b)=>a.date.localeCompare(b.date));
+    if (!save()) {
+      compassChosen.clear();
+      for (const id of priorityIdsForDate(date)) compassChosen.add(id);
+      return false;
+    }
+    compassChosen.clear();
+    for(const id of ids)compassChosen.add(id);
+    lastPlanUndo=null;
+    return true;
+  }
+  function acceptCompassPlan() {
+    const draft=compassDraft,date=state.selectedDate;
+    if (!draft || draft.date!==date || draft.error || draft.unplaced.length ||
+      ![...draft.sessions,...(draft.pinned||[])].length) return toast('Review a complete plan before saving it.');
+    const current=approvedCompassPlan(date);
+    const original=state.plans.map(p=>({...p,sessions:p.sessions.map(x=>({...x})),priorityTaskIds:[...p.priorityTaskIds]}));
+    const item={date,priorityTaskIds:[...compassChosen],sourceHash:compassSourceHash(date),
+      approvedAt:new Date().toISOString(),
+      sessions:draft.sessions.map(p=>({taskId:p.id,start:DayframeCompass.fromMin(p.start),duration:p.duration}))};
+    // Keep per-date plans separate from the task template/recurrence source of truth.
+    const list=state.plans.filter(p=>p.date!==date);
+    list.push(item);list.sort((a,b)=>a.date.localeCompare(b.date));
+    if(list.length>730) return toast('Saved plan limit reached. Please remove an older plan before saving another.');
+    state.plans=list;
+    if (!save()) return;
+    lastPlanUndo={date,previous:original};
+    compassDraft=null;
+    render();toast(current?'Day plan updated. You can undo this change.':'Day plan saved. You can undo this change.');
+  }
+  function undoCompassPlan() {
+    if (!lastPlanUndo || lastPlanUndo.date!==state.selectedDate)return;
+    const previous=lastPlanUndo.previous;state.plans=previous;
+    if (!save()) return;
+    lastPlanUndo=null;compassDraft=null;render();toast('Day plan change undone.');
+  }
+  function removeCompassPlan() {
+    const date=state.selectedDate;
+    if (!approvedCompassPlan(date))return;
+    const original=state.plans.map(p=>({...p,sessions:p.sessions.map(x=>({...x})),priorityTaskIds:[...p.priorityTaskIds]}));
+    state.plans=state.plans.filter(p=>p.date!==date);
+    if (!save())return;
+    lastPlanUndo={date,previous:original};
+    compassDraft=null;render();toast('Saved day plan removed. Your tasks and events were not changed.');
+  }
+  function suggestCompassDay(date, tasks = state.tasks, selectedIds = priorityIdsForDate(date)) {
+    const clock = value => DayframeCompass.toMin(value);
+    const usualFrom = state.settings.availableFrom || '09:00';
+    const usualUntil = state.settings.availableUntil || '18:00';
+    let from = clock(usualFrom), until = clock(usualUntil);
+    if (from === null || until === null || until <= from || until - from > 900 || until - from < 15) {
+      return {date,error:'Set valid usual available hours in Preferences.',sessions:[],pinned:[],unplaced:[],selectedMinutes:0,availableMinutes:0,overloadMinutes:0};
+    }
+    if (date === today()) {
+      const now = new Date();
+      const nearestFive = Math.ceil((now.getHours()*60 + now.getMinutes())/5)*5;
+      from = Math.max(from,nearestFive);
+    }
+    // A short or elapsed window should explain the issue, not show a confusing error.
+    if (from + 15 > until) return {date,error:'Your usual available hours have ended for this day. Change them in Preferences or choose another day.',sessions:[],pinned:[],unplaced:[],selectedMinutes:0,availableMinutes:0,overloadMinutes:0};
+    return DayframeCompass.propose({date,tasks,events:state.events,timetable:state.timetable,
+      selectedIds,start:DayframeCompass.fromMin(from),end:DayframeCompass.fromMin(until),gap:10});
+  }
+  function frequentPrioritySuggestions(date) {
+    const totals=new Map();
+    // One count per day; ignore future dates and the current day.
+    for(const row of state.priorities){
+      if(row.date>=date)continue;
+      for(const id of new Set(row.taskIds||[]))totals.set(id,(totals.get(id)||0)+1);
+    }
+    return [...totals].filter(([id,count])=>count>=2 && !priorityIdsForDate(date).includes(id))
+      .map(([id,count])=>({task:state.tasks.find(task=>task.id===id),count}))
+      .filter(({task})=>task&&occurs(task,date)&&!isDone(task,date))
+      .sort((a,b)=>b.count-a.count).slice(0,3);
+  }
+  function renderFrequentPrioritySuggestions(date, rows = frequentPrioritySuggestions(date)) {
+    if(!rows.length||priorityIdsForDate(date).length>=3)return '';
+    return `<section class="frequent-priorities" aria-label="Frequently chosen priorities"><strong>Suggested priorities</strong><p>You chose these tasks on two or more earlier days. Select one to add it to your priorities.</p><div>${rows.map(({task,count})=>`<button type="button" class="outline-button" data-suggest-priority="${esc(task.id)}">☆ ${esc(task.title)} <small>${count} days</small></button>`).join('')}</div></section>`;
+  }
+  function renderDailyCompass(date) {
+    if (compassDate !== date) {
+      compassDate=date;compassChosen.clear();compassDraft=null;
+      for(const id of priorityIdsForDate(date)) compassChosen.add(id);
+    }
+    const open=compassOpen;
+    const approved=approvedCompassPlan(date);
+    const samePriorities=!!approved && approved.priorityTaskIds.length===compassChosen.size &&
+      approved.priorityTaskIds.every(id=>compassChosen.has(id));
+    const approvedFresh=!!approved && approved.sourceHash===compassSourceHash(date) && samePriorities;
+    const completedPriorities=approved ? approved.priorityTaskIds.filter(id=>{
+      const task=state.tasks.find(t=>t.id===id);
+      return task && occurs(task,date) && isDone(task,date);
+    }).length : 0;
+    const savedSession=approved?.sessions?.[0];
+    const savedSessionTask=savedSession && state.tasks.find(t=>t.id===savedSession.taskId);
+    const nextPriority=approved?.priorityTaskIds.map(id=>state.tasks.find(t=>t.id===id))
+      .find(task=>task && occurs(task,date) && !isDone(task,date));
+    const collapsedSummary=approved ? `<div class='compass-saved-peek' aria-label='Saved daily plan summary'>
+      <div><strong>${approvedFresh?'Plan saved':'Plan needs review'}</strong>
+        <span>${completedPriorities} of ${approved.priorityTaskIds.length} priorities completed</span></div>
+      ${!approvedFresh?'<p class="compass-warn">Your schedule changed. Review this plan before following its times.</p>':
+        savedSessionTask?`<small>${formatTime(savedSession.start)} · ${esc(savedSessionTask.title)} · Suggested session</small>`:''}
+      ${approvedFresh && approved.priorityTaskIds.length>0 && completedPriorities===approved.priorityTaskIds.length?
+        '<p class="compass-done-note">Your priorities for this day are complete.</p>':''}
+    </div>` : '';
+    const basic=`<div class="compass-heading"><div><span class="eyebrow">DAILY COMPASS</span>
+      <h2>What matters most on ${date===today()?'today':dateLabel(date,{month:'short',day:'numeric'})}?</h2>
+      <p>Choose up to three priorities. They are saved immediately; finding time is optional.</p></div>
+      <button class="${open ? 'outline-button' : 'primary-button'}" data-compass-open="${open?'no':'yes'}">${open?'Close':'Choose priorities →'}</button></div>`;
+
+    // A priority is a deliberate choice, never inferred from what remains unfinished.
+    // Saved priority cards are visually distinct from the full daily agenda.
+    const savedIds=priorityIdsForDate(date);
+    const selectedTasks=savedIds.map(id=>state.tasks.find(t=>t.id===id))
+      .filter(t=>t && occurs(t,date));
+    const candidates=dailyTasks(date,false).filter(t=>!isDone(t,date));
+    const cards=selectedTasks.map((t,index)=>{
+      const done=isDone(t,date);
+      const when=t.time ? `Scheduled ${formatTime(t.time)}` : 'Not scheduled';
+      return `<article class="compass-priority-card ${done?'done':''}">
+        <div class="compass-priority-top"><span class="compass-priority-number">${index+1}</span>
+          <div><strong>${esc(t.title)}</strong><small>${Number(t.duration)} minutes · ${when} · ${done?'Completed':'Not completed'}</small></div></div>
+        <div class="compass-priority-actions">
+          ${!done && date===today() ? `<button class="primary-button" data-compass-focus="${esc(t.id)}">Start focus →</button>` : ''}
+          ${!done && !t.time ? '<button class="outline-button" data-compass-find="1">See suggested time</button>' : ''}
+          ${!done && t.time ? `<button class="outline-button" data-compass-edit="${esc(t.id)}">Change time</button>` : ''}
+          <button class="outline-button" data-priority-remove="${esc(t.id)}" aria-label="Remove ${esc(t.title)} from priorities">Remove priority</button>
+        </div></article>`;
+    }).join('');
+    const prioritySection=`<section class="compass-pinned" aria-label="Your selected priorities">
+      <div class="compass-quick-heading"><h3>My priorities for this day</h3><span>${selectedTasks.length} of 3 chosen</span></div>
+      ${cards ? `<div class="compass-priority-list">${cards}</div>` :
+        '<p class="compass-muted">Choose a task to pin it here.</p>'}
+      ${selectedTasks.length && selectedTasks.every(t=>isDone(t,date))?'<p class="compass-done-note">Your selected priorities are complete. You do not need to choose more.</p>':''}
+    </section>`;
+    if (!open) {
+      const space=Math.max(0,3-selectedTasks.length);
+      const suggestions = frequentPrioritySuggestions(date);
+      const suggestionIds = new Set(suggestions.map(({task}) => task.id));
+      const otherCandidates = candidates.filter(task => !savedIds.includes(task.id) && !suggestionIds.has(task.id)).slice(0, space);
+      const quick=otherCandidates.length ? `<div class="compass-quick-priorities">
+        <div class="compass-quick-heading"><h3>Quick picks from your agenda</h3></div>
+        <p class="compass-muted">Choose an unfinished task to add it to your priorities.</p>
+        <div class="compass-quick-list">${otherCandidates.map(t=>`<label class="compass-choice compass-quick-choice">
+          <input type="checkbox" data-compass-choice="${esc(t.id)}">
+          <span><strong>${esc(t.title)}</strong><small>${t.time?formatTime(t.time):'Anytime'} · ${esc(categories[t.category]?.name || 'Personal')}</small></span>
+        </label>`).join('')}</div>
+        ${candidates.length>otherCandidates.length+suggestions.length?'<p class="compass-muted">Choose priorities to view all unfinished activities.</p>':''}
+      </div>` : '';
+      return `<section class="card compass-card" aria-label="Daily Compass">${basic}${prioritySection}${renderFrequentPrioritySuggestions(date, suggestions)}${collapsedSummary}${quick}</section>`;
+    }
+    const actualTasks=[...compassChosen].map(id=>candidates.find(t=>t.id===id)).filter(Boolean);
+    const commitments=DayframeCompass.fixedCommitments({date,tasks:state.tasks,events:state.events,timetable:state.timetable});
+    const externalCommitments=commitments.filter(c=>c.kind!=='scheduled-task');
+    const scheduledTaskCount=commitments.length-externalCommitments.length;
+    // Suggestions are computed automatically, in memory; only the approval button writes a plan.
+    // Fixed tasks/events/periods remain untouched by the scheduling engine.
+    const planned=actualTasks.length ? (compassDraft && compassDraft.date===date ? compassDraft : (compassDraft=suggestCompassDay(date))) : null;
+
+    const directionNext=selectedTasks.find(t=>!isDone(t,date));
+    const directionText=directionNext ? directionNext.time
+      ? `${directionNext.title} is scheduled for ${formatTime(directionNext.time)}. Open Focus Studio when you're ready.`
+      : `${directionNext.title} needs ${Number(directionNext.duration)} minutes. Want Dayframe to find an available time?`
+      : selectedTasks.length ? 'Your selected priorities are complete. Other unfinished activities can stay in your agenda.' : '';
+    const direction = compassDirectionVisible && directionText ? `<div class="compass-direction"><div><small>DAILY DIRECTION · OPTIONAL</small>
+      <p>${esc(directionText)}</p></div><button class="linkbtn" data-compass-hide="yes">Hide</button></div>` : '';
+    const availabilityInfo=`<div class="compass-availability"><strong>Suggested around your commitments</strong>
+      <p>Using your usual availability (${formatTime(state.settings.availableFrom || '09:00')}–${formatTime(state.settings.availableUntil || '18:00')}).
+      Suggested times fit around your existing schedule. Save the plan to keep them.</p>
+      <button class="outline-button" data-compass-settings="1">Change my usual hours</button></div>`;
+    const candidateCards = candidates.length ? `<fieldset class="compass-choices"><legend>Unfinished tasks for this day</legend><p class="compass-muted">Choose up to three to add to your priorities.</p>
+      ${candidates.map(t=>`<label class="compass-choice"><input type="checkbox" data-compass-choice="${esc(t.id)}" ${compassChosen.has(t.id)?'checked':''}>
+      <span><strong>${esc(t.title)}</strong><small>${Number.isInteger(Number(t.duration))&&Number(t.duration)>0?`${Number(t.duration)} minutes`:'Duration not confirmed'} · ${t.time?'Scheduled '+formatTime(t.time):'Flexible'} · ${esc(categories[t.category]?.name || 'Personal')} · ${esc(t.priority||'medium')} priority</small></span></label>`).join('')}
+      </fieldset>` : `<p class="compass-muted">No unfinished tasks for this day. Add a task to get started.</p>`;
+
+    const savedPanel = approved ? `<section class="compass-proposal compass-saved" aria-label="Saved day plan">
+      <h3>Saved day plan <span>${approvedFresh?'Approved':'Review needed'}</span></h3>
+      ${!approvedFresh?'<p class="compass-warn">Your tasks or fixed commitments changed since this plan was approved. Preview again before relying on these times.</p>':''}
+      ${approved.sessions.map(slot=>{
+        const task=state.tasks.find(t=>t.id===slot.taskId);
+        return `<div class="compass-session"><div><strong>${esc(task?.title||'Task no longer available')}</strong>
+          <small>${formatTime(slot.start)}–${formatMinuteTime(DayframeCompass.toMin(slot.start) + slot.duration)} · Saved for this date</small></div>
+          ${approvedFresh&&task&&date===today()?`<button class="outline-button" data-compass-focus="${esc(slot.taskId)}">Focus on this →</button>`:''}</div>`;
+
+      }).join('')}
+      ${approved.priorityTaskIds.filter(id=>!approved.sessions.some(slot=>slot.taskId===id)).map(id=>{
+        const task=state.tasks.find(t=>t.id===id);
+        return `<div class="compass-session compass-already-set"><div><strong>${esc(task?.title||'Task no longer available')}</strong>
+        <small>${task?.time?formatTime(task.time):'Time not available'} · Already on your schedule when approved</small></div>
+        ${approvedFresh&&task&&date===today()?`<button class="outline-button" data-compass-focus="${esc(id)}">Focus on this →</button>`:''}</div>`;
+      }).join('')}
+      <div class="compass-plan-actions"><button class="outline-button" data-compass-remove="1">Remove saved plan</button>
+        ${lastPlanUndo?.date===date?'<button class="outline-button" data-compass-undo="1">Undo last change</button>':''}</div>
+      <p class="compass-muted">Your task templates and appointments remain unchanged.</p>
+    </section>` : (lastPlanUndo?.date===date?'<div class="compass-plan-actions"><button class="outline-button" data-compass-undo="1">Undo plan removal</button></div>':'');
+    const proposed=planned ? `<section class="compass-proposal" aria-live="polite"><h3>Suggested times <span>Review before saving</span></h3>
+      ${planned.error ? `<p class="compass-warn">${esc(planned.error)}</p>` : `
+      <p class="compass-muted">${planned.selectedMinutes} flexible minutes to place · ${planned.availableMinutes} minutes open before buffers</p>
+      ${planned.overloadMinutes?`<p class="compass-warn">Not everything fits your usual availability. You can adjust your hours in Preferences or select fewer priorities.</p>`:''}
+
+      ${(planned.pinned||[]).map(row=>`<div class="compass-session compass-already-set"><div><strong>${esc(row.title)}</strong><small>${formatMinuteTime(row.start)} · Already on your schedule, unchanged</small></div>
+        ${date===today()?`<button class="outline-button" data-compass-focus="${esc(row.id)}">Focus on this →</button>`:''}</div>`).join('')}
+      ${planned.sessions.map(row=>`<div class="compass-session"><div><strong>${esc(row.title)}</strong><small>${formatMinuteTime(row.start)}–${formatMinuteTime(row.end)} · ${esc(row.reason)}</small></div>
+        ${date===today()?`<button class="outline-button" data-compass-focus="${esc(row.id)}">Focus on this →</button>`:''}</div>`).join('')}
+      ${planned.unplaced.map(row=>`<p class="compass-warn"><strong>${esc(row.title)}:</strong> ${esc(row.reason)}</p>`).join('')}
+      ${(planned.unplaced.length || planned.overloadMinutes) && compassChosen.size>1 ? '<button class="outline-button" data-compass-adjust="1">Try a lighter plan →</button>' : ''}
+      ${!planned.sessions.length&&!planned.unplaced.length&&!(planned.pinned||[]).length?'<p class="compass-muted">No activity needs a new time right now.</p>':''}
+
+      ${!planned.unplaced.length && !planned.error && [...planned.sessions,...(planned.pinned||[])].length ?
+        '<button class="primary-button compass-accept" data-compass-accept="1">Save this day plan</button>' :
+        '<p class="compass-muted">Adjust the plan to place all selected tasks before saving.</p>'}
+      <p class="compass-muted">Nothing is saved until you approve. Your existing task times, routines and appointments will not be moved.</p>`}
+    </section>` : '';
+    return `<section class="card compass-card" aria-label="Daily Compass">${basic}${prioritySection}${renderFrequentPrioritySuggestions(date)}${direction}
+      <div class="compass-grid"><div>${candidateCards}</div><div><h3>Already committed</h3>
+      ${externalCommitments.length ? externalCommitments.slice(0,5).map(c=>`<div class="compass-fixed"><strong>${esc(c.title)}</strong><small>${formatMinuteTime(c.start)}–${formatMinuteTime(c.end)} · ${esc(c.kind==='timetable'?'Timetable':c.kind==='event'?'Event':'Scheduled task')}</small></div>`).join('') : '<p class="compass-muted">No calendar events or timetable periods recorded for this day.</p>'}
+      ${scheduledTaskCount?`<p class="compass-muted">${scheduledTaskCount} task${scheduledTaskCount===1?' is':'s are'} already scheduled and protected.</p>`:''}
+      ${availabilityInfo}<button class="outline-button compass-preview" data-compass-preview="yes" ${actualTasks.length?'':'disabled'}>Refresh suggestions ↻</button>${actualTasks.length?'':'<p class="compass-muted">Choose a priority to get suggested times.</p>'}</div></div>${savedPanel}${proposed}
+    </section>`;
+  }
+  function renderToday() {
+    const date = state.selectedDate, tasks = dailyTasks(date), all = dailyTasks(date, false), p = progress(tasks, date);
+    const planned = tasks.reduce((n, t) => n + Number(t.duration || 0), 0) + periodsOn(date, true).reduce((n, p) => n + Number(p.duration || 0), 0);
+    const focusMins = state.focusLog.filter(s => s.date === date).reduce((n, s) => n + s.minutes, 0);
+    const selectedIsToday = date === today();
+    return `<div class="content-grid"><div class="main-column"><section class="welcome"><div class="eyebrow">YOUR DAILY COMMAND CENTER</div><div class="welcome-row"><div><h1>${selectedIsToday ? `${getGreeting()}${state.settings.name ? `, ${esc(state.settings.name)}` : ''} <span aria-hidden="true">✳</span>` : dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric' })}</h1><p>${selectedIsToday ? "Let's make today feel a little more intentional." : 'A clearer view of what matters on this day.'}</p></div><button class="date-jump" data-pick-date="1">${ico('calendar')} ${dateLabel(date, { month: 'short', day: 'numeric', year: 'numeric' })}</button></div><input id="date-picker-inline" class="date-input" type="date" value="${date}" aria-label="Jump to date" />${weekStrip()}</section>${quickCapturePanel()}
+      <div class="stats-grid">${statCard('Tasks completed', `${p.done}<small> / ${p.total}</small>`, 'Keep your momentum going', 'check-circle', 'lilac')}${statCard('Time planned', `${hours(planned)}`, 'Your scheduled commitment', 'clock', 'peach')}${statCard('Focus logged', `${hours(focusMins)}`, 'Finished focus sessions', 'sparkles', 'mint')}</div>
+      ${renderDailyCompass(date)}
+      <div class="section-heading"><div><h2>${selectedIsToday ? "Today's agenda" : 'Daily agenda'}</h2><span>${tasks.length} activities ${state.category !== 'all' ? `· ${esc(categories[state.category]?.name || "Area")}` : ''}${state.search ? ' · Search results' : ''}</span></div><div class="section-tools">${selectionAction()}<button class="outline-button" data-auto-plan="1" title="Preview times for one-time unscheduled tasks">${ico('sparkles')} Auto-arrange</button>${lastArrangeUndo ? `<button class="outline-button" data-undo-arrange="1">Undo arrangement</button>` : ''}<button class="subtle-button" data-add="1">+ Add task</button></div></div>${selectionToolbar()}${taskList(tasks, date, 'Add a task or use a quick-start suggestion to plan this day.', true)}
+      ${dailyTimetable(date)}<div class="section-heading"><h2>Calendar events</h2><div class="section-tools"><button class="subtle-button" data-view="calendar">View calendar</button><button class="outline-button" data-add-event="1">${ico('plus')} Event</button></div></div>${eventsOn(date).length ? `<div class="card event-list">${eventsOn(date).map(eventRow).join('')}</div>` : `<div class="empty-event"><span>${ico('calendar')} No events on this date</span><button data-add-event="1">+ Add an event</button></div>`}
+      <div class="planning-note"><div class="mini-sparkle">${ico('sparkles')}</div><div><strong>Make progress, not a perfect checklist.</strong><p>Start with your highest-impact task, leave space between sessions, and protect the routines you care about.</p></div></div>
+    </div>${rightRail(date, all)}</div>`;
+  }
+  // Calendar's two presentations share the same stored task and event records.
+  // The month grid is the default; the second tab is a chronological briefing.
+  let calendarMode = 'month';
+  function calendarViewTabs() {
+    return `<div class="calendar-view-tabs" role="group" aria-label="Calendar views">
+      <button type="button" data-calendar-mode="month" aria-pressed="${calendarMode === 'month'}" class="${calendarMode === 'month' ? 'selected' : ''}">Calendar</button>
+      <button type="button" data-calendar-mode="upcoming" aria-pressed="${calendarMode === 'upcoming'}" class="${calendarMode === 'upcoming' ? 'selected' : ''}">Upcoming <span>· Next 14 Days</span></button>
+    </div>`;
+  }
+  function calendarUpcomingPresentation() {
+    const start = today();
+    const end = addDays(start, 13);
+    const seenRecurring = new Set();
+    const groups = Array.from({ length: 14 }, (_, i) => {
+      const date = addDays(start, i);
+      // Upcoming is a complete look-ahead, never filtered by unrelated task searches.
+      // Repeating routines are summarized at their next occurrence, not printed 14 times.
+      const tasks = dailyTasks(date, false).filter(task => {
+        if (task.repeat === 'none') return true;
+        if (seenRecurring.has(task.id)) return false;
+        seenRecurring.add(task.id);
+        return true;
+      });
+      return { date, events: eventsOn(date), tasks };
+    }).filter(group => group.events.length || group.tasks.length);
+    const rows = group => {
+      const items = [
+        ...group.events.map(event => ({ kind: 'event', item: event })),
+        ...group.tasks.map(task => ({ kind: 'task', item: task }))
+      ].sort((a,b) => (a.item.time || '99:99').localeCompare(b.item.time || '99:99'));
+      return items.map(({kind,item}) => {
+        if (kind === 'event') return `<div class="calendar-upcoming-row"><span class="upcoming-mark event"></span><div class="calendar-upcoming-copy"><strong>${esc(item.title)}</strong><small>Event · ${formatTime(item.time)}</small></div><button class="outline-button" data-edit-event="${esc(item.id)}" aria-label="Edit event ${esc(item.title)}">View</button></div>`;
+        const done = isDone(item, group.date);
+        const recurring = item.repeat !== 'none' ? ` · ${esc(item.repeat)} routine, next occurrence` : '';
+        return `<div class="calendar-upcoming-row"><span class="upcoming-mark task"></span><div class="calendar-upcoming-copy"><strong>${esc(item.title)}</strong><small>${item.time ? `Scheduled task · ${formatTime(item.time)}` : 'To-do due · Anytime'}${recurring} · ${done ? 'Completed' : 'Not completed'}</small></div><button class="outline-button" data-edit="${esc(item.id)}" aria-label="Edit task ${esc(item.title)}">View</button></div>`;
+      }).join('');
+    };
+    return `<section class="calendar-upcoming" aria-label="Upcoming activities over the next 14 days">
+      <div class="upcoming-intro"><div><div class="eyebrow">LOOKING AHEAD</div><h2>Upcoming · Next 14 Days</h2><p>${dateLabel(start,{month:'short',day:'numeric'})} – ${dateLabel(end,{month:'short',day:'numeric',year:'numeric'})} · Your upcoming tasks and events, all in one place.</p></div></div>
+      ${groups.length ? groups.map(group=>`<section class="card calendar-upcoming-day"><div class="calendar-upcoming-day-title"><h3>${group.date === start ? 'Today' : dateLabel(group.date,{weekday:'long',month:'short',day:'numeric'})}</h3><span>${group.tasks.length} ${group.tasks.length === 1 ? 'task' : 'tasks'} · ${group.events.length} ${group.events.length === 1 ? 'event' : 'events'}</span></div>${rows(group)}</section>`).join('') : '<div class="card calendar-upcoming-empty"><strong>A little breathing room.</strong><p>No tasks or events are due in the next 14 days. Activities outside this period remain in Calendar.</p></div>'}
+      <p class="calendar-upcoming-footnote">Recurring routines appear once at their next occurrence. Completing a focus session does not mark a task complete.</p>
+    </section>`;
+  }
+  function renderUpcoming() {
+    const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i));
+    const groups = days.map(date => ({ date, tasks: dailyTasks(date, false), events: eventsOn(date) })).filter(g => g.tasks.length || g.events.length);
+    return `<div class="list-page"><section class="page-intro"><div class="eyebrow">LOOKING AHEAD</div><div class="page-header-row"><div><h1>Upcoming days</h1><p>See your tasks and events for the next two weeks.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section><div class="task-manage-row">${selectionAction()}</div>${selectionToolbar()}${groups.length ? groups.map(g => `<div class="group-header"><h2>${g.date === today() ? 'Today' : dateLabel(g.date)}</h2><span>${g.tasks.length} tasks · ${g.events.length} events</span></div>${g.events.length ? `<div class="card event-list upcoming-events">${g.events.map(eventRow).join('')}</div>` : ''}${g.tasks.length ? taskList(g.tasks, g.date) : ''}`).join('') : taskList([], state.selectedDate, 'There are no tasks or events in the next two weeks.')}</div>`;
+  }
+
+  // Keep the month markers compact. The selected date shows its complete schedule.
+  const calendarTasks = date => dailyTasks(date, false).filter(t => t.repeat === 'none');
+  function calendarTimedTaskRow(task, date) {
+    const now = new Date();
+    const passed = date < today() || (date === today() && timeToMins(task.time) + task.duration <= now.getHours() * 60 + now.getMinutes());
+    const status = isDone(task, date) ? ' · Completed' : passed ? ' · Still open' : '';
+    return `<div class="event-row calendar-task-event"><span class="event-time">${formatTime(task.time)}</span><span class="event-mark task-mark"></span><span class="event-copy"><strong>${esc(task.title)}</strong><small>Scheduled task${status}</small></span><button class="edit-task" data-edit="${esc(task.id)}" aria-label="Edit task ${esc(task.title)}">${ico('edit')}</button></div>`;
+  }
+  function calendarPeriodRow(period) {
+    return `<div class="event-row calendar-period-event"><span class="event-time">${formatTime(period.time)}</span><span class="event-mark task-mark"></span><span class="event-copy"><strong>${esc(period.subject)}</strong><small>Timetable${period.location ? ` · ${esc(period.location)}` : ''}</small></span><button class="edit-task" data-edit-period="${esc(period.id)}" aria-label="Edit period ${esc(period.subject)}">${ico('edit')}</button></div>`;
+  }
+  function renderCalendar() {
+    const intro = `<section class="page-intro"><div class="eyebrow">MAKE SPACE FOR LIFE</div><div class="page-header-row"><div><h1>Calendar</h1><p>Appointments, events, study sessions, and tasks—together.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section>`;
+    if (calendarMode === 'upcoming') return intro + calendarViewTabs() + calendarUpcomingPresentation();
+    const first = parseDate(`${state.calendarMonth}-01`);
+    const offset = (first.getDay() + 6) % 7;
+    const days = Array.from({length:42}, (_, i) => addDays(fmtDate(first), i-offset));
+
+    const monthName = first.toLocaleDateString(undefined, {month:'long',year:'numeric'});
+    const date = state.selectedDate;
+    const selectedTasks = dailyTasks(date, false);
+    const scheduled = [
+      ...eventsOn(date).map(item => ({item, row: eventRow(item)})),
+      ...selectedTasks.filter(task => task.time).map(item => ({item, row: calendarTimedTaskRow(item, date)})),
+      ...periodsOn(date).map(item => ({item, row: calendarPeriodRow(item)}))
+    ].sort((a, b) => a.item.time.localeCompare(b.item.time));
+    const due = selectedTasks.filter(task => !task.time && task.repeat === 'none');
+    const selectedRituals = selectedTasks.some(task => !task.time && task.repeat !== 'none');
+    const selectedPlan=approvedCompassPlan(state.selectedDate);
+    const planNeedsReview=!!selectedPlan && selectedPlan.sourceHash!==compassSourceHash(state.selectedDate);
+    // A saved Compass suggestion is NOT a timed calendar appointment. Keep it distinct.
+    const planIndicator=selectedPlan ? `<div class="calendar-plan-status" aria-label="Daily Compass plan status">
+      <strong>${planNeedsReview?'Day plan needs review':'Day plan saved'}</strong>
+      <small>${selectedPlan.sessions.length} suggested ${selectedPlan.sessions.length===1?'session':'sessions'} · Separate from fixed calendar appointments.</small>
+    </div>` : '';
+    const scheduleRows = scheduled.map(entry => entry.row).join('');
+    return `${intro}${calendarViewTabs()}
+      <div class="calendar-layout"><section class="card calendar-card"><div class="calendar-header"><h2>${monthName}</h2><div><button data-calendar-today="1" class="outline-button">Today</button><button class="icon-button" data-month-shift="-1" aria-label="Previous month">${ico('chevron')}</button><button class="icon-button" data-month-shift="1" aria-label="Next month">${ico('chevron')}</button></div></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="calendar-weekday">${d}</span>`).join('')}${days.map(date => { const tasks = calendarTasks(date), events = eventsOn(date); return `<button class="calendar-day ${date.slice(0,7) !== state.calendarMonth ? 'outside' : ''} ${date === state.selectedDate ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${dateLabel(date)}: ${events.length} events and ${tasks.length} one-time tasks" aria-pressed="${date === state.selectedDate}"><strong>${parseDate(date).getDate()}</strong><span class="calendar-dots">${events.length ? '<i class="event-dot"></i>' : ''}${tasks.length ? '<i class="task-dot"></i>' : ''}</span></button>`; }).join('')}</div><div class="calendar-legend"><span><i class="event-dot"></i> Events</span><span><i class="task-dot"></i> One-time tasks</span></div></section><aside class="card selected-day"><div class="eyebrow">SELECTED DAY</div><h2>${dateLabel(state.selectedDate)}</h2><div class="selected-day-actions"><button class="outline-button calendar-plan-link" data-calendar-plan="1">${priorityIdsForDate(state.selectedDate).length?'Review priorities →':'Choose priorities →'}</button><button class="outline-button" data-add-event="1">+ Event</button><button class="outline-button" data-add="1">+ Task</button></div>${planIndicator}<h3>Schedule${scheduled.length ? ` <span class="schedule-count">· ${scheduled.length}</span>` : ''}</h3>${scheduled.length ? `<div class="selected-day-schedule">${scheduleRows}</div>` : '<p class="compact-info">No timed items for this date.</p>'}<h3>To-dos due</h3>${due.length ? due.map(t => `<button class="calendar-task calendar-due-task" data-edit="${esc(t.id)}" aria-label="Edit task ${esc(t.title)}"><span class="space-dot ${esc(categories[t.category]?.color || 'purple')}"></span><span>${esc(t.title)}</span><small>Anytime ${isDone(t, state.selectedDate) ? '· Completed' : ''}</small></button>`).join('') : '<p class="compact-info">No one-time tasks due.</p>'}${selectedRituals ? '<p class="calendar-ritual-note">Untimed rituals stay in <strong>My Day</strong>.</p>' : ''}</aside></div>`;
+  }
+  function renderTimetable() {
+    const weekdays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+    const slots = [...new Set(state.timetable.map(p=>p.time))].sort();
+    const subjects = new Set(state.timetable.map(p=>p.subject.trim().toLowerCase())).size;
+    const sessions = state.timetable.reduce((total,p)=>total+p.weekdays.length,0);
+    const table = `<div class="timetable-scroll"><table class="school-timetable"><thead><tr><th scope="col">Time</th>${weekdays.map(d=>`<th scope="col">${d}</th>`).join('')}</tr></thead><tbody>${slots.map(time=>`<tr><th scope="row"><strong>${formatTime(time)}</strong></th>${weekdays.map((day,index)=>{const periods=state.timetable.filter(p=>p.time===time&&p.weekdays.includes(index));return `<td>${periods.length?periods.map(p=>`<button class="class-period ${esc(p.color || 'blue')}" data-edit-period="${esc(p.id)}" aria-label="Edit ${esc(p.subject)} on ${day}"><strong>${esc(p.subject)}</strong><span>${hours(Number(p.duration))}${p.location ? ` · ${esc(p.location)}` : ''}</span><small>Edit period ${ico('edit')}</small></button>`).join(''):'<span class="empty-period" aria-label="No period">—</span>'}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return `<section class="page-intro"><div class="eyebrow">A PLACE FOR YOUR WEEKLY ROUTINE</div><div class="page-header-row"><div><h1>My timetable</h1><p>Build a school-style schedule for subjects, classes, work shifts, or recurring activities.</p></div><button class="primary-button" data-add-period="1">${ico('plus')} Add period</button></div></section><div class="timetable-summary"><span>${ico('school')} <strong>${subjects}</strong> subjects or activities</span><span>${ico('clock')} <strong>${sessions}</strong> weekly periods</span><span>${ico('calendar')} Repeats every week</span></div>${slots.length?table:`<div class="card timetable-welcome"><div class="timetable-welcome-icon">${ico('school')}</div><h2>Let's set up your weekly timetable.</h2><p>Add Mathematics on Monday at 9 AM, French on Wednesday, or any regular class or activity. Choose one or more weekdays for each period.</p><button class="primary-button" data-add-period="1">${ico('plus')} Add your first period</button></div>`}<div class="timetable-help"><div>${ico('check-circle')} <strong>Timetable ≠ tasks.</strong> These periods are saved separately from your to-do list.</div><p>Choose “Show in My Day” on a period to see it with your daily plan. From there, you can create a one-time study or homework task.</p></div>`;
+  }
+  function renderDateGroups(items, getDate, renderRows, emptyMessage) {
+    const current = today();
+    const yesterday = addDays(current, -1);
+    const byDate = new Map([[current, []], [yesterday, []]]);
+    for (const item of items) {
+      const date = getDate(item);
+      if (!byDate.has(date)) byDate.set(date, []);
+      byDate.get(date).push(item);
+    }
+    const otherDates = [...byDate.keys()].filter(date => date !== current && date !== yesterday);
+    const dates = [current, yesterday,
+      ...otherDates.filter(date => date < yesterday).sort().reverse(),
+      ...otherDates.filter(date => date > current).sort()
+    ];
+    const dateFormat = new Intl.DateTimeFormat('en-GB', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+    });
+    return dates.map(date => {
+      const rows = byDate.get(date);
+      const relativeDay = date === current ? 'Today' : date === yesterday ? 'Yesterday' : '';
+      return `<div class="card listing-date-group">
+        <h3 class="listing-date-heading">${ico('calendar')}<span>
+          ${relativeDay ? `<span class="listing-relative-day">${relativeDay}</span>` : ''}
+          <time datetime="${esc(date)}">${dateFormat.format(parseDate(date))}</time>
+        </span></h3>
+        ${rows.length ? renderRows(rows, date) : `<p class="listing-empty-day">${emptyMessage}</p>`}
+      </div>`;
+    }).join('');
+  }
+  function renderTaskDateGroups(tasks) {
+    const current = today();
+    const yesterday = addDays(current, -1);
+    const rows = tasks.flatMap(task => {
+      if (task.repeat !== 'daily' && task.repeat !== 'weekly') return [{task, date: task.dueDate}];
+      // Show recent schedules and recorded completions without filling the page with every repeat.
+      const dates = new Set((task.completedDates || []).filter(date => date < current));
+      if (occurs(task, yesterday)) dates.add(yesterday);
+      const start = task.dueDate > current ? task.dueDate : current;
+      const offset = task.repeat === 'weekly' ? (weekdayIndex(task.dueDate) - weekdayIndex(start) + 7) % 7 : 0;
+      dates.add(addDays(start, offset));
+      return [...dates].map(date => ({task, date}));
+    });
+    rows.sort((a, b) => (a.task.time || '99:99').localeCompare(b.task.time || '99:99') ||
+      (priorityRank[a.task.priority] ?? 1) - (priorityRank[b.task.priority] ?? 1));
+    return renderDateGroups(rows, row => row.date,
+      (dayRows, date) => `<div class="task-list">${dayRows.map(({task}) =>
+        taskRow(task, date, false, date <= current)
+      ).join('')}</div>`, 'No tasks scheduled.');
+  }
+  function renderAll() {
+    const search = state.search.toLowerCase();
+    const tasks = state.tasks.filter(task =>
+      (state.category === 'all' || task.category === state.category) &&
+      `${task.title} ${task.notes || ''} ${categories[task.category]?.name || ''}`.toLowerCase().includes(search)
+    );
+    const events = state.events.filter(event =>
+      `${event.title} ${event.location || ''}`.toLowerCase().includes(search)
+    ).sort((a, b) => a.time.localeCompare(b.time));
+    const eventGroups = renderDateGroups(events, event => event.date,
+      rows => `<div class="event-list">${rows.map(eventRow).join('')}</div>`, 'No events scheduled.');
+    const filters = [['all','All areas'], ...Object.entries(categories).map(([id, category]) => [id, category.name])];
+    return `<div class="list-page"><section class="page-intro"><h1>Tasks &amp; events</h1>
+      <nav class="listing-jump" aria-label="Jump to a list">
+        <a class="outline-button" href="#listing-tasks">Tasks</a>
+        <a class="outline-button" href="#listing-events">Events</a>
+      </nav></section>
+      <section class="listing-section" aria-labelledby="listing-tasks"><div class="page-header-row">
+        <h2 id="listing-tasks">Tasks <small>${tasks.length}</small></h2>
+        <button class="primary-button" data-add="1">${ico('plus')} Add task</button>
+      </div>
+      <div class="filter-tabs" aria-label="Filter tasks by area">${filters.map(([id, label]) =>
+        `<button class="filter-tab ${state.category === id ? 'selected' : ''}" data-filter="${esc(id)}" aria-pressed="${state.category === id}">${esc(label)}</button>`
+      ).join('')}</div>
+      <div class="task-manage-row">${selectionAction()}</div>${selectionToolbar()}
+      ${tasks.length || (!search && state.category === 'all') ? renderTaskDateGroups(tasks) : '<p class="compact-info">No tasks match these filters.</p>'}</section>
+      <section class="listing-section" aria-labelledby="listing-events"><div class="page-header-row">
+        <h2 id="listing-events">Events <small>${events.length}</small></h2>
+        <button class="outline-button" data-add-event="1">${ico('plus')} Add event</button>
+      </div>
+      ${events.length || !search ? eventGroups : '<p class="compact-info">No events match your search.</p>'}</section>
+    </div>`;
+  }
+  function renderSessionOutcome() {
+    if (!sessionOutcome) return '';
+    if (sessionOutcome.type==='break') return `<section class="card focus-outcome" role="status"><h3>Break finished</h3><p>Ready when you are. Your work is still here.</p><div class="focus-outcome-actions"><button class="primary-button" data-session-action="return">Return to focus</button></div></section>`;
+    const linked=state.tasks.find(t=>t.id===sessionOutcome.taskId);
+    const available=linked && !isDone(linked,sessionOutcome.date);
+    return `<section class="card focus-outcome" role="status" aria-live="polite"><span class="eyebrow">SESSION COMPLETE</span><h3>${sessionOutcome.minutes} minutes of focus logged</h3><p>${linked?`You worked on ${esc(linked.title)}. What next?`:'Your time was logged. What next?'}</p><div class="focus-outcome-actions">${available?'<button class="primary-button" data-session-action="complete">Mark task complete</button>':''}<button class="outline-button" data-session-action="continue">Continue working</button><button class="outline-button" data-session-action="break">Take a 5-minute break</button></div><p class="compact-info">Finishing a timer does not automatically complete a task.</p></section>`;
+  }
+  // Approved day-plan priorities remain the authority for handoff, not session order.
+  function getPriorityHandoff(date, justCompletedId) {
+    const ids=[...new Set(priorityIdsForDate(date))];
+    if (!ids.length) return null;
+    if (!ids.includes(justCompletedId)) return null;
+    const existing=ids.map(id=>state.tasks.find(t=>t.id===id)).filter(t=>t && occurs(t,date));
+    const done=existing.filter(t=>isDone(t,date)).length;
+    const next=existing.find(t=>!isDone(t,date));
+    return {date,completed:done,total:existing.length,nextId:next?.id||'',completedId:justCompletedId};
+  }
+  function renderPriorityHandoff() {
+    if (!priorityHandoff || priorityHandoff.date!==today()) return '';
+    const current=getPriorityHandoff(priorityHandoff.date,priorityHandoff.completedId);
+    if (!current || !current.total) return '';
+    const next=state.tasks.find(t=>t.id===current.nextId);
+    return `<section class="focus-handoff card" aria-label="Daily Compass next step" role="status">
+      <span class="eyebrow">DAILY COMPASS · PROGRESS</span>
+      <h3>${current.completed} of ${current.total} priorities complete</h3>
+      ${next ? `<p>Next priority: <strong>${esc(next.title)}</strong>. Ready when you are.</p>
+        <button class="primary-button" data-priority-handoff="${esc(next.id)}">Focus on next priority →</button>` :
+        `<p>You've completed your selected priorities for today.</p>`}
+      <button class="outline-button" data-view="today">View Daily Compass</button>
+      <p class="compact-info">No focus session starts automatically.</p>
+    </section>`;
+  }
+  function sessionAction(action) {
+    if (action==='skip' && focusMode==='break' && !sessionOutcome) {
+      clearInterval(timerHandle);state.focus.running=false;focusMode='work';sessionOutcome=null;state.focus.remaining=state.focus.duration;render();return;
+    }
+    if (!sessionOutcome || state.focus.running) return;
+    if (action==='complete' && sessionOutcome.type==='work') {
+      const t=state.tasks.find(t=>t.id===sessionOutcome.taskId);
+      if (!t || isDone(t,sessionOutcome.date)) { sessionOutcome=null;render();return; }
+      if (t.repeat==='daily'||t.repeat==='weekly') t.completedDates=[...new Set([...(t.completedDates||[]),sessionOutcome.date])].sort();
+      else t.completed=true;
+      if (!save()) return; // save() rolls back on failure.
+      const completedDate=sessionOutcome.date;
+      sessionOutcome=null;focusMode='work';state.focus.remaining=state.focus.duration;
+      priorityHandoff=getPriorityHandoff(completedDate,t.id);
+      // Keep the user's choice explicit: never switch their selected task or start the timer.
+      state.focus.linkedTaskId='';
+      render();toast('Task complete. Your progress is up to date.');return;
+    }
+    if (action==='continue'&&sessionOutcome.type==='work') {
+      priorityHandoff=null;sessionOutcome=null;focusMode='work';state.focus.remaining=state.focus.duration;render();return;
+    }
+    if (action==='break'&&sessionOutcome.type==='work') {
+      priorityHandoff=null;sessionOutcome=null;focusMode='break';state.focus.remaining=BREAK_SECONDS;render();return;
+    }
+    if (action==='return'&&sessionOutcome.type==='break') {
+      sessionOutcome=null;focusMode='work';state.focus.remaining=state.focus.duration;render();
+    }
+  }
+  // One focused task per uninterrupted session. Paused sessions retain the task binding.
+  function focusSessionLocked() {
+    return state.focus.running || !!sessionOutcome || focusMode==='break' ||
+      (focusMode==='work' && state.focus.remaining < state.focus.duration);
+  }
+  function prepareFocusTask(task) {
+    if (!task || focusSessionLocked()) return false;
+    state.focus.linkedTaskId=task.id;
+    const minutes=Number(task.duration);
+    if (Number.isInteger(minutes) && minutes>=5 && minutes<=240) {
+      state.focus.duration=minutes*60;
+      state.focus.remaining=minutes*60;
+    }
+    priorityHandoff=null;
+    return true;
+  }
+  function renderFocus() {
+    const date = today();
+    const recent = [...state.focusLog].reverse().slice(0, 5);
+    const todaySessions = state.focusLog.filter(row => row.date === date);
+    const todayMinutes = todaySessions.reduce((sum,row)=>sum+(Number(row.minutes)||0),0);
+    const priorityIds=(typeof priorityIdsForDate==='function'?priorityIdsForDate(date):[]);
+    const completedPriorities=priorityIds.filter(id=>{const t=state.tasks.find(t=>t.id===id);return t&&isDone(t,date);}).length;
+    const nextPriority=priorityIds.map(id=>state.tasks.find(t=>t.id===id)).find(t=>t&&occurs(t,date)&&!isDone(t,date));
+    // F4: Show selected priorities up front, while retaining an optional picker for everything else.
+    // These buttons merely bind an existing task. They never start a timer or mark work as done.
+    const focusLocked=focusSessionLocked();
+    const priorityTasks=priorityIds.map(id=>state.tasks.find(t=>t.id===id)).filter(t=>t && occurs(t,date));
+    const activeTask=state.tasks.find(t=>t.id===state.focus.linkedTaskId);
+    const focusPriorityPicker=`<section class="focus-priority-picker" aria-label="Today's priority shortcuts">
+      <div class="focus-picker-heading"><h3>Today's priorities</h3><span>${completedPriorities} of ${priorityTasks.length} complete</span></div>
+      ${priorityTasks.length?`<div class="focus-priority-options">${priorityTasks.map((t,i)=>{
+        const done=isDone(t,date),active=state.focus.linkedTaskId===t.id;
+        return `<button type="button" class="focus-priority-choice ${active?'is-selected':''}" data-focus-priority="${esc(t.id)}" aria-pressed="${active}" ${done||focusLocked?'disabled':''}>
+          <span class="focus-priority-index">${i+1}</span><span class="focus-priority-info"><strong>${esc(t.title)}</strong><small>${done?'Completed today':active?'Selected for focus':`${Number(t.duration)||30} min · Ready to focus`}</small></span>
+          <span class="focus-priority-state">${done?'Done':active?'Selected':'Select'}</span></button>`;
+      }).join('')}</div>`:
+      `<p class="compact-info">No priorities selected yet. You can still focus on another task.</p><button type="button" class="outline-button" data-view="today">Choose priorities in Daily Compass →</button>`}
+      <div class="focus-active-task" role="status" aria-live="polite"><small>YOUR NEXT SESSION</small><strong>${activeTask&&!isDone(activeTask,date)?esc(activeTask.title):'Open focus session'}</strong><span>${focusLocked?'Finish or reset this session before switching tasks.':'Your timer starts only when you press Start focus.'}</span></div>
+    </section>`;
+    return `<section class="page-intro"><div class="eyebrow">DEEP WORK, MADE SIMPLE</div><h1>Focus studio</h1><p>One thing at a time. Choose a task, set a timer, and give it your attention.</p></section><div class="focus-layout"><section class="timer-panel" data-focus-state="${focusMode === 'break' ? 'break' : sessionOutcome ? 'complete' : state.focus.running ? 'active' : 'ready'}"><div class="eyebrow">${focusMode==='break'?'TIME TO REST':'YOUR FOCUS SPACE'}</div><div class="focus-task-hero" aria-live="polite"><span>${focusMode==='break'?'TAKING A BREAK':state.focus.running?'CURRENTLY FOCUSING ON':focusSessionLocked()?'YOUR PAUSED SESSION':'READY TO FOCUS ON'}</span><strong>${focusMode==='break'?'Rest and recharge':esc(activeTask?.title || 'Open focus session')}</strong></div><div class="timer-ring" id="timer-ring"><div class="timer-ring-inner"><div id="timer-display" class="timer-display">25:00</div><div id="timer-state" class="timer-state">Ready to begin</div></div></div><div class="timer-presets">${focusMode==='break'?'':[15,20,25,30,45,60].map(m => `<button class="timer-preset ${state.focus.duration === m * 60 ? 'selected' : ''}" data-timer-preset="${m}" ${focusLocked ? 'disabled' : ''}>${m} min</button>`).join('')}</div><form id="custom-focus-form" class="custom-focus-form"><label for="custom-focus-minutes">Custom focus time</label><div><div class="focus-minute-picker"><input id="custom-focus-minutes" type="number" min="5" max="240" step="1" inputmode="numeric" value="${Math.round(state.focus.duration/60)}" ${focusLocked?'disabled':''} aria-describedby="custom-focus-hint"/><div class="focus-minute-steppers">
+      <button type="button" data-focus-step="-1" aria-label="Decrease focus time" title="Subtract 1 minute" ${focusLocked?'disabled':''}><span aria-hidden="true">▴</span></button>
+      <button type="button" data-focus-step="1" aria-label="Increase focus time" title="Add 1 minute" ${focusLocked?'disabled':''}><span aria-hidden="true">▾</span></button>
+      </div></div><span>minutes</span><button type="submit" class="outline-button" ${focusLocked?'disabled':''}>Set duration</button></div><small id="custom-focus-hint">5–240 minutes. Reset a paused session to change its duration.</small></form><div class="timer-actions"><button class="primary-button" id="timer-toggle" ${sessionOutcome?'disabled':''}>${ico(state.focus.running ? 'pause' : 'play')} ${state.focus.running ? 'Pause' : focusMode==='break'?'Start break':'Start focus'}</button><button class="outline-button" id="timer-reset" ${sessionOutcome?'disabled':''}>Reset</button></div><p class="compact-info">${focusMode==='break'?'Breaks are not counted as focused work.':'Sessions log after the full timer finishes. Keep this tab open while focusing.'}</p>${renderSessionOutcome()}${renderPriorityHandoff()}${focusMode==='break'&&!sessionOutcome?'<button class="outline-button focus-skip-break" data-session-action="skip">Skip break and return to focus</button>':''}</section><aside class="card timer-context"><h3>Choose what to focus on</h3><p>Select a priority below, or choose any other unfinished activity. Your timer will not start automatically.</p>${focusPriorityPicker}<details class="focus-other-tasks" ${!priorityTasks.length?'open':''}><summary>Choose another task</summary><label for="focus-task">Other unfinished tasks</label><select id="focus-task" ${focusLocked?'disabled':''}><option value="">An open work session</option>${(()=>{const active=dailyTasks(date,false).filter(t=>!isDone(t,date)); const priorityIds=priorityIdsForDate(date); const picked=priorityIds.map(id=>active.find(t=>t.id===id)).filter(Boolean); const others=active.filter(t=>!priorityIds.includes(t.id)); const opts=rows=>rows.map(t=>`<option value="${esc(t.id)}" ${state.focus.linkedTaskId===t.id?'selected':''}>${esc(t.title)}</option>`).join(''); return (picked.length?`<optgroup label="Your priorities">${opts(picked)}</optgroup>`:'')+(others.length?`<optgroup label="Other unfinished tasks">${opts(others)}</optgroup>`:'');})()}</select><p class="compact-info">Selecting a task does not mark it complete or change your daily priorities.</p></details><div class="group-header"><h2>Today's focus</h2><span>${hours(todayMinutes)} logged · ${todaySessions.length} ${todaySessions.length===1?'session':'sessions'}</span></div><p class="compact-info">Only completed work sessions from today count here.</p><div class="group-header"><h2>Recent sessions</h2><span>Latest 5</span></div><div class="session-list">${recent.length ? recent.map(s => `<div class="session-item"><span>${esc(s.date)} · ${esc(s.label || 'Focus session')}</span><strong>${hours(s.minutes)}</strong></div>`).join('') : '<p class="compact-info">Your completed sessions will appear here.</p>'}</div></aside></div>`;
+  }
+  function renderResources() {
+    const hasCyberInterest = state.tasks.some(t => t.category === 'cyber' || /cybersecurity|penetration test|web security/i.test(t.title));
+    const resources = resourceCatalog.filter(r => r.id !== 'cyber' || hasCyberInterest);
+    const topics = [...new Set(state.tasks.filter(t => !t.completed).slice(-4).map(t => t.title))].slice(0, 3);
+    state.resourceTopics = topics;
+    return `<section class="page-intro"><div class="eyebrow">CURIOSITY IS A SUPERPOWER</div><h1>Explore & learn</h1><p>Compare resources and choose what suits the way you like to learn.</p></section><form id="research-form" class="research-bar"><input id="research-query" type="search" name="q" aria-label="Research search" maxlength="200" placeholder="What would you like to research today?" required /><button class="primary-button" type="submit">${ico('search')} Search web</button></form>${topics.length ? `<div class="topic-section"><h2>Inspired by your tasks</h2><div class="topic-chips">${topics.map((topic,i) => `<button data-topic-choice="${i}">${ico('search')} ${esc(topic)} ${ico('chevron')}</button>`).join('')}</div></div>` : ''}<div class="resource-grid">${resources.map(r => `<article class="card resource-card"><span class="resource-card-icon ${r.color}">${ico(r.icon)}</span><h3>${r.title}</h3><p>${r.desc}</p><button class="resource-open" data-resource="${r.id}">${r.label} ${ico('arrow')}</button></article>`).join('')}</div><div class="learning-banner"><div><div class="eyebrow" style="color:#c1bdff">YOUR GROWTH, ON THE CALENDAR</div><h3>Turn curiosity into a daily habit.</h3><p>Plan language practice, study, or exercise around your life. The next small step is what counts.</p></div><button data-template="learning">+ Add 20-minute habit</button></div>`;
+  }
+  function openResourceChoices(resource) {
+    if (!resource) return;
+    $('#resource-title').textContent = `Explore ${resource.title.toLowerCase()}`;
+    $('#resource-subtitle').textContent = resource.desc || 'Choose one of the following websites to explore.';
+    $('#resource-options').innerHTML = resource.options.map(option => `<a class="provider-option" href="${esc(option.url)}" target="_blank" rel="noopener noreferrer"><div class="provider-main"><strong>${esc(option.name)}</strong><span class="provider-style">${esc(option.style)}</span></div><p>${esc(option.description)}</p><span class="provider-open">Visit website ${ico('external')}</span></a>`).join('');
+    $('#resource-more-link').href = `https://www.google.com/search?q=${encodeURIComponent(resource.search || resource.title + ' learning resources')}`;
+    $('#resource-backdrop').hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('#close-resource').focus();
+  }
+  function openTopicChoices(topic) {
+    const q = encodeURIComponent(topic);
+    openResourceChoices({title:topic, desc:'Pick the kind of source you want to explore for this task.', search:`${topic} tutorials resources`, options:[
+      {name:'Google Search',style:'Web resources',description:'See tutorials and guides from different websites.',url:`https://www.google.com/search?q=${q}`},
+      {name:'YouTube',style:'Videos',description:'Look for video lessons and demonstrations.',url:`https://www.youtube.com/results?search_query=${q}`},
+      {name:'Google Scholar',style:'Academic sources',description:'Look for papers and scholarly articles on this topic.',url:`https://scholar.google.com/scholar?q=${q}`},
+      {name:'Wikipedia',style:'Background overview',description:'Begin with an overview and follow references.',url:`https://en.wikipedia.org/w/index.php?search=${q}`}
+    ]});
+  }
+  function closeResourceChoices() { $('#resource-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function renderWorkspace() {
+    const count = state.tasks.length, completed = state.tasks.filter(t => t.completed || (t.completedDates || []).length).length;
+    const upcomingEvents = [...state.events].filter(e=>e.date>=today()).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).slice(0,3);
+    return `<section class="page-intro"><div class="eyebrow">YOUR PERSONAL CORNER</div><h1>Your workspace</h1><p>One place to see the things you are organizing in Dayframe.</p></section>
+      <div class="workspace-hero card"><div class="workspace-avatar">${esc((state.settings.name || 'Y').charAt(0).toUpperCase())}</div><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2>${state.settings.name ? `${esc(state.settings.name)}'s space` : 'Your space'}</h2><p>Customize your routine, keep track of your activities, and make it yours.</p></div><button class="outline-button" data-open-settings="1">${ico('settings')} Edit preferences</button></div>
+      <div class="workspace-overview"><div class="card workspace-stat"><span>My tasks</span><strong>${count}</strong><button data-view="all">View all ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Tasks with progress</span><strong>${completed}</strong><button data-view="today">Open My day ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Calendar events</span><strong>${state.events.length}</strong><button data-view="calendar">View calendar ${ico('arrow')}</button></div></div>
+      <div class="workspace-panels"><section class="card workspace-panel"><div class="section-heading"><h2>My areas</h2><button class="subtle-button" data-open-area="1">+ Add area</button></div><p>These are your categories. You decide what belongs in your planner.</p><div class="workspace-area-list">${Object.entries(categories).map(([id,c])=>`<button data-category="${esc(id)}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span>${ico('chevron')}</button>`).join('')}</div></section><section class="card workspace-panel"><div class="section-heading"><h2>Upcoming events</h2><button class="subtle-button" data-view="calendar">Calendar</button></div>${upcomingEvents.length ? upcomingEvents.map(e=>`<div class="workspace-event"><span>${dateLabel(e.date,{month:'short',day:'numeric'})}</span><strong>${esc(e.title)}</strong><small>${formatTime(e.time)}</small></div>`).join('') : '<p>No upcoming events yet. Add your next appointment in Calendar.</p>'}<div class="workspace-note"><strong>Private by default</strong><p>Your tasks and events are currently stored in this browser. Account sync and connected services are planned for later.</p></div></section></div>`;
+  }
+  const areaIdeas = {
+    learning: [ ['20-minute language practice','Practice a language for 20 minutes',20,'daily'], ['Study a chapter','Study one chapter and write notes',45,'none'], ['Weekly revision','Review what I learned this week',30,'weekly'] ],
+    work: [ ['Next project milestone','Make progress on the next project milestone',45,'none'], ['Plan tomorrow’s work','Choose tomorrow’s work priorities',15,'daily'], ['Weekly review','Review project progress and next steps',30,'weekly'] ],
+    personal: [ ['Daily reset','Plan errands and personal priorities',15,'daily'], ['Make an appointment','Arrange an upcoming appointment',20,'none'], ['Weekly life admin','Review personal plans for the week',30,'weekly'] ],
+    wellness: [ ['Movement break','Take a gentle movement break',15,'daily'], ['Walk outside','Go for a walk',20,'daily'], ['Weekly wellbeing check-in','Review my wellbeing habits',20,'weekly'] ]
+  };
+  function ideasForArea(id) {
+    const name = categories[id]?.name || 'this area';
+    const normalized = name.toLowerCase();
+    const key = areaIdeas[id] ? id : /school|university|language|study|learn|exam/.test(normalized) ? 'learning' : /fitness|health|exercise|gym/.test(normalized) ? 'wellness' : /office|project|client|business|work/.test(normalized) ? 'work' : null;
+    return key ? areaIdeas[key] : [[`Make progress in ${name}`,`Spend focused time on ${name}`,30,'none'],['Plan the next step',`Plan my next step in ${name}`,15,'none'],['Build a weekly routine',`Review my progress in ${name}`,20,'weekly']];
+  }
+  function renderAreaDashboard() {
+    const id = state.activeArea, area = categories[id];
+    if (!area) return `<div class="card task-empty"><strong>This area is no longer available.</strong><button data-view="workspace">View your workspace</button></div>`;
+    const tasks = state.tasks.filter(t=>t.category===id).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||(a.time||'').localeCompare(b.time||''));
+    const todayDate = today();
+    const dueToday = tasks.filter(t=>occurs(t,todayDate));
+    // This counts today's due occurrences that are done; the current data model
+    // does not store completion timestamps for one-time tasks.
+    const completed = dueToday.filter(t=>isDone(t,todayDate)).length;
+    const next = [];
+    for(let d=0;d<7;d++){const date=addDays(todayDate,d);for(const t of tasks)if(occurs(t,date))next.push({t,date});}
+    next.sort((a,b)=>a.date.localeCompare(b.date)||(a.t.time||'99:99').localeCompare(b.t.time||'99:99'));
+    const outstanding = next.filter(({t,date})=>!isDone(t,date));
+    const finished = next.length-outstanding.length;
+    const seenRoutines = new Set();
+    const comingUp = outstanding.filter(({t})=>{
+      if (t.repeat === 'none') return true;
+      if (seenRoutines.has(t.id)) return false;
+      seenRoutines.add(t.id);
+      return true;
+    }).slice(0,6);
+    const ideas=ideasForArea(id);
+    return `<div class="area-dashboard"><section class="card area-hero"><div class="area-heading"><span class="area-hero-icon ${esc(area.color)}">${ico('grid')}</span><div><div class="eyebrow">MY AREAS / YOUR FOCUS SPACE</div><h1>${esc(area.name)}</h1><p>${area.goal ? esc(area.goal) : 'Give this part of your life its own plans and progress. Add a goal to make this space more personal.'}</p></div></div><div class="area-hero-buttons"><button class="outline-button" data-edit-area="${esc(id)}">${ico('edit')} Customize</button><button class="outline-button" data-delete-area="${esc(id)}">${ico('trash')} Delete area</button><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} Add task</button></div></section>
+      <div class="area-stats"><div class="card"><span>Total tasks</span><strong>${tasks.length}</strong><small>Distinct tasks in this area</small></div><div class="card"><span>Done on today's list</span><strong>${completed}</strong><small>Of ${dueToday.length} due today</small></div><div class="card"><span>Next 7 days</span><strong>${outstanding.length}</strong><small>Not yet done · ${next.length} task occurrences, ${finished} done</small></div></div>
+      <div class="area-sections"><section class="card area-section"><div class="section-heading"><div><h2>Ideas to get started</h2><p>Small suggestions for ${esc(area.name)}. Nothing is added until you save it.</p></div></div><div class="area-ideas">${ideas.map((idea,i)=>`<button data-area-idea="${i}"><span>${ico('sparkles')}</span><strong>${esc(idea[0])}</strong>${ico('plus')}</button>`).join('')}</div></section><section class="card area-section"><div class="section-heading"><div><h2>Coming up</h2><p>Unfinished tasks due in this area over the next 7 days. Calendar events are not included.</p></div></div>${comingUp.length?`<div class="area-upcoming">${comingUp.map(({t,date})=>`<div><span>${dateLabel(date,{month:'short',day:'numeric'})}</span><strong>${esc(t.title)}${t.repeat!=='none' ? ` · ${esc(t.repeat)}` : ''}</strong><small>${formatTime(t.time)}</small></div>`).join('')}</div>`:'<p class="compact-info">No unfinished tasks due in this area over the next 7 days.</p>'}</section></div>
+      <div class="section-heading area-task-heading"><div><h2>Tasks in ${esc(area.name)}</h2><span>${tasks.length} total · manage each task here</span></div></div>${tasks.length?renderTaskDateGroups(tasks):`<div class="card area-empty"><p>No tasks in ${esc(area.name)} yet. Start with a small action.</p><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} Add your first task</button></div>`}</div>`;
+  }
+  function render() {
+    const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'Tasks & events', timetable: 'Timetable', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', area:categories[state.activeArea]?.name || 'My area' };
+    $('#view-content').innerHTML = recoveryBanner() + ({ today: renderToday, calendar: renderCalendar, upcoming: renderUpcoming, all: renderAll, timetable: renderTimetable, focus: renderFocus, resources: renderResources, workspace: renderWorkspace, area:renderAreaDashboard }[state.view] || renderToday)();
+    $('#breadcrumb-current').textContent = titles[state.view];
+    // Keep a quick-create action on My Day and All Tasks. Context-specific
+    // pages have their own purpose-driven primary controls (Add period, etc.).
+    $('#add-task-top').style.display = ['today','all'].includes(state.view) ? '' : 'none';
+    document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === state.view));
+    $('#spaces-nav').innerHTML = Object.entries(categories).map(([id, c]) => `<div class="space-item"><button data-category="${esc(id)}" class="${state.view==='area'&&state.activeArea===id?'selected':''}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span></button><button class="space-edit" data-edit-area="${esc(id)}" aria-label="Customize ${esc(c.name)}" title="Customize area">${ico('edit')}</button></div>`).join('');
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time';
+    $('#timezone-badge').textContent = tz.split('/').pop().replaceAll('_', ' ') + ' time';
+    $('#profile-name').textContent = state.settings.name ? `${state.settings.name}'s workspace` : 'Your workspace';
+    $('#avatar').textContent = state.settings.name ? state.settings.name.charAt(0).toUpperCase() : 'Y';
+    if (state.view === 'focus') updateTimerDisplay();
+  }
+  const onboardingDialog = $('#onboarding-dialog');
+  const onboardingMinutes = [10, 25, 45];
+  const firstDaySuggestions = {
+    learning: ['Review one topic and write three takeaways', 'Practise a language', 'Outline one assignment'],
+    work: ['List the next three steps for a project', 'Draft the first section of a document', 'Clear one outstanding work task'],
+    personal: ['Make a short list for an upcoming errand', 'Sort one thing I have been putting off', 'Plan one thing for tomorrow'],
+    wellness: ['Take a walk', 'Do a short stretch', 'Set aside a few minutes to unwind']
+  };
+  let onboarding;
+
+  function openOnboarding() {
+    onboarding = { step: 1, area: '', areaName: '', title: '', duration: 25, repeat: false, draftId: uid() };
+    closeSettings();
+    renderOnboarding();
+    onboardingDialog.showModal();
+    $('#onboarding-title').focus();
+  }
+
+  function onboardingArea() {
+    if (onboarding.area !== 'custom') return { id: onboarding.area, name: categories[onboarding.area]?.name };
+    const name = onboarding.areaName.trim();
+    const existing = Object.entries(categories).find(([, area]) => area.name.toLowerCase() === name.toLowerCase());
+    return { id: existing?.[0], name: existing?.[1].name || name };
+  }
+
+  function onboardingPlan() {
+    const date = today();
+    const area = onboardingArea();
+    const title = onboarding.title.trim();
+    const existing = state.tasks.find(task => area.id === task.category && occurs(task, date) && !isDone(task, date) &&
+      task.title.trim().toLowerCase() === title.toLowerCase());
+    const task = existing || { ...makeTask(title, area.id || 'area-preview', '', onboarding.duration, 'medium',
+      onboarding.repeat ? 'daily' : 'none'), id: onboarding.draftId };
+    const priorities = priorityIdsForDate(date);
+    const canPrioritize = priorities.includes(task.id) || (priorities.length < 3 &&
+      state.priorities.filter(row => row.date !== date).length < 730);
+    const preview = canPrioritize && !task.time ?
+      suggestCompassDay(date, existing ? state.tasks : [...state.tasks, task], [task.id]) : null;
+    return { area, task, date, existing, canPrioritize, slot: preview?.sessions?.[0] };
+  }
+
+  function starterTimeHint(minutes) {
+    if (minutes === 10) return 'Aim for a first step you can finish quickly, like outlining or gathering what you need.';
+    if (minutes === 45) return 'Choose one outcome you can work on without switching tasks.';
+    return 'Give one small task your attention for a short focus session.';
+  }
+
+  function renderOnboarding() {
+    const { step } = onboarding;
+    const headers = ['What matters today?', 'Choose one small step', 'Your first day plan'];
+    let body;
+    let actions;
+    if (step === 1) {
+      const options = [...Object.entries(categories).map(([id, area]) => [id, area.name]), ['custom', 'Create your own area']];
+      body = `<p>Pick one part of your day to start with. You can add more areas anytime.</p>
+        <fieldset class="starter-choices"><legend class="sr-only">Area</legend>
+        ${options.map(([id, name]) => `<label class="starter-option"><input type="radio" name="area" value="${esc(id)}" required ${id === onboarding.area ? 'checked' : ''}><span>${esc(name)}</span></label>`).join('')}</fieldset>
+        <label class="starter-field" id="starter-custom-area" ${onboarding.area === 'custom' ? '' : 'hidden'}>Name your area
+          <input name="areaName" value="${esc(onboarding.areaName)}" maxlength="32" ${onboarding.area === 'custom' ? 'required' : 'disabled'} placeholder="e.g. University"></label>`;
+    } else if (step === 2) {
+      const area = onboardingArea();
+      const suggestions = Object.hasOwn(firstDaySuggestions, area.id) ? firstDaySuggestions[area.id] :
+        ['Pick one thing to prepare', 'Write the next step for this goal'];
+      body = `<p>What’s one thing you’d like to get done in <strong>${esc(area.name)}</strong>?</p>
+        <label class="starter-field">Your first task<input id="starter-task" name="title" required maxlength="120" value="${esc(onboarding.title)}" placeholder="e.g. Outline my assignment"></label>
+        <div class="starter-ideas" aria-label="Optional task ideas">${suggestions.map(title => `<button type="button" class="outline-button" data-starter-idea="${esc(title)}">${esc(title)}</button>`).join('')}</div>
+        <fieldset class="starter-time"><legend>How much time can you give it?</legend>
+          <div class="starter-choices">${onboardingMinutes.map(minutes => `<label class="starter-option"><input type="radio" name="duration" value="${minutes}" ${minutes === onboarding.duration ? 'checked' : ''}><span>${minutes} min</span></label>`).join('')}</div>
+        </fieldset>
+        <p id="starter-time-hint" class="starter-hint" aria-live="polite">${starterTimeHint(onboarding.duration)}</p>
+        <label class="starter-repeat"><input type="checkbox" name="repeat" ${onboarding.repeat ? 'checked' : ''}> Repeat this task daily</label>`;
+    } else if (step === 3) {
+      const { task, area, date, existing, canPrioritize, slot } = onboardingPlan();
+      onboarding.reviewDate = date;
+      body = `<p>${esc(dateLabel(date))} · ${canPrioritize ? 'One priority' : 'One task'}</p>
+        <div class="starter-plan">
+          <span>${esc(area.name)} · ${task.duration} minutes${task.repeat === 'daily' ? ' · Daily routine' : ''}</span>
+          <strong>${esc(task.title)}</strong>
+          <p>${existing ? 'Dayframe found this task in your agenda and will reuse it.' : 'You picked this task and the time you can give it.'}</p>
+        </div>
+        ${task.time ? `<p>Already scheduled at ${formatTime(task.time)}.</p>` : slot ?
+          `<p><strong>One possible time:</strong> ${formatMinuteTime(slot.start)}–${formatMinuteTime(slot.end)}. It fits around the commitments you’ve entered. Review timing in Daily Compass.</p>` :
+          '<p>Keep this flexible and work on it when you’re ready.</p>'}
+        ${canPrioritize ? '' : '<p>Your priority list has no space for another item. You can manage priorities from My Day.</p>'}`;
+      actions = '<button class="primary-button" type="submit">Save &amp; open My Day</button>';
+    }
+    onboardingDialog.innerHTML = `<form id="onboarding-form">
+      <div class="starter-top"><span><span class="starter-brand mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Step ${step} of 3</span>
+        <button class="subtle-button" type="button" data-starter-action="skip">Skip for now</button></div>
+      <h2 id="onboarding-title" tabindex="-1">${headers[step - 1]}</h2>
+      <div class="starter-body">${body}</div>
+      <p class="starter-error" role="alert" hidden></p>
+      <div class="starter-actions">
+        ${step === 2 || step === 3 ? '<button class="quiet-button" type="button" data-starter-action="back">Back</button>' : ''}
+        ${actions || `<button class="primary-button" type="submit">${step === 1 ? 'Continue' : 'Preview my day'}</button>`}
+      </div>
+    </form>`;
+    if (onboardingDialog.open) $('#onboarding-title').focus();
+  }
+
+  function rememberOnboardingDraft(form) {
+    if (onboarding.step === 1) {
+      onboarding.area = form.elements.area.value;
+      onboarding.areaName = form.elements.areaName.value.trim();
+    }
+    if (onboarding.step === 2) {
+      onboarding.title = form.elements.title.value.trim();
+      onboarding.duration = Number(form.elements.duration.value);
+      onboarding.repeat = form.elements.repeat.checked;
+    }
+  }
+
+  function onboardingError(message) {
+    const error = onboardingDialog.querySelector('.starter-error');
+    error.textContent = message;
+    error.hidden = false;
+  }
+
+  function saveOnboardingPlan() {
+    const { area, task, date, existing, canPrioritize } = onboardingPlan();
+    if (onboarding.reviewDate !== date) {
+      renderOnboarding();
+      onboardingError('The date changed while this guide was open. Review the updated plan before saving.');
+      return;
+    }
+    if (!existing) {
+      if (!area.id) {
+        area.id = `area-${uid()}`;
+        categories[area.id] = { name: area.name, short: area.name, color: 'purple', goal: '' };
+      }
+      task.category = area.id;
+      state.tasks.push(task);
+    }
+    const ids = priorityIdsForDate(date);
+    if (canPrioritize && !ids.includes(task.id)) setPriorityIdsInMemory(date, [...ids, task.id]);
+    state.settings.onboardingComplete = true;
+    if (!save()) return onboardingError('Your plan couldn’t be saved. Check browser storage and try again.');
+    compassDate = '';
+    onboardingDialog.close();
+    state.selectedDate = date;
+    state.search = '';
+    $('#global-search').value = '';
+    setView('today');
+    const priorityButton = [...document.querySelectorAll('.compass-pinned [data-compass-focus]')]
+      .find(button => button.dataset.compassFocus === task.id);
+    (priorityButton || $('#view-content')).focus();
+  }
+
+  function leaveOnboarding() {
+    if (state.settings.onboardingComplete !== true) {
+      state.settings.onboardingComplete = true;
+      save();
+    }
+    onboardingDialog.close();
+    $('#view-content').focus();
+  }
+
+  $('#open-onboarding').addEventListener('click', openOnboarding);
+  onboardingDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    leaveOnboarding();
+  });
+  onboardingDialog.addEventListener('change', event => {
+    if (event.target.name === 'duration') {
+      $('#starter-time-hint').textContent = starterTimeHint(Number(event.target.value));
+      return;
+    }
+    if (event.target.name !== 'area') return;
+    const field = $('#starter-custom-area');
+    field.hidden = event.target.value !== 'custom';
+    const input = field.querySelector('input');
+    input.disabled = field.hidden;
+    input.required = !field.hidden;
+    if (!field.hidden) input.focus();
+  });
+  onboardingDialog.addEventListener('click', event => {
+    const idea = event.target.closest('[data-starter-idea]');
+    if (idea) {
+      const input = $('#starter-task');
+      input.value = idea.dataset.starterIdea;
+      input.focus();
+      return;
+    }
+    const action = event.target.closest('[data-starter-action]')?.dataset.starterAction;
+    if (action === 'back') {
+      rememberOnboardingDraft($('#onboarding-form'));
+      onboarding.step--;
+      renderOnboarding();
+    } else if (action === 'skip') leaveOnboarding();
+  });
+  onboardingDialog.addEventListener('submit', event => {
+    event.preventDefault();
+    rememberOnboardingDraft(event.target);
+    if (onboarding.step === 3) {
+      saveOnboardingPlan();
+      return;
+    }
+    if (onboarding.step === 1 && !onboardingArea().name) return onboardingError('Enter a name for this area.');
+    if (onboarding.step === 2 && !onboarding.title) return onboardingError('Enter one small task to start with.');
+    onboarding.step++;
+    renderOnboarding();
+  });
+
+  const clockFields = new Map();
+  const clockOptions = count => Array.from({length:count}, (_, index) => index);
+  for (const group of document.querySelectorAll('[data-clock-field]')) {
+    const value = group.querySelector('input[type="hidden"]');
+    const [hour, minute, meridiem] = group.querySelectorAll('select');
+    const anytime = group.hasAttribute('data-optional') ? '<option value="">Anytime</option>' : '';
+    hour.innerHTML = anytime + clockOptions(12).map(index => `<option>${index + 1}</option>`).join('');
+    minute.innerHTML = clockOptions(60).map(index => `<option value="${index}">${String(index).padStart(2, '0')}</option>`).join('');
+    const setTime = time => {
+      value.value = time;
+      const [hours, minutes] = time ? time.split(':').map(Number) : [0, 0];
+      hour.value = time ? String(hours % 12 || 12) : '';
+      minute.value = String(minutes);
+      meridiem.value = hours >= 12 ? 'PM' : 'AM';
+      minute.disabled = meridiem.disabled = !time;
+    };
+    clockFields.set(value, setTime);
+    group.addEventListener('change', () => {
+      if (!hour.value) {
+        setTime('');
+        return;
+      }
+      const hours = Number(hour.value) % 12 + (meridiem.value === 'PM' ? 12 : 0);
+      setTime(minsToTime(hours * 60 + Number(minute.value)));
+    });
+  }
+  function setClockField(field, time) {
+    clockFields.get(field)(time);
+  }
+  function openTask(id = '', preset = null) {
+    activeQuickStart=false;duplicateQuickStartApproved=false;
+    const duplicatePanel=$('#quickstart-duplicate');if(duplicatePanel)duplicatePanel.hidden=true;
+    const t = state.tasks.find(t => t.id === id);
+    const form = $('#task-form'); form.reset();
+    $('#task-category').innerHTML = Object.entries(categories).map(([key, area]) => `<option value="${esc(key)}">${esc(area.name)}</option>`).join('');
+    form.elements.id.value = t?.id || '';
+    form.elements.title.value = t?.title || preset?.title || '';
+    const requestedArea=t?.category || preset?.category || (state.category === 'all' ? 'personal' : state.category);
+    form.elements.category.value = categories[requestedArea] ? requestedArea : (categories[state.activeArea] ? state.activeArea : Object.keys(categories)[0]);
+    form.elements.priority.value = t?.priority || preset?.priority || 'medium';
+    form.elements.dueDate.value = t?.dueDate || preset?.dueDate || state.selectedDate;
+    setClockField(form.elements.time, t?.time || preset?.time || '');
+    form.elements.duration.value = t?.duration || preset?.duration || '30';
+    form.elements.repeat.value = t?.repeat || preset?.repeat || 'none';
+    form.elements.reminder.value = t?.reminder ?? preset?.reminder ?? -1;
+    form.elements.notes.value = t?.notes || preset?.notes || '';
+    const priorityDate=form.elements.dueDate.value;
+    const priorityIds=priorityIdsForDate(priorityDate);
+    const priorityChoice=form.elements.makePriority;
+    priorityChoice.checked=!!(t && priorityIds.includes(t.id));
+    priorityChoice.disabled=!priorityChoice.checked && priorityIds.length>=3;
+    $('#task-priority-hint').textContent=priorityChoice.disabled
+      ? 'Three priorities are already chosen for this date. Remove one in Daily Compass to make room.'
+      : 'Optional. This highlights the task in Daily Compass; it does not mark it complete or schedule it.';
+    $('#modal-title').textContent = t ? 'Edit your task' : (preset?.ritual ? 'Create a daily ritual' : 'Create a task');
+    $('#modal-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+    setTimeout(() => form.elements.title.focus(), 30);
+    $('#modal-backdrop').dataset.editId = id;
+    if (t && !$('#delete-task')) {
+      const btn = document.createElement('button'); btn.id = 'delete-task'; btn.className = 'quiet-button'; btn.type = 'button'; btn.innerHTML = `${ico('trash')} Delete`;
+      btn.style.marginRight = 'auto'; $('#task-form .modal-actions').prepend(btn);
+    }
+    const del = $('#delete-task'); if (del) del.hidden = !t;
+  }
+  function closeTask() { $('#modal-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function updateTaskPriorityChoice() {
+    const form=$('#task-form'),date=form.elements.dueDate.value,id=form.elements.id.value;
+    const ids=priorityIdsForDate(date);
+    const checkbox=form.elements.makePriority;
+    const already=!!id && ids.includes(id);
+    if (!already && checkbox.checked && ids.length>=3) checkbox.checked=false;
+    checkbox.disabled=!already && ids.length>=3;
+    $('#task-priority-hint').textContent=checkbox.disabled
+      ? 'Three priorities are already chosen for this date. Remove one in Daily Compass to make room.'
+      : 'Optional. This highlights the task in Daily Compass; it does not mark it complete or schedule it.';
+  }
+  $('#task-form').elements.dueDate.addEventListener('change', updateTaskPriorityChoice);
+  function openSettings() {
+    $('#settings-form').elements.name.value = state.settings.name;
+    setClockField($('#settings-form').elements.availableFrom, state.settings.availableFrom || '09:00');
+    setClockField($('#settings-form').elements.availableUntil, state.settings.availableUntil || '18:00');
+    $('#settings-timezone').textContent = `${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Browser local time'} · Automatically detected`;
+    $('#reminder-status').textContent = typeof Notification === 'undefined' ? 'Notifications are not supported by this browser.' : `Current permission: ${Notification.permission}`;
+    $('#settings-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+  }
+  function closeSettings() { $('#settings-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function toggleTask(id, date) {
+    const t = state.tasks.find(t => t.id === id); if (!t) return;
+    if (t.repeat === 'daily' || t.repeat === 'weekly') {
+      const dates = new Set(t.completedDates || []); dates.has(date) ? dates.delete(date) : dates.add(date);
+      t.completedDates = [...dates].sort();
+    } else t.completed = !t.completed;
+    save(); render();
+  }
+  // Quick-start never writes a task. It only opens the ordinary creation form
+  // with suggested values, preserving the F1 make-priority choice.
+  let activeQuickStart = false;
+  let duplicateQuickStartApproved = false;
+  function matchingQuickStart(form) {
+    const title=form.elements.title.value.trim().replace(/\s+/g,' ').toLowerCase();
+    return state.tasks.find(t => t.title.trim().replace(/\s+/g,' ').toLowerCase()===title &&
+      t.repeat===form.elements.repeat.value && t.category===form.elements.category.value);
+  }
+  function updateQuickStartDuplicate() {
+    const panel=$('#quickstart-duplicate');
+    const form=$('#task-form');
+    if (!activeQuickStart || form.elements.id.value) { panel.hidden=true; return; }
+    const existing=matchingQuickStart(form);
+    panel.hidden=!existing || duplicateQuickStartApproved;
+    if(existing && !duplicateQuickStartApproved){
+      $('#quickstart-duplicate-name').textContent=existing.title;
+      panel.dataset.existingId=existing.id;
+    } else panel.dataset.existingId='';
+  }
+  function addTemplate(key) {
+    const templates = {
+      learning: {title:'Language practice — 20 minutes',category:'learning',time:'',duration:20,priority:'medium',repeat:'daily',notes:'Choose a language and practice vocabulary, listening, or speaking.'},
+      study: {title:'Focused study session',category:'learning',time:'',duration:45,priority:'medium',repeat:'none',notes:'Choose a topic, read or practice, and write a short summary.'},
+      wellness: {title:'Stretch or take a walk',category:'wellness',time:'',duration:15,priority:'low',repeat:'daily',notes:'An optional movement break; adjust to your comfort and ability.'}
+    };
+    if(!templates[key])return;
+    openTask('',{...templates[key],dueDate:state.selectedDate});
+    activeQuickStart=true;duplicateQuickStartApproved=false;
+    updateQuickStartDuplicate();
+    $('#modal-title').textContent='Review suggested task';
+  }
+  function openEvent(id = '') {
+    const e = state.events.find(e => e.id === id), f = $('#event-form'); f.reset();
+    f.elements.id.value = e?.id || '';
+    f.elements.title.value = e?.title || '';
+    f.elements.date.value = e?.date || state.selectedDate;
+    setClockField(f.elements.time, e?.time || '10:00');
+    f.elements.duration.value = e?.duration || 60;
+    f.elements.reminder.value = e?.reminder ?? 10;
+    f.elements.location.value = e?.location || '';
+    $('#event-title').textContent = e ? 'Edit calendar event' : 'Add a calendar event';
+    $('#event-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+    $('#event-backdrop').dataset.editId = id;
+    if (e && !$('#delete-event')) {
+      const btn = document.createElement('button'); btn.id = 'delete-event'; btn.type = 'button'; btn.className = 'quiet-button'; btn.style.marginRight = 'auto'; btn.innerHTML = `${ico('trash')} Delete`;
+      $('#event-form .modal-actions').prepend(btn);
+    }
+    if ($('#delete-event')) $('#delete-event').hidden = !e;
+    setTimeout(() => f.elements.title.focus(), 30);
+  }
+  function closeEvent() { $('#event-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function openPeriod(id = '') {
+    const period = state.timetable.find(p => p.id === id), form = $('#timetable-form');
+    form.reset(); form.elements.id.value = period?.id || '';
+    form.elements.subject.value = period?.subject || '';
+    setClockField(form.elements.time, period?.time || '09:00');
+    form.elements.duration.value = period?.duration || 60;
+    form.elements.location.value = period?.location || '';
+    form.elements.color.value = period?.color || 'blue';
+    form.elements.showInDay.checked = period?.showInDay !== false;
+    const days = period?.weekdays || [weekdayIndex(state.selectedDate)];
+    form.querySelectorAll('input[name="weekday"]').forEach(box => {box.checked = days.includes(Number(box.value));});
+    $('#timetable-day-error').hidden = true;
+    $('#timetable-entry-title').textContent = period ? 'Edit timetable period' : 'Add a class or activity';
+    $('#delete-timetable').hidden = !period;
+    $('#timetable-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+    setTimeout(() => form.elements.subject.focus(), 30);
+  }
+  function closePeriod() { $('#timetable-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function periodToTask(id, date) {
+    const period = state.timetable.find(p => p.id === id);
+    if (!period || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !period.weekdays.includes(weekdayIndex(date))) return;
+    openTask('', {title:`Prepare for ${period.subject}`,category:categories.learning?'learning':state.activeArea,dueDate:date,time:period.time,duration:Math.min(240,Number(period.duration)),repeat:'none',notes:period.location ? `Timetable: ${period.subject} · ${period.location}` : `Timetable: ${period.subject}`});
+  }
+  function openArea(id = '') {
+    const area=categories[id], form=$('#area-form'); form.reset();
+    form.elements.id.value = area ? id : '';
+    form.elements.name.value = area?.name || '';
+    form.elements.goal.value = area?.goal || '';
+    form.elements.color.value = area?.color || 'purple';
+    $('#area-title').textContent = area ? `Customize ${area.name}` : 'Create an area';
+    $('#save-area').textContent = area ? 'Save changes' : 'Create area';
+    $('#delete-area').hidden = !area;
+    $('#area-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+    setTimeout(() => form.elements.name.focus(), 30);
+  }
+  function closeArea() { $('#area-backdrop').hidden = true; document.body.style.overflow = ''; }
+  function requestDeleteArea(id) {
+    const area=categories[id]; if(!area)return;
+    const others=Object.entries(categories).filter(([key])=>key!==id);
+    if(!others.length)return toast('Create another area before deleting your last one.');
+    const count=state.tasks.filter(t=>t.category===id).length;
+    requestConfirmation(`Delete ${area.name}?`, count ? `${count} task${count===1?'':'s'} in this area will be moved to another area you choose. No tasks will be lost.` : 'This area will be removed from your workspace. No tasks will be deleted.', 'Delete area',()=>{
+      const destination=$('#area-move-target').value;
+      if(count&&!categories[destination])return toast('Choose another area for your tasks.');
+      state.tasks.forEach(task=>{if(task.category===id)task.category=destination;});
+      if(Object.hasOwn(defaultAreas,id))hiddenAreas.add(id);
+      delete categories[id];
+      state.activeArea=categories[destination]?destination:Object.keys(categories)[0];
+      state.category='all';state.view='workspace';clearTaskSelection();
+      save();closeArea();render();toast(`${area.name} deleted. ${count?`${count} task${count===1?'':'s'} moved.`:''}`);
+    });
+    $('#area-move-wrap').hidden=!count;
+    $('#area-move-target').innerHTML=others.map(([key,entry])=>`<option value="${esc(key)}">${esc(entry.name)}</option>`).join('');
+  }
+  let confirmationAction = null;
+  function requestConfirmation(title, message, buttonLabel, action, options = {}) {
+    confirmationAction = action;
+    $('#area-move-wrap').hidden = true;
+    $('#confirm-title').textContent = title;
+    $('#confirm-message').textContent = message;
+    $('#confirm-proceed').textContent = buttonLabel;
+    $('#confirm-cancel').textContent = options.cancelLabel || 'Keep it';
+    $('#confirm-proceed').className = options.kind === 'warning' ? 'primary-button' : 'danger-button';
+    $('#confirmation-backdrop .confirm-symbol').hidden = options.kind === 'warning';
+    $('#confirmation-backdrop').hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('#confirm-cancel').focus();
+  }
+  function closeConfirmation() {
+    $('#confirmation-backdrop').hidden = true;
+    confirmationAction = null;
+    $('#confirm-cancel').textContent = 'Keep it';
+    $('#confirm-proceed').className = 'danger-button';
+    $('#confirmation-backdrop .confirm-symbol').hidden = false;
+    const anotherModalOpen = ['#modal-backdrop','#event-backdrop','#area-backdrop','#settings-backdrop','#timetable-backdrop'].some(selector => !$(selector).hidden);
+    document.body.style.overflow = anotherModalOpen ? 'hidden' : '';
+  }
+  function nextWeekday(dayIndex) { let date = today(); for (let i=0;i<7;i++) { if (parseDate(date).getDay() === dayIndex) return date; date=addDays(date,1); } return today(); }
+  function parseQuickTask(text) {
+    const asksReminder = /^\s*(?:remind me|set (?:a )?reminder)/i.test(text);
+    const phrase = text.trim().replace(/^(?:remind me to|i (?:want|need|have) to|please|add (?:a )?task to)\s+/i, '').trim();
+    const durationMatch = phrase.match(/\b(?:for\s+)?(\d{1,3})\s*(?:minutes?|mins?|m)\b/i);
+    const duration = durationMatch ? Math.min(240, Math.max(5, Math.round(Number(durationMatch[1]) / 5) * 5)) : 30;
+    const repeat = /\b(?:every\s*day|daily|each\s*day)\b/i.test(phrase) ? 'daily' : /\bevery\s+(?:mon|tue|wed|thu|fri|sat|sun)/i.test(phrase) ? 'weekly' : 'none';
+    const weekday = phrase.match(/\b(?:on\s+|every\s+)(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
+    const dayIndex = weekday ? ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'].indexOf(weekday[1].toLowerCase()) : -1;
+    const clock = phrase.match(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i);
+    let time = '';
+    if (clock) { let h=Number(clock[1]); const min=Number(clock[2]||0); if (h>=1 && h<=24 && min<60) { if (clock[3]) { h=h%12+(clock[3].toLowerCase()==='pm'?12:0); } time=minsToTime(h*60+min); } }
+    const category = /\b(?:walk|exercise|workout|gym|stretch|yoga|run|fitness)\b/i.test(phrase) ? 'wellness' : /\b(?:study|learn|practice|read|exam|language|spanish|french|german|school|university|class)\b/i.test(phrase) ? 'learning' : /\b(?:meeting|project|client|work|report)\b/i.test(phrase) ? 'work' : 'personal';
+    const title = phrase.replace(/\b(?:every\s*day|each\s*day|daily|tomorrow|today)\b/ig, '').replace(/\b(?:for\s+)?\d{1,3}\s*(?:minutes?|mins?|m)\b/ig,'').replace(/\bat\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b/ig,'').replace(/\b(?:every\s+|on\s+)(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/ig,'').replace(/\s+/g,' ').trim().replace(/[.,;]+$/,'') || phrase;
+    const dueDate = /\btomorrow\b/i.test(phrase) ? addDays(today(),1) : /\btoday\b/i.test(phrase) ? today() : dayIndex>=0 ? nextWeekday(dayIndex) : state.selectedDate;
+    return {title: title.charAt(0).toUpperCase()+title.slice(1), duration, repeat, category:categories[category]?category:(categories[state.activeArea]?state.activeArea:Object.keys(categories)[0]), dueDate, time, reminder:asksReminder && time ? 10 : -1};
+  }
+  function capturePhrase(value) { const phrase = value.trim(); if (!phrase) return; openTask('', parseQuickTask(phrase)); toast('Review the details, then save your activity.'); }
+  function startVoice() {
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Speech) return toast('Voice capture is not supported in this browser. You can type your task instead.');
+    const speech = new Speech(); speech.lang = navigator.language || 'en-US'; speech.interimResults = false; speech.maxAlternatives = 1;
+    speech.onresult = e => { const phrase = e.results?.[0]?.[0]?.transcript || ''; capturePhrase(phrase); };
+    speech.onerror = e => toast(e.error === 'not-allowed' ? 'Microphone permission was declined.' : 'Voice capture did not complete. Please try typing.');
+    try { speech.start(); toast('Listening… say your task naturally.'); } catch { toast('Could not start voice capture.'); }
+  }
+  function autoArrange() {
+    const date = state.selectedDate;
+    // Never alter recurring task templates: occurrence-specific planning belongs to Daily Compass.
+    const all = dailyTasks(date, false);
+    const untimed = all.filter(t => !t.time && t.repeat === 'none').sort((a, b) => (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1));
+    if (!untimed.length) return toast('No one-time unscheduled tasks to arrange. Recurring templates remain unchanged.');
+    const intervals = all.filter(t => DayframeDataSafety.validTime(t.time)).map(t => [timeToMins(t.time), timeToMins(t.time) + Number(t.duration)]);
+    for (const event of eventsOn(date)) intervals.push([timeToMins(event.time),timeToMins(event.time)+Number(event.duration)]);
+    for (const period of periodsOn(date)) intervals.push([timeToMins(period.time),timeToMins(period.time)+Number(period.duration)]);
+    let cursor = 9 * 60;
+    const proposal = [];
+    for (const task of untimed) {
+      const length=Number(task.duration);
+      if (!Number.isFinite(length) || length < 5 || length > 240) continue;
+      let slot=cursor;
+      while (slot + length <= 21 * 60 && intervals.some(([a,b]) => slot < b + 15 && slot + length + 15 > a)) slot+=15;
+      if (slot + length > 21 * 60) continue;
+      proposal.push({id:task.id, title:task.title,time:minsToTime(slot)});
+      intervals.push([slot,slot+length]); cursor=slot+length+15;
+    }
+    if (!proposal.length) return toast('No open slots between 9 AM and 9 PM without crossing commitments.');
+    const preview=proposal.slice(0,5).map(p=>`${formatTime(p.time)} · ${p.title}`).join(' • ');
+    requestConfirmation('Review suggested times',
+      `${proposal.length} one-time task${proposal.length===1?'':'s'} will be scheduled around existing tasks, calendar events and timetable periods. Recurring tasks will not change. ${preview}${proposal.length>5?' …':''}. You can undo immediately afterward.`,
+      'Accept proposed times', () => {
+        const undo=[];
+        for (const entry of proposal) {
+          const t=state.tasks.find(t=>t.id===entry.id && t.repeat==='none' && !t.time);
+          if (t) { undo.push({id:t.id, before:t.time, after:entry.time}); t.time=entry.time; }
+        }
+        if (!undo.length) return;
+        if (!save()) return;
+        lastArrangeUndo=undo;render();toast(`Scheduled ${undo.length} task${undo.length===1?'':'s'}. Use Undo arrangement to revert.`);
+      });
+  }
+  function undoArrange() {
+    if (!lastArrangeUndo) return;
+    for (const entry of lastArrangeUndo) {
+      const t=state.tasks.find(t=>t.id===entry.id);
+      if (t && t.time===entry.after) t.time=entry.before;
+    }
+    if (!save()) return;
+    lastArrangeUndo=null;render();toast('Arrangement undone.');
+  }
+  function setView(view) {
+    clearTaskSelection();
+    state.view = view; if (view !== 'all') state.category = 'all';
+    closeMobile(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function closeMobile() { $('#sidebar').classList.remove('open'); $('#mobile-overlay').hidden = true; }
+  function timerStart() {
+    if (sessionOutcome) return;
+    if (state.focus.running) {
+      state.focus.remaining = Math.max(0, Math.ceil((state.focus.deadline - Date.now()) / 1000));
+      state.focus.running = false; clearInterval(timerHandle);
+    } else {
+      if (state.focus.remaining <= 0) state.focus.remaining = state.focus.duration;
+      state.focus.deadline = Date.now() + state.focus.remaining * 1000;
+      state.focus.running = true;
+      clearInterval(timerHandle); timerHandle = setInterval(tickTimer, 250);
+    }
+    if (state.view === 'focus') render();
+  }
+  function tickTimer() {
+    if (!state.focus.running) return;
+    state.focus.remaining = Math.max(0, Math.ceil((state.focus.deadline - Date.now()) / 1000));
+    updateTimerDisplay();
+    if (state.focus.remaining === 0) {
+      state.focus.running = false; clearInterval(timerHandle);
+      if (focusMode==='break') {sessionOutcome={type:'break'};render();return;}
+      const t=state.tasks.find(x=>x.id===state.focus.linkedTaskId), date=today();
+      const minutes=Math.round(state.focus.duration/60);
+      state.focusLog.push({date,minutes,label:t?.title||'Focus session'});
+      if (!save()) {state.focus.remaining=state.focus.duration;render();return;}
+      sessionOutcome={type:'work',taskId:t?.id||'',date,minutes};
+      state.focus.remaining=state.focus.duration;render();
+      document.querySelector('.focus-outcome [data-session-action]')?.focus({preventScroll:true});
+    }
+  }
+  function updateTimerDisplay() {
+    const el = $('#timer-display'); if (!el) return;
+    const m = Math.floor(state.focus.remaining / 60), s = state.focus.remaining % 60;
+    const label = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    el.textContent = label;
+    $('#timer-state').textContent = sessionOutcome?'Session finished':state.focus.running?(focusMode==='break'?'Enjoy your break':'Stay with it'):state.focus.remaining===(focusMode==='break'?BREAK_SECONDS:state.focus.duration)?'Ready to begin':'Paused';
+    const total = focusMode === 'break' ? BREAK_SECONDS : state.focus.duration;
+    const progress = sessionOutcome ? 100 : Math.round((1 - state.focus.remaining / total) * 100);
+    $('#timer-ring').style.setProperty('--ring', `${progress}%`);
+    document.title = state.focus.running ? `${label} · Dayframe focus` : 'Dayframe — Your daily command center';
+  }
+  const seenReminders = new Set();
+  function checkReminders() {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const now = Date.now(), day = today(), tomorrow = addDays(day, 1);
+    const possible = [
+      ...dailyTasks(day, false).filter(t => t.time && Number(t.reminder) >= 0 && !isDone(t, day)).map(t => ({...t, date:day, key:`task-${t.id}-${day}`})),
+      ...state.events.filter(e => e.date === day || e.date === tomorrow).map(e => ({...e, key:`event-${e.id}`}))
+    ];
+    for (const item of possible) {
+      if (!item.time || Number(item.reminder) < 0) continue;
+      const dueAt = parseDate(item.date).getTime() + timeToMins(item.time)*60000 - Number(item.reminder)*60000;
+      if (now < dueAt || now - dueAt > 180000 || seenReminders.has(item.key)) continue;
+      seenReminders.add(item.key);
+      try { new Notification('Dayframe reminder', { body: item.title, tag: item.key }); } catch { toast(`Reminder: ${item.title}`); }
+    }
+  }
+  function exportData() {
+    if (!window.confirm('Your backup contains personal tasks, schedules and notes as readable JSON. Keep the downloaded file private. Continue?')) return;
+    const payload = JSON.stringify({ format: 'dayframe-backup', version: 5, exportedAt: new Date().toISOString(), settings: state.settings, areas: categories, hiddenAreas:[...hiddenAreas], tasks: state.tasks, events: state.events, timetable: state.timetable, focusLog: state.focusLog, plans: state.plans, priorities: state.priorities }, null, 2);
+    const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' })); link.download = `dayframe-backup-${today()}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); toast('Backup downloaded.');
+  }
+  async function importData(file) {
+    if (!file) return;
+    try {
+      if (file.size > 5_000_000) throw Error('The backup file is too large.');
+      const parsed=JSON.parse(await file.text());
+      const data=DayframeDataSafety.normalizeImport(parsed);
+      if (safeStore.issues.length) throw Error('Resolve the damaged browser data first. Download a raw recovery backup.');
+      requestConfirmation('Replace your planner data?',
+        `This import contains ${data.tasks.length} tasks, ${data.events.length} events and ${data.timetable.length} timetable periods. It will replace current planner data in this browser. Export a backup before accepting; a failed storage operation will be rolled back.`,
+        'Import backup', () => {
+          for (const key of Object.keys(categories)) delete categories[key];
+          Object.assign(categories,data.areas);
+          hiddenAreas.clear();for(const id of data.hiddenAreas)hiddenAreas.add(id);
+          state.tasks=data.tasks;state.events=data.events;state.timetable=data.timetable;
+          state.settings=data.settings;state.focusLog=data.focusLog;state.plans=data.plans;state.priorities=data.priorities;
+          lastPlanUndo=null;
+          state.activeArea=Object.keys(categories)[0];state.category='all';clearTaskSelection();
+          if (!save()) return;
+          closeSettings();render();toast('Your backup was imported.');
+        });
+    } catch(error) { toast(error.message || 'Could not read the backup.'); }
+    $('#import-file').value='';
+  }
+  document.addEventListener('click', (event) => {
+    const t = event.target.closest('button, a[data-template]'); if (!t) return;
+    if (t.dataset.resource) { openResourceChoices(resourceCatalog.find(r => r.id === t.dataset.resource)); return; }
+    if (t.dataset.topicChoice !== undefined) { const topic = state.resourceTopics?.[Number(t.dataset.topicChoice)]; if (topic) openTopicChoices(topic); return; }
+    if (t.dataset.openSettings) { openSettings(); return; }
+    if (t.dataset.openArea) { openArea(); return; }
+    if (t.dataset.editArea) { openArea(t.dataset.editArea); return; }
+    if (t.dataset.deleteArea) { requestDeleteArea(t.dataset.deleteArea); return; }
+    if (t.dataset.addAreaTask) { if(categories[t.dataset.addAreaTask])openTask('',{category:t.dataset.addAreaTask}); return; }
+    if (t.dataset.areaIdea !== undefined) {
+      const area=state.activeArea, idea=ideasForArea(area)[Number(t.dataset.areaIdea)];
+      if(idea&&categories[area])openTask('',{title:idea[1],category:area,duration:idea[2],repeat:idea[3]});
+      return;
+    }
+    if (t.dataset.addPeriod !== undefined) { openPeriod(); return; }
+    if (t.dataset.editPeriod) { openPeriod(t.dataset.editPeriod); return; }
+    if (t.dataset.periodTask) { periodToTask(t.dataset.periodTask, t.dataset.periodDate || state.selectedDate); return; }
+    if (t.dataset.focusPriority) {
+      const id=t.dataset.focusPriority, date=today();
+      const task=state.tasks.find(item=>item.id===id);
+      if(state.view!=='focus' || !task || !priorityIdsForDate(date).includes(id) || !occurs(task,date) || isDone(task,date))return;
+      if(!prepareFocusTask(task))return toast('Reset or finish the current session before switching tasks.');
+      render();
+      document.querySelector(`[data-focus-priority="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+      toast('Priority selected. Press Start focus when ready.');return;
+    }
+    if(t.dataset.addRitual) {openTask('',{ritual:true,repeat:'daily',dueDate:state.selectedDate,duration:20});return;}
+    if (t.dataset.ritualStart) {
+      const task=state.tasks.find(item=>item.id===t.dataset.ritualStart);
+      if (!task || !occurs(task,today()) || isDone(task,today()))return;
+      if (!prepareFocusTask(task))return toast('Reset or finish your current session before changing tasks.');
+      setView('focus');toast('Ritual ready. Start focus when you are ready.');return;
+    }
+    if (t.dataset.ritualDone) {
+      const task=state.tasks.find(item=>item.id===t.dataset.ritualDone), date=t.dataset.ritualDate;
+      if(!task || task.repeat!=='daily' || !occurs(task,date))return;
+      toggleTask(task.id,date);return;
+    }
+    if (t.dataset.ritualPriority) {
+      const task=state.tasks.find(item=>item.id===t.dataset.ritualPriority),date=t.dataset.ritualDate;
+      if(!task || task.repeat!=='daily' || !occurs(task,date) || isDone(task,date))return;
+      const ids=priorityIdsForDate(date),selected=ids.includes(task.id);
+      if(!selected&&ids.length>=3)return toast('Three priorities are already chosen. Remove one to make room.');
+      if(persistPriorityIds(date,selected?ids.filter(id=>id!==task.id):[...ids,task.id])){
+        render();toast(selected?'Removed from Daily Compass. Ritual remains unfinished.':'Ritual added to Daily Compass. It is not marked done.');
+      }return;
+    }
+    if (t.dataset.agendaPriority) {
+      const date=t.dataset.agendaDate;
+      const item=state.tasks.find(task=>task.id===t.dataset.agendaPriority);
+      if (!item || !occurs(item,date) || isDone(item,date))return;
+      const ids=priorityIdsForDate(date);
+      const selected=ids.includes(item.id);
+      if (!selected && ids.length>=3)return toast('Three priorities are already chosen. Remove one to make room.');
+      if (persistPriorityIds(date,selected ? ids.filter(id=>id!==item.id) : [...ids,item.id])){
+        render();toast(selected ? 'Removed from Daily Compass. Task remains unchanged.' : 'Added to Daily Compass. Task remains unfinished.');
+      }
+      return;
+    }
+    if (t.dataset.selectionMode) { selectingTasks = t.dataset.selectionMode === 'on'; selectedTaskIds.clear(); render(); return; }
+    if (t.dataset.selectTask) {
+      if (!selectingTasks) return;
+      selectedTaskIds.has(t.dataset.selectTask) ? selectedTaskIds.delete(t.dataset.selectTask) : selectedTaskIds.add(t.dataset.selectTask);
+      render(); return;
+    }
+    if (t.dataset.deleteSelected) {
+      const ids = [...selectedTaskIds].filter(id => state.tasks.some(item => item.id === id));
+      if (!ids.length) return;
+      const label = ids.length === 1 ? state.tasks.find(item => item.id === ids[0]).title : `${ids.length} selected tasks`;
+      requestConfirmation(ids.length === 1 ? 'Delete this task?' : `Delete ${ids.length} tasks?`, `“${label}” will be permanently removed from your planner, including any repeating schedule. This cannot be undone.`, ids.length === 1 ? 'Delete task' : `Delete ${ids.length} tasks`, () => {
+        const toDelete = new Set(ids);
+        state.tasks = state.tasks.filter(item => !toDelete.has(item.id));
+        clearTaskSelection(); save(); render(); toast(`${ids.length} task${ids.length === 1 ? '' : 's'} deleted.`);
+      }); return;
+    }
+
+    if(t.dataset.compassAccept){acceptCompassPlan();return;}
+    if(t.dataset.compassUndo){undoCompassPlan();return;}
+    if(t.dataset.compassRemove){
+      requestConfirmation('Remove this saved day plan?',
+        'Your saved daily plan will be removed. Original tasks, events and recurring routines will remain unchanged.',
+        'Remove plan', removeCompassPlan);return;
+    }
+    if (t.dataset.compassOpen) { compassOpen=t.dataset.compassOpen==='yes';compassDraft=null;render();return; }
+    if(t.dataset.suggestPriority){
+      const id=t.dataset.suggestPriority,date=state.selectedDate,task=state.tasks.find(x=>x.id===id);
+      const ids=priorityIdsForDate(date);
+      if(!task||!occurs(task,date)||isDone(task,date)||ids.includes(id))return;
+      if(ids.length>=3)return toast('Choose up to three priorities. Remove one first.');
+      if(persistPriorityIds(date,[...ids,id])){compassDraft=null;render();toast('Priority added. The task is unchanged.');}
+      return;
+    }
+    if (t.dataset.priorityRemove) {
+      const ids=priorityIdsForDate(state.selectedDate).filter(id=>id!==t.dataset.priorityRemove);
+      if(persistPriorityIds(state.selectedDate,ids)){
+        render();toast('Priority removed. Your task remains in the agenda.');
+        const next=[...document.querySelectorAll('[data-compass-choice]')]
+          .find(input=>input.dataset.compassChoice===t.dataset.priorityRemove);
+        (next || document.querySelector('[data-compass-open]'))?.focus({preventScroll:true});
+      }
+      return;
+    }
+    if (t.dataset.compassFind) { compassOpen=true;compassDraft=null;render();document.querySelector('.compass-proposal:not(.compass-saved)')?.scrollIntoView({block:'nearest',behavior:'smooth'});return; }
+    if (t.dataset.compassSettings) {openSettings();$('#available-from-hour').focus();return;}
+    if (t.dataset.compassEdit) { const task=state.tasks.find(item=>item.id===t.dataset.compassEdit); if(task && task.time) openTask(task.id);return;}
+    if (t.dataset.compassHide) { compassDirectionVisible=false;render();return; }
+    if (t.dataset.compassPreview || t.dataset.compassAdjust) {
+      if(t.dataset.compassAdjust && compassChosen.size>1) {
+        const tasks=[...compassChosen].map(id=>state.tasks.find(task=>task.id===id)).filter(Boolean);
+        const least=tasks.slice().sort((a,b)=>(priorityRank[b.priority]??1)-(priorityRank[a.priority]??1))[0];
+        if(least){
+          const reduced=[...compassChosen].filter(id=>id!==least.id);
+          if(!persistPriorityIds(state.selectedDate,reduced))return;
+          toast(`Removed “${least.title}” from today's priorities. The task remains in the agenda.`);
+        }
+      }
+      compassDraft=suggestCompassDay(state.selectedDate);
+      render();return;
+    }
+    if (t.dataset.compassFocus) {
+      if (focusSessionLocked()) return toast('Reset or finish your current session before switching tasks.');
+      const saved=approvedCompassPlan(state.selectedDate);
+      const fromDraft=!!compassDraft&&[...compassDraft.sessions,...(compassDraft.pinned||[])].some(p=>p.id===t.dataset.compassFocus);
+      const linked=state.tasks.find(task=>task.id===t.dataset.compassFocus);
+      const fromSaved=priorityIdsForDate(state.selectedDate).includes(t.dataset.compassFocus);
+      if(state.selectedDate!==today() || !linked || isDone(linked,today()) || (!fromDraft&&!fromSaved)) return;
+      priorityHandoff=null;
+      sessionOutcome=null;focusMode='work';
+      prepareFocusTask(linked);
+      setView('focus');toast('Your task is ready. Start focus when you are ready.');return;
+    }
+    if (t.dataset.priorityHandoff) {
+      if (state.focus.running || sessionOutcome || focusMode==='break') return;
+      const current=priorityHandoff && getPriorityHandoff(priorityHandoff.date,priorityHandoff.completedId);
+      const target=state.tasks.find(item=>item.id===t.dataset.priorityHandoff);
+      if (!current || current.date!==today() || current.nextId!==target?.id || isDone(target,today())) return;
+      if (!prepareFocusTask(target))return;
+      render();toast('Next priority is ready. Start focus when you are ready.');return;
+    }
+    if (t.dataset.calendarPlan) { compassOpen=true;setView('today');return; }
+    if (t.dataset.calendarMode) { calendarMode=t.dataset.calendarMode === 'upcoming' ? 'upcoming' : 'month';render();return; }
+    if (t.dataset.view) { setView(t.dataset.view); return; }
+    if (t.dataset.category) { if(!categories[t.dataset.category])return;clearTaskSelection();state.activeArea=t.dataset.category;state.category='all';state.view='area';closeMobile();render();return; }
+    if (t.dataset.filter) { clearTaskSelection(); state.category = t.dataset.filter; render(); return; }
+    if (t.dataset.dateSelect) { clearTaskSelection(); state.selectedDate = t.dataset.dateSelect; render(); return; }
+    if (t.dataset.calendarDate) { state.selectedDate = t.dataset.calendarDate; state.calendarMonth = t.dataset.calendarDate.slice(0,7); render(); return; }
+    if (t.dataset.monthShift) { const d = parseDate(`${state.calendarMonth}-01`); d.setMonth(d.getMonth()+Number(t.dataset.monthShift)); state.calendarMonth = fmtDate(d).slice(0,7); render(); return; }
+    if (t.dataset.calendarToday) { state.selectedDate=today(); state.calendarMonth=today().slice(0,7); render(); return; }
+    if (t.dataset.weekShift) { state.selectedDate=addDays(state.selectedDate, Number(t.dataset.weekShift)); render(); return; }
+    if (t.dataset.addWeekly) { openTask('', {category:'learning',repeat:'weekly',duration:60}); return; }
+    if (t.dataset.addEvent) { openEvent(); return; }
+    if (t.dataset.editEvent) { openEvent(t.dataset.editEvent); return; }
+    if (t.dataset.add !== undefined) { openTask(); return; }
+    if (t.dataset.edit) { openTask(t.dataset.edit); return; }
+    if (t.dataset.toggle) { toggleTask(t.dataset.toggle, t.dataset.date || today()); return; }
+    if (t.dataset.template) { event.preventDefault(); addTemplate(t.dataset.template); return; }
+    if (t.dataset.autoPlan) { autoArrange(); return; }
+    if (t.dataset.undoArrange) { undoArrange(); return; }
+    if (t.dataset.exportRecovery) { downloadRecovery(); return; }
+    if (t.dataset.resetInvalid) {
+      if (!rawRecoveryExported) return toast('Download raw recovery data before discarding damaged records.');
+      requestConfirmation('Discard unreadable saved records?', 'The damaged browser records will be permanently deleted. Your downloaded recovery JSON is the only remaining copy. No other records will be intentionally removed.', 'Discard damaged records', () => {
+        if (!safeStore.discardInvalid()) return toast('Could not discard damaged records. Please keep the recovery backup.');
+        location.reload();
+      });return;
+    }
+    if (t.dataset.pickDate) { const pick = $('#date-picker-inline'); if (pick) { try { pick.showPicker(); } catch { pick.focus(); pick.click(); } } return; }
+    if (t.dataset.timerPreset) {
+      if(focusSessionLocked()) return;
+      const n=Number(t.dataset.timerPreset);
+      if (![15,20,25,30,45,60].includes(n)) return;
+      state.focus.duration=n*60;state.focus.remaining=n*60;render();return;
+    }
+  });
+  $('#view-content').addEventListener('change', (e) => {
+
+    if(e.target.matches('[data-compass-choice]')) {
+      const id=e.target.dataset.compassChoice;
+      const next=new Set(priorityIdsForDate(state.selectedDate));
+      if(e.target.checked) {
+        if(next.size>=3){e.target.checked=false;toast('Choose up to three priorities.');return;}
+        next.add(id);
+      } else next.delete(id);
+      if(!persistPriorityIds(state.selectedDate,[...next]))return;
+      compassDraft=null;render();
+      toast(e.target.checked ? 'Priority saved. Start working or find time when ready.' : 'Priority removed. The task is unchanged.');
+      // Replacing the UI must not strand keyboard users at the start of the page.
+      // Restore focus to the same task after a priority checkbox is toggled.
+      const matching=[...document.querySelectorAll('[data-compass-choice]')]
+        .find(input=>input.dataset.compassChoice===id);
+      const remove=[...document.querySelectorAll('[data-priority-remove]')]
+        .find(button=>button.dataset.priorityRemove===id);
+      (matching || remove)?.focus({preventScroll:true});
+      return;
+    }
+    if (e.target.id === 'date-picker-inline') { state.selectedDate = e.target.value || today(); render(); }
+    if (e.target.id === 'focus-task') {
+      if(focusSessionLocked()) {render();return;}
+      const selected=state.tasks.find(task=>task.id===e.target.value);
+      if (selected)prepareFocusTask(selected); else state.focus.linkedTaskId='';
+      // Preserve open task picker while refreshing the visible session binding.
+      const wasOpen=e.target.closest('details')?.open;
+      render();
+      const details=document.querySelector('.focus-other-tasks');
+      if(details)details.open=Boolean(wasOpen);
+      document.querySelector('#focus-task')?.focus({preventScroll:true});
+    }
+  });
+  function stepFocusMinutes(delta) {
+    const input = $('#custom-focus-minutes');
+    if (!input || input.disabled) return;
+    const current = Number.isInteger(input.valueAsNumber) ? input.valueAsNumber : state.focus.duration / 60;
+    input.value = String(Math.max(Number(input.min), Math.min(Number(input.max), current + delta)));
+  }
+  $('#view-content').addEventListener('submit', (e) => {
+    if(e.target.id!=='custom-focus-form')return;
+    e.preventDefault();
+    if(focusSessionLocked())return toast('Reset the paused session before changing its duration.');
+    const n=Number(e.target.querySelector('#custom-focus-minutes')?.value);
+    if(!Number.isInteger(n)||n<5||n>240)return toast('Choose a focus duration between 5 and 240 minutes.');
+    state.focus.duration=n*60;state.focus.remaining=n*60;render();
+    toast(`Focus duration set to ${n} minutes.`);
+  });
+  $('#view-content').addEventListener('click', (e) => {
+    const step = e.target.closest('[data-focus-step]');
+    if (step) { stepFocusMinutes(Number(step.dataset.focusStep)); return; }
+    const action=e.target.closest('[data-session-action]');
+    if(action){sessionAction(action.dataset.sessionAction);return;}
+    if (e.target.closest('#timer-toggle')) timerStart();
+    if (e.target.closest('#timer-reset') && !sessionOutcome) {
+      state.focus.running=false;clearInterval(timerHandle);
+      state.focus.remaining=focusMode==='break'?BREAK_SECONDS:state.focus.duration;render();
+    }
+    if (e.target.closest('#voice-capture')) startVoice();
+  });
+  $('#view-content').addEventListener('submit', (e) => {
+    if (e.target.id === 'quick-form') { e.preventDefault(); capturePhrase($('#quick-input').value); return; }
+    if (e.target.id === 'research-form') {
+      e.preventDefault(); const q = $('#research-query').value.trim(); if (!q) return;
+      openTopicChoices(q);
+    }
+  });
+  $('#task-form').addEventListener('input',(event)=>{
+    if(activeQuickStart && ['title','repeat','category'].includes(event.target.name)) {
+      duplicateQuickStartApproved=false;updateQuickStartDuplicate();
+    }
+  });
+  $('#use-existing-quickstart').addEventListener('click',()=>{
+    const id=$('#quickstart-duplicate').dataset.existingId;
+    if(id && state.tasks.some(t=>t.id===id)) {openTask(id);toast('Opened your existing task; no duplicate created.');}
+  });
+  $('#create-another-quickstart').addEventListener('click',()=>{
+    duplicateQuickStartApproved=true;updateQuickStartDuplicate();
+    toast('Creating another matching task is allowed. Review before saving.');
+  });
+  $('#task-form').addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.currentTarget.elements;
+    const title = f.title.value.trim(), date = f.dueDate.value;
+    if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    const id = f.id.value; const old = state.tasks.find(t => t.id === id);
+    if(activeQuickStart && !old && matchingQuickStart(e.currentTarget) && !duplicateQuickStartApproved){
+      updateQuickStartDuplicate();toast('This task already exists. Use existing or choose Create another.');return;
+    }
+    const values = { title: title.slice(0, 120), category: f.category.value, priority: f.priority.value, dueDate: date, time: f.time.value, duration: Math.max(5, Math.min(240, Number(f.duration.value) || 30)), repeat: f.repeat.value, reminder:Number(f.reminder.value), notes: f.notes.value.trim().slice(0, 500) };
+    const taskId=old?.id || uid();
+    const requestedPriority=f.makePriority.checked;
+    const priorityDate=date;
+    const destinationIds=priorityIdsForDate(priorityDate);
+    const wasPriorityForDate=destinationIds.includes(taskId);
+    if(requestedPriority && !wasPriorityForDate && destinationIds.length>=3) {
+      toast('You already have three priorities for this date. Remove one before adding another.');
+      updateTaskPriorityChoice();return;
+    }
+    // When editing a task date, keep its priority record consistent with the task occurrence.
+    // Updating the task and priority records together prevents half-saved relationships.
+    if (old && old.dueDate!==date) {
+      const oldDate=old.dueDate;
+      const previous=priorityIdsForDate(oldDate);
+      if(previous.includes(taskId)) setPriorityIdsInMemory(oldDate,previous.filter(item=>item!==taskId));
+    }
+    if (old) Object.assign(old, values);
+    else state.tasks.push({id:taskId,...values,completed:false,completedDates:[]});
+    if (requestedPriority && !wasPriorityForDate) setPriorityIdsInMemory(priorityDate,[...destinationIds,taskId]);
+    if (!requestedPriority && wasPriorityForDate) setPriorityIdsInMemory(priorityDate,destinationIds.filter(item=>item!==taskId));
+    if (!save()) return; // Restore last committed task AND priorities on failure.
+    compassChosen.clear();for(const key of priorityIdsForDate(state.selectedDate))compassChosen.add(key);
+    closeTask(); render(); toast(requestedPriority ? 'Task saved and added to Daily Compass.' : (old ? 'Task updated.' : 'New task added.'));
+  });
+  $('#task-form').addEventListener('click', (e) => {
+    if (e.target.closest('#delete-task')) {
+      const id = $('#modal-backdrop').dataset.editId, t = state.tasks.find(t => t.id === id);
+      if (t) requestConfirmation('Delete this task?', `“${t.title}” will be removed from your planner. This cannot be undone.`, 'Delete task', () => {
+        state.tasks = state.tasks.filter(item => item.id !== id);
+        save(); closeTask(); render(); toast('Task deleted.');
+      });
+    }
+  });
+  $('#event-form').addEventListener('submit', (e) => {
+    e.preventDefault(); const f=e.currentTarget.elements, title=f.title.value.trim(), date=f.date.value;
+    if (!title || !date || !f.time.value) return;
+    const values={title:title.slice(0,120),date,time:f.time.value,duration:Math.max(5,Math.min(720,Number(f.duration.value)||60)),reminder:Number(f.reminder.value),location:f.location.value.trim().slice(0,180)};
+    const old=state.events.find(ev=>ev.id===f.id.value);
+    if(old) Object.assign(old,values); else state.events.push({id:uid(),...values});
+    state.selectedDate=date; state.calendarMonth=date.slice(0,7);
+    if (!save()) return; // A failure banner is shown by save(); keep this form open.
+    closeEvent(); render(); toast(old?'Event updated.':'Event added to your calendar.');
+  });
+  $('#event-form').addEventListener('click', e=>{
+    if(e.target.closest('#delete-event')) {
+      const id=$('#event-backdrop').dataset.editId, ev=state.events.find(ev=>ev.id===id);
+      if(ev) requestConfirmation('Delete this event?', `“${ev.title}” will be removed from your calendar. This cannot be undone.`, 'Delete event', () => {
+        state.events=state.events.filter(item=>item.id!==id);
+        save(); closeEvent(); render(); toast('Event deleted.');
+      });
+    }
+  });
+  // Timetable validation is scoped to shared weekdays. Editing a period must
+  // never count that same record as its own duplicate or scheduling conflict.
+  function timetableConflicts(values, editingId) {
+    const normalized = value => String(value || '').trim().replace(/\s+/g,' ').toLowerCase();
+    const start = timeToMins(values.time), end = start + values.duration;
+    let duplicate = null, overlapping = null;
+    for (const item of state.timetable) {
+      if (item.id === editingId) continue;
+      const commonDays = values.weekdays.filter(day => item.weekdays.includes(day));
+      if (!commonDays.length) continue;
+      if (item.time === values.time && normalized(item.subject) === normalized(values.subject)) {
+        duplicate = {item, commonDays};
+        break;
+      }
+      const a = Math.max(start, timeToMins(item.time));
+      const b = Math.min(end, timeToMins(item.time) + Number(item.duration));
+      if (a < b && !overlapping) overlapping = {item, commonDays, start:a, end:b};
+    }
+    return {duplicate, overlapping};
+  }
+  function persistTimetablePeriod(values, editingId) {
+    const existing = state.timetable.find(period => period.id === editingId);
+    if (existing) Object.assign(existing, values);
+    else state.timetable.push({id:uid(),...values});
+    if (!save()) return; // Never claim a period was saved when browser storage failed.
+    closePeriod(); render(); toast(existing ? 'Timetable period updated.' : 'Period added to your timetable.');
+  }
+  $('#timetable-form').addEventListener('submit', e=>{
+    e.preventDefault();
+    const form = e.currentTarget;
+    const weekdays = [...form.querySelectorAll('input[name="weekday"]:checked')].map(box => Number(box.value)).sort((a,b)=>a-b);
+    $('#timetable-day-error').hidden = weekdays.length > 0;
+    if (!weekdays.length) return;
+    const subject = form.elements.subject.value.trim(), time = form.elements.time.value;
+    const duration = Number(form.elements.duration.value);
+    if (!subject || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) || !Number.isInteger(duration) || duration < 15 || duration > 480) return;
+    const values = {subject:subject.slice(0,90),weekdays,time,duration,location:form.elements.location.value.trim().slice(0,90),color:form.elements.color.value,showInDay:form.elements.showInDay.checked};
+    const editingId = form.elements.id.value;
+    const {duplicate,overlapping} = timetableConflicts(values, editingId);
+    const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+    if (duplicate) {
+      const days = duplicate.commonDays.map(i=>dayNames[i]).join(', ');
+      // The user can correct the form or open the existing record for editing.
+      requestConfirmation('This period already exists',
+        `“${duplicate.item.subject}” is already scheduled for ${days} at ${formatTime(time)}. Edit the existing period instead of creating a duplicate.`,
+        'Edit existing period', () => openPeriod(duplicate.item.id), {kind:'warning',cancelLabel:'Change details'});
+      return;
+    }
+    if (overlapping) {
+      const days = overlapping.commonDays.map(i=>dayNames[i]).join(', ');
+      const interval = `${formatMinuteTime(overlapping.start)}–${formatMinuteTime(overlapping.end)}`;
+      requestConfirmation('Possible scheduling conflict',
+        `“${values.subject}” overlaps with “${overlapping.item.subject}” on ${days}, ${interval}. Check the time before choosing to keep both periods.`,
+        'Keep both', () => persistTimetablePeriod(values,editingId), {kind:'warning',cancelLabel:'Change time'});
+      return;
+    }
+    persistTimetablePeriod(values,editingId);
+  });
+  $('#delete-timetable').addEventListener('click',()=>{
+    const id = $('#timetable-form').elements.id.value, period = state.timetable.find(p=>p.id===id);
+    if(!period)return;
+    requestConfirmation('Remove this period?', `“${period.subject}” will be removed from your weekly timetable on all selected days. Your to-do tasks will stay unchanged.`, 'Remove period',()=>{
+      state.timetable=state.timetable.filter(p=>p.id!==id);
+      save(); closePeriod(); render(); toast('Timetable period removed.');
+    });
+  });
+  $('#area-form').addEventListener('submit', e=>{
+    e.preventDefault(); const f=e.currentTarget.elements,name=f.name.value.trim(),id=f.id.value; if(!name)return;
+    if(Object.entries(categories).some(([key,a])=>key!==id&&a.name.toLowerCase()===name.toLowerCase()))return toast('An area with this name already exists.');
+    const key=categories[id]?id:`area-${Math.random().toString(36).slice(2,10)}`;
+    const existing=!!categories[id];
+    categories[key]={name:name.slice(0,32),short:name.slice(0,32),color:f.color.value,goal:f.goal.value.trim().slice(0,240)};
+    state.activeArea=key;state.category='all';state.view='area';clearTaskSelection();
+    save();closeArea();render();toast(existing?'Area updated.':`${name} area created.`);
+  });
+  $('#delete-area').addEventListener('click',()=>requestDeleteArea($('#area-form').elements.id.value));
+  $('#add-task-top').addEventListener('click', () => openTask());
+  $('#close-modal').addEventListener('click', closeTask);
+  $('#cancel-task').addEventListener('click', closeTask);
+  $('#modal-backdrop').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeTask(); });
+  $('#confirm-cancel').addEventListener('click', closeConfirmation);
+  $('#confirm-proceed').addEventListener('click', () => {
+    const action = confirmationAction;
+    closeConfirmation();
+    if (action) action();
+  });
+  $('#confirmation-backdrop').addEventListener('click', e => { if (e.target === e.currentTarget) closeConfirmation(); });
+  $('#close-resource').addEventListener('click', closeResourceChoices);
+  $('#resource-done').addEventListener('click', closeResourceChoices);
+  $('#resource-backdrop').addEventListener('click', e => { if (e.target === e.currentTarget) closeResourceChoices(); });
+  $('#close-event').addEventListener('click',closeEvent);
+  $('#cancel-event').addEventListener('click',closeEvent);
+  $('#event-backdrop').addEventListener('click',e=>{if(e.target===e.currentTarget)closeEvent();});
+  $('#close-timetable').addEventListener('click',closePeriod);
+  $('#cancel-timetable').addEventListener('click',closePeriod);
+  $('#timetable-backdrop').addEventListener('click',e=>{if(e.target===e.currentTarget)closePeriod();});
+  $('#add-area').addEventListener('click',()=>openArea());
+  $('#close-area').addEventListener('click',closeArea);
+  $('#cancel-area').addEventListener('click',closeArea);
+  $('#area-backdrop').addEventListener('click',e=>{if(e.target===e.currentTarget)closeArea();});
+  $('#settings-btn').addEventListener('click', openSettings);
+  $('#close-settings').addEventListener('click', closeSettings);
+  $('#cancel-settings').addEventListener('click', closeSettings);
+  $('#settings-backdrop').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeSettings(); });
+  $('#settings-form').addEventListener('submit', (e) => {
+    e.preventDefault();const f=e.currentTarget.elements;
+    const from=DayframeCompass.toMin(f.availableFrom.value),until=DayframeCompass.toMin(f.availableUntil.value);
+    if(from===null||until===null||until-from<15||until-from>900) return toast('Choose usual available hours spanning 15 minutes to 15 hours.');
+    state.settings.name=f.name.value.trim().slice(0,40);
+    state.settings.availableFrom=f.availableFrom.value;
+    state.settings.availableUntil=f.availableUntil.value;
+    if(!save())return;
+    closeSettings();render();toast('Preferences saved. Suggested times updated.');
+  });
+  $('#enable-reminders').addEventListener('click',async()=>{
+    if(typeof Notification==='undefined')return toast('Browser notifications are unavailable here.');
+    try { const permission=await Notification.requestPermission(); $('#reminder-status').textContent=`Current permission: ${permission}`; if(permission==='granted'){toast('Reminders enabled while Dayframe is open.'); checkReminders();} else toast('Notifications were not enabled.'); } catch {toast('Could not enable notifications in this browser.');}
+  });
+  $('#export-data').addEventListener('click', exportData);
+  $('#import-data').addEventListener('click', () => $('#import-file').click());
+  $('#import-file').addEventListener('change', (e) => importData(e.target.files?.[0]));
+  $('#global-search').addEventListener('input', (e) => { state.search = e.target.value.trim(); if (state.search && state.view !== 'all') state.view = 'all'; render(); });
+  $('#mobile-menu').addEventListener('click', () => { $('#sidebar').classList.toggle('open'); $('#mobile-overlay').hidden = !$('#sidebar').classList.contains('open'); });
+  $('#mobile-overlay').addEventListener('click', closeMobile);
+  document.addEventListener('keydown', (e) => {
+    if (onboardingDialog.open) return;
+    if (e.key === 'Escape') {
+      if (!$('#confirmation-backdrop').hidden) closeConfirmation();
+      else if (!$('#resource-backdrop').hidden) closeResourceChoices();
+      else { closeTask(); closeSettings(); closeEvent(); closePeriod(); closeArea(); closeMobile(); }
+    }
+    const isEditing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+    const noModal=['#modal-backdrop','#settings-backdrop','#event-backdrop','#timetable-backdrop','#area-backdrop','#confirmation-backdrop','#resource-backdrop'].every(s=>$(s).hidden);
+    if (e.key === '/' && !isEditing && noModal) { e.preventDefault(); $('#global-search').focus(); }
+    if (e.key.toLowerCase() === 'n' && !isEditing && noModal) { e.preventDefault(); openTask(); }
+  });
+  setInterval(checkReminders,30000);
+  render();
+  appReady=true;
+  const previewOnboarding = new URLSearchParams(window.location?.search || '').get('onboarding') === '1';
+  if ((previewOnboarding || state.settings.onboardingComplete === false) && !safeStore.issues.length && !storageFailure) openOnboarding();
+  checkReminders();
+})();

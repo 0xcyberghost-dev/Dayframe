@@ -2,7 +2,10 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, collection, getDocFromServer, getDocsFromServer, runTransaction } from 'firebase/firestore';
 import { auth, db, startAuth, accountRequest } from './firebase-client.js';
 
+const startup = document.querySelector('#workspace-startup');
 const status = document.querySelector('#workspace-status');
+const loader = document.querySelector('#workspace-loader-mark');
+const retry = document.querySelector('#workspace-retry');
 const workspace = document.querySelector('#account-workspace');
 const signOutButton = document.querySelector('#account-sign-out');
 
@@ -68,6 +71,8 @@ async function openWorkspace() {
   };
 
   await import('/app.js');
+  loader.hidden = true;
+  startup.classList.remove('workspace-opening');
   status.textContent = 'Account preview. Your first onboarding priority is saved to the emulator. Other planner changes last for this page session.';
   workspace.hidden = false;
   onAuthStateChanged(auth, current => {
@@ -85,5 +90,7 @@ async function openWorkspace() {
 
 try { await openWorkspace(); }
 catch {
+  loader.hidden = true;
+  retry.hidden = false;
   status.textContent = 'Could not load your account workspace. Check that both emulators are running and reload this page.';
 }

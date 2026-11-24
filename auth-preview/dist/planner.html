@@ -6,10 +6,16 @@
   <meta name="theme-color" content="#f6f7f8" />
   <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
   <title>Dayframe — My Day</title>
-  <link rel="stylesheet" href="./styles.css?v=2.4" />
+  <link rel="stylesheet" href="./styles.css?v=2.4.1" />
 </head>
 <body>
-  <p id="workspace-status" role="status">Opening your Dayframe workspace…</p>
+  <div id="workspace-startup" class="workspace-startup workspace-opening">
+    <div id="workspace-loader-mark" class="workspace-loader-mark" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <p id="workspace-status" role="status">Opening your Dayframe workspace…</p>
+    <a id="workspace-retry" class="outline-button" href="/planner.html" hidden>Try again</a>
+  </div>
   <div id="account-workspace" hidden>
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>

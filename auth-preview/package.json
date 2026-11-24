@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test": "npm run build && firebase emulators:exec --only auth,firestore --project demo-dayframe-dev \"node --test firestore.test.cjs test/*.test.cjs\"",
-    "build": "esbuild client/account.js client/workspace.js client/founder.js --bundle --format=esm --splitting --external:/app.js --outdir=dist/generated",
+    "test": "npm run build && node ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only auth,firestore --project demo-dayframe-dev \"node --test firestore.test.cjs test/access.test.cjs\"",
+    "build": "node build.cjs",
     "start": "node server.cjs",
-    "preview": "npm run build && firebase emulators:exec --only auth,firestore --project demo-dayframe-dev \"node server.cjs\""
+    "preview": "npm run build && node ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only auth,firestore --project demo-dayframe-dev \"node server.cjs\""
   },
   "engines": {
     "node": ">=22"

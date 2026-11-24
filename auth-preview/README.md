@@ -7,9 +7,11 @@ This local account preview starts from the approved V2.5.10 landing page. It use
 Install Node.js 22 or later and Java 21, then run these commands from this folder:
 
 ```sh
-npm ci
+npm ci --include=dev --include=optional
 npm run preview
 ```
+
+Wait for the install to finish successfully before starting the preview.
 
 Open [the local preview](http://127.0.0.1:8780). Click **Start planning your day**, create a demo account, and follow the verification link printed in the preview terminal. Back in Dayframe, click **I verified my email**. Complete the three-screen guide, sign out, and sign back in to find the same priority in My Day.
 

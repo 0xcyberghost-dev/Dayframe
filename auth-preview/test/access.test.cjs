@@ -3,6 +3,10 @@
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { after, before, test } = require('node:test');
+const { mkdtemp, writeFile, rm } = require('node:fs/promises');
+const { join } = require('node:path');
+const { tmpdir } = require('node:os');
+const { readCloudWebConfig } = require('../firebase-config.cjs');
 const { randomUUID } = require('node:crypto');
 const { createPreviewServer, emulatorServices } = require('../server.cjs');
 
@@ -88,4 +92,64 @@ test('preview signup policy and sign-in throttling hold at the server', async ()
   const blocked = await attempt('signInWithPassword', {email:address.toUpperCase(),password,returnSecureToken:true});
   assert.equal(blocked.status,429);
   assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+});
+
+
+const cloudWebConfig = {
+  apiKey: 'test-web-key',
+  authDomain: 'dayframe-dev.firebaseapp.com',
+  projectId: 'dayframe-dev',
+  appId: '1:1234:web:preview'
+};
+
+test('the local config check accepts web JSON and rejects private fields or another project', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'dayframe-config-'));
+  const path = join(folder, 'firebase.web.local.json');
+  try {
+    assert.throws(() => readCloudWebConfig(path), /Copy firebase.web.example.json/);
+    await writeFile(path, 'const firebaseConfig = {};');
+    assert.throws(() => readCloudWebConfig(path), /Use JSON/);
+    await writeFile(path, JSON.stringify({ ...cloudWebConfig, projectId: 'other-project' }));
+    assert.throws(() => readCloudWebConfig(path), /dayframe-dev/);
+    await writeFile(path, JSON.stringify({ ...cloudWebConfig, private_key: 'placeholder' }));
+    assert.throws(() => readCloudWebConfig(path), /only Firebase web config fields/);
+    await writeFile(path, JSON.stringify(cloudWebConfig));
+    assert.deepEqual(readCloudWebConfig(path), cloudWebConfig);
+  } finally {
+    await rm(folder, {recursive:true, force:true});
+  }
+});
+
+test('the two modes serve separate configs and cloud access requires an existing invite', async () => {
+  const local = await request('/api/firebase-config');
+  assert.deepEqual(await local.json(), {
+    emulator: true,
+    firebase: { projectId: 'demo-dayframe-dev', apiKey: 'demo-dayframe-key' }
+  });
+
+  const authStub = {
+    async verifyIdToken() { return { uid: 'example-user', email_verified: true }; },
+    async getUser() { return { uid: 'example-user', disabled: false, emailVerified: true }; }
+  };
+  let invited = false;
+  const dbStub = {
+    collection: () => ({ doc: () => ({
+      get: async () => ({ exists: invited, data: () => ({ enabled: invited }) })
+    }) })
+  };
+  const cloud = createPreviewServer(authStub, dbStub, cloudWebConfig);
+  cloud.listen(0, '127.0.0.1');
+  await once(cloud, 'listening');
+  const root = `http://127.0.0.1:${cloud.address().port}`;
+  try {
+    const config = await fetch(root + '/api/firebase-config');
+    assert.deepEqual(await config.json(), { emulator:false, firebase:cloudWebConfig });
+    assert.match(config.headers.get('content-security-policy'), /https:\/\/firestore.googleapis.com/);
+    assert.equal((await fetch(root + '/firebase.web.local.json')).status, 404);
+    assert.equal((await fetch(root + '/identitytoolkit.googleapis.com/v1/accounts:signUp', {method:'POST'})).status, 404);
+    const enroll = () => fetch(root + '/api/preview/enroll', {method:'POST', headers:{Authorization:'Bearer verified'}});
+    assert.equal((await enroll()).status, 403);
+    invited = true;
+    assert.equal((await enroll()).status, 204);
+  } finally { cloud.close(); }
 });

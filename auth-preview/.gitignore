@@ -2,3 +2,4 @@ node_modules/
 dist/generated/
 firebase-debug.log*
 firestore-debug.log*
+firebase.web.local.json

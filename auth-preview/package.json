@@ -6,7 +6,9 @@
     "test": "npm run build && node ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only auth,firestore --project demo-dayframe-dev \"node --test firestore.test.cjs test/access.test.cjs\"",
     "build": "node build.cjs",
     "start": "node server.cjs",
-    "preview": "npm run build && node ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only auth,firestore --project demo-dayframe-dev \"node server.cjs\""
+    "preview": "npm run build && node ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only auth,firestore --project demo-dayframe-dev \"node server.cjs\"",
+    "firebase:check": "node firebase-config.cjs",
+    "preview:cloud": "npm run build && node server.cjs --cloud"
   },
   "engines": {
     "node": ">=22"

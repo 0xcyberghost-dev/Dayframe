@@ -6,7 +6,7 @@ const status = document.querySelector('#workspace-status');
 const workspace = document.querySelector('#account-workspace');
 const signOutButton = document.querySelector('#account-sign-out');
 
-function prepareLocalWorkspace(profile, areas, tasks, days) {
+function prepareLocalWorkspace(user, profile, areas, tasks, days) {
   const records = new Map();
   const storage = {
     getItem: key => records.get(key) ?? null,
@@ -14,7 +14,7 @@ function prepareLocalWorkspace(profile, areas, tasks, days) {
     removeItem: key => records.delete(key)
   };
   const write = (key, value) => storage.setItem(key, JSON.stringify(value));
-  write('dayframe.settings.v1', { onboardingComplete: profile?.onboardingComplete === true });
+  write('dayframe.settings.v1', { name: (user.displayName || '').trim().slice(0, 40), onboardingComplete: profile?.onboardingComplete === true });
   write('dayframe.generalized.v2', '1');
   write('dayframe.areas.v2', Object.fromEntries(areas.docs.map(area => {
     const data = area.data();
@@ -47,7 +47,7 @@ async function openWorkspace() {
     getDocsFromServer(collection(profileRef, 'days'))
   ]);
   window.dayframeAccount = {
-    storage: prepareLocalWorkspace(profile.data(), areas, tasks, days),
+    storage: prepareLocalWorkspace(user, profile.data(), areas, tasks, days),
     async saveFirstPlan(plan) {
       if (auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
       await runTransaction(db, async transaction => {

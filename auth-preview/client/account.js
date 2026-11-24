@@ -1,10 +1,37 @@
-import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
 import { auth, startAuth } from './firebase-client.js';
+import passwordPolicy from './password-policy.cjs';
 
 const entry = document.querySelector('[data-account-mode]');
 const form = document.querySelector('#account-form');
 const status = document.querySelector('#account-status');
 const verifyActions = document.querySelector('#verify-actions');
+const heading = document.querySelector('#account-title');
+const originalHeading = heading.textContent;
+const accountSwitch = document.querySelector('#account-switch');
+const passwordField = form.elements.password;
+const confirmField = form.elements.confirmPassword;
+const confirmError = document.querySelector('#confirm-error');
+
+function showMismatch() {
+  if (!confirmField) return false;
+  const mismatch = confirmField.value !== '' && confirmField.value !== passwordField.value;
+  confirmField.setAttribute('aria-invalid', String(mismatch));
+  confirmError.hidden = !mismatch;
+  return mismatch;
+}
+
+for (const field of [passwordField, confirmField]) field?.addEventListener('input', showMismatch);
+for (const toggle of document.querySelectorAll('[data-show-password]')) {
+  const field = document.getElementById(toggle.dataset.showPassword);
+  const label = field.labels[0].textContent.toLowerCase();
+  toggle.addEventListener('click', () => {
+    const show = field.type === 'password';
+    field.type = show ? 'text' : 'password';
+    toggle.textContent = show ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} ${label}`);
+  });
+}
 const creating = entry.dataset.accountMode === 'signup';
 const founder = new URLSearchParams(location.search).get('next') === 'admin';
 
@@ -13,9 +40,15 @@ function showUser(user, message = '') {
     location.replace(founder ? '/admin' : '/planner.html');
     return;
   }
+  const nextHeading = user ? 'Verify your email' : originalHeading;
+  const changed = heading.textContent !== nextHeading;
+  heading.textContent = nextHeading;
   form.hidden = Boolean(user);
   verifyActions.hidden = !user;
-  status.textContent = message || (user ? 'Verify your email, then continue to Dayframe.' : '');
+  accountSwitch.hidden = Boolean(user);
+  document.querySelector('#verification-address').textContent = user?.email ?? '';
+  status.textContent = message;
+  if (changed) heading.focus();
 }
 
 function busy(button, action, failure) {
@@ -24,21 +57,43 @@ function busy(button, action, failure) {
     if (button.disabled) return;
     button.disabled = true;
     try { await action(); }
-    catch { status.textContent = failure; }
+    catch (error) {
+      status.textContent = error.code === 'auth/too-many-requests'
+        ? 'Too many attempts. Wait a minute and try again.'
+        : failure;
+    }
     finally { button.disabled = false; }
   };
 }
 
 form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async () => {
   const email = form.elements.email.value.trim();
-  const password = form.elements.password.value;
+  const password = passwordField.value;
+  if (creating && !passwordPolicy.validNewPassword(password)) {
+    status.textContent = 'Choose a password that meets all four requirements.';
+    passwordField.focus();
+    return;
+  }
+  if (creating && showMismatch()) {
+    status.textContent = '';
+    confirmField.focus();
+    return;
+  }
   const authenticate = creating ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
   const { user } = await authenticate(auth, email, password);
-  form.elements.password.value = '';
+  passwordField.value = '';
   if (creating) {
+    confirmField.value = '';
+    const displayName = form.elements.displayName.value.trim();
+    let nameSaved = true;
+    if (displayName) {
+      try { await updateProfile(user, { displayName }); }
+      catch { nameSaved = false; }
+    }
     showUser(user);
     await sendEmailVerification(user);
-    status.textContent = 'Verification link sent. Open it, then choose “I verified my email”.';
+    status.textContent = nameSaved ? 'Verification link generated in the terminal.' :
+      'Verification link generated in the terminal. Your display name could not be saved.';
   } else {
     showUser(user);
   }
@@ -55,7 +110,7 @@ reset?.addEventListener('click', busy(reset, async () => {
   }
   try { await sendPasswordResetEmail(auth, email.value.trim()); }
   catch (error) { if (error.code !== 'auth/user-not-found') throw error; }
-  status.textContent = 'If an account can receive a reset link, it will be sent.';
+  status.textContent = 'If a matching demo account exists, a reset link appears in the terminal.';
 }, 'Could not request a reset link. Try again later.'));
 
 const verify = document.querySelector('#check-verification');
@@ -70,12 +125,13 @@ verify.addEventListener('click', busy(verify, async () => {
 const resend = document.querySelector('#resend-verification');
 resend.addEventListener('click', busy(resend, async () => {
   await sendEmailVerification(auth.currentUser);
-  status.textContent = 'Verification link sent.';
+  status.textContent = 'A new verification link is in the terminal.';
 }, 'Could not send the verification link. Wait a moment and try again.'));
 
 const leave = document.querySelector('#account-sign-out');
 leave.addEventListener('click', busy(leave, async () => {
   await signOut(auth);
+  form.reset();
   showUser(null);
 }, 'Could not sign out. Try again.'));
 

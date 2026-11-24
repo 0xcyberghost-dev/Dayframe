@@ -14,23 +14,47 @@
     </a>
   </header>
   <main class="frame entry account-entry" data-account-mode="signup">
-    <h1>Create your Dayframe account</h1>
-    <form id="account-form" hidden>
-      <label for="email">Email address</label>
-      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="new-password" required maxlength="128" minlength="12">
-      <small>Use at least 12 characters.</small>
-      <button class="button primary" type="submit">Create account</button>
-      
-    </form>
-    <div id="verify-actions" hidden>
-      <button class="button primary" id="check-verification" type="button">I verified my email</button>
-      <button class="button text-button" id="resend-verification" type="button">Resend verification</button>
-      <button class="button text-button" id="account-sign-out" type="button">Sign out</button>
+    <h1 id="account-title" tabindex="-1">Create your Dayframe account</h1>
+    <div class="account-panel">
+      <form id="account-form" hidden>
+      <div class="account-field">
+        <label for="display-name">Display name <span>(optional)</span></label>
+        <input id="display-name" name="displayName" autocomplete="nickname" maxlength="40">
+      </div>
+        <div class="account-field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        </div>
+        <div class="account-field">
+          <div class="account-label-row"><label for="password">Password</label></div>
+          <div class="password-field">
+            <input id="password" name="password" type="password" autocomplete="new-password" required maxlength="128" aria-describedby="password-hint" minlength="12">
+            <button class="account-link password-toggle" type="button" data-show-password="password" aria-label="Show password">Show</button>
+          </div>
+        <small id="password-hint">Use at least 12 characters, one capital letter, one number, and one symbol.</small>
+        </div>
+      <div class="account-field">
+        <label for="confirm-password">Confirm password</label>
+        <div class="password-field">
+          <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required maxlength="128" aria-describedby="confirm-error">
+          <button class="account-link password-toggle" type="button" data-show-password="confirm-password" aria-label="Show confirmation password">Show</button>
+        </div>
+        <small id="confirm-error" class="account-error" hidden>The passwords must match.</small>
+      </div>
+        <button class="button primary account-submit" type="submit">Create account</button>
+      </form>
+      <div id="verify-actions" hidden>
+        <p class="verify-address">Verification address <strong id="verification-address"></strong></p>
+        <p class="verify-help">This local preview prints the verification link in the terminal running Dayframe. Open that link, then continue here.</p>
+        <button class="button primary account-submit" id="check-verification" type="button">I verified my email</button>
+        <div class="verify-secondary">
+          <button class="account-link" id="resend-verification" type="button">Resend verification</button>
+          <button class="account-link" id="account-sign-out" type="button">Sign out</button>
+        </div>
+      </div>
+      <p id="account-status" role="status">Connecting to the local auth emulator…</p>
+      <p class="account-switch" id="account-switch" hidden>Already have an account? <a class="account-link" href="/login.html">Sign in</a></p>
     </div>
-    <p id="account-status" role="status">Connecting to the local auth emulator…</p>
-    <a class="button text-button" href="/login.html">Already have an account? Sign in</a>
   </main>
   <script type="module" src="/generated/account.js"></script>
 </body>

@@ -66,3 +66,26 @@ test('demo enrollment needs a verified identity and preserves a disabled members
   assert.equal((await request('/api/preview/enroll', token, 'POST')).status, 403);
   assert.equal((await document.get()).data().enabled, false);
 });
+
+test('preview signup policy and sign-in throttling hold at the server', async () => {
+  const address = email('limited');
+  await auth.createUser({email:address, password, emailVerified:true});
+  const attempt = (operation, body) => fetch(url + '/identitytoolkit.googleapis.com/v1/accounts:' + operation + '?key=demo-key', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  });
+  const crossOrigin = await fetch(url + '/identitytoolkit.googleapis.com/v1/accounts:signUp', {
+    method: 'POST', headers: { Origin: 'https://example.test' }, body: '{}'
+  });
+  assert.equal(crossOrigin.status, 403);
+  const weak = await attempt('signUp', {email:email('weak'),password:'OnlylettersHere',returnSecureToken:true});
+  assert.equal(weak.status,400);
+  assert.equal((await weak.json()).error.message,'WEAK_PASSWORD');
+
+  for (let i = 0; i < 8; i++) {
+    const allowed = await attempt('signInWithPassword', {email:address,password,returnSecureToken:true});
+    assert.equal(allowed.status,200);
+  }
+  const blocked = await attempt('signInWithPassword', {email:address.toUpperCase(),password,returnSecureToken:true});
+  assert.equal(blocked.status,429);
+  assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+});

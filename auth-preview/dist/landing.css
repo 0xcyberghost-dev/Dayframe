@@ -207,11 +207,31 @@ a { color: inherit; }
 }
 
 [hidden] { display: none !important; }
-.account-entry form { display: grid; gap: 10px; width: min(100%, 380px); margin-top: 24px; }
+.account-panel { width: min(100%, 420px); margin-top: 26px; }
+.account-entry form { display: grid; gap: 16px; }
+.account-field { display: grid; gap: 6px; }
+.account-label-row, .verify-secondary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .account-entry form input {
-  width: 100%; min-height: 44px; border: 1px solid #b9abd2; border-radius: 8px;
+  width: 100%; min-height: 46px; border: 1px solid #b9abd2; border-radius: 8px;
   padding: 8px 12px; font: inherit; background: white; color: inherit;
 }
 .account-entry form label { font-weight: 650; }
-.account-entry form small { color: var(--muted); }
-.account-entry form button { justify-self: start; }
+.account-entry form label span, .account-entry form small { color: var(--muted); font-weight: 400; }
+.account-link {
+  border: 0; padding: 0; background: transparent; color: var(--accent-deep);
+  font: inherit; font-size: .9rem; font-weight: 650; text-underline-offset: 3px;
+}
+.account-link:hover { text-decoration: underline; }
+.account-link:disabled, .account-submit:disabled { opacity: .65; cursor: wait; }
+.password-field { position: relative; }
+.password-field input { padding-right: 70px; }
+.password-toggle { position: absolute; inset-block: 4px; right: 4px; min-width: 59px; }
+.account-submit { width: 100%; min-height: 48px; margin-top: 4px; }
+.account-entry .account-switch { margin-top: 17px; }
+.account-field .account-error { color: #a11b37; }
+.account-field input[aria-invalid=true] { border-color: #a11b37; }
+.account-entry .verify-address { margin-block: 0 10px; }
+.verify-address strong { display: block; overflow-wrap: anywhere; color: var(--ink); }
+.account-entry .verify-help { margin-block: 0 18px; }
+.verify-secondary { margin-top: 14px; }
+#account-status:empty { display: none; }

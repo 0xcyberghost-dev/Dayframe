@@ -14,23 +14,34 @@
     </a>
   </header>
   <main class="frame entry account-entry" data-account-mode="login">
-    <h1>Sign in to Dayframe</h1>
-    <form id="account-form" hidden>
-      <label for="email">Email address</label>
-      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" >
-      
-      <button class="button primary" type="submit">Sign in</button>
-      <button class="button text-button" id="reset-password" type="button">Reset password</button>
-    </form>
-    <div id="verify-actions" hidden>
-      <button class="button primary" id="check-verification" type="button">I verified my email</button>
-      <button class="button text-button" id="resend-verification" type="button">Resend verification</button>
-      <button class="button text-button" id="account-sign-out" type="button">Sign out</button>
+    <h1 id="account-title" tabindex="-1">Sign in to Dayframe</h1>
+    <div class="account-panel">
+      <form id="account-form" hidden>
+        <div class="account-field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        </div>
+        <div class="account-field">
+          <div class="account-label-row"><label for="password">Password</label><button class="account-link" id="reset-password" type="button">Forgot password?</button></div>
+          <div class="password-field">
+            <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">
+            <button class="account-link password-toggle" type="button" data-show-password="password" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <button class="button primary account-submit" type="submit">Sign in</button>
+      </form>
+      <div id="verify-actions" hidden>
+        <p class="verify-address">Verification address <strong id="verification-address"></strong></p>
+        <p class="verify-help">This local preview prints the verification link in the terminal running Dayframe. Open that link, then continue here.</p>
+        <button class="button primary account-submit" id="check-verification" type="button">I verified my email</button>
+        <div class="verify-secondary">
+          <button class="account-link" id="resend-verification" type="button">Resend verification</button>
+          <button class="account-link" id="account-sign-out" type="button">Sign out</button>
+        </div>
+      </div>
+      <p id="account-status" role="status">Connecting to the local auth emulator…</p>
+      <p class="account-switch" id="account-switch" hidden>New to Dayframe? <a class="account-link" href="/signup.html">Create an account</a></p>
     </div>
-    <p id="account-status" role="status">Connecting to the local auth emulator…</p>
-    <a class="button text-button" href="/signup.html">Create an account</a>
   </main>
   <script type="module" src="/generated/account.js"></script>
 </body>

@@ -6,6 +6,7 @@ const { join, extname } = require('node:path');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
+const { createAuthProxy } = require('./preview-auth.cjs');
 const { renderTrends } = require('./charts.cjs');
 
 const projectId = 'demo-dayframe-dev';
@@ -19,13 +20,13 @@ const assets = new Set([
 const types = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8', '.woff2':'font/woff2', '.txt':'text/plain; charset=utf-8' };
 
-function send(response, status, body, type = 'text/plain; charset=utf-8') {
+function send(response, status, body, type = 'text/plain; charset=utf-8', headers = {}) {
   response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
     'X-Frame-Options': 'DENY',
     'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-      "connect-src 'self' http://127.0.0.1:9099 http://127.0.0.1:8084; img-src 'self' data:; " +
-      "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" });
+      "connect-src 'self' http://127.0.0.1:8084; img-src 'self' data:; " +
+      "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", ...headers });
   response.end(body);
 }
 
@@ -44,10 +45,12 @@ async function verifiedAccount(request, auth) {
 }
 
 function createPreviewServer(auth, db) {
+  const authProxy = createAuthProxy(send);
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://127.0.0.1');
       const path = url.pathname;
+      if (await authProxy(request, response, url)) return;
       if (path === '/api/preview/enroll' && request.method === 'POST') {
         const user = await verifiedAccount(request, auth);
         if (!user) return send(response, 401, 'Verified sign-in required');

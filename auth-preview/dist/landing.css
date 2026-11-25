@@ -260,3 +260,13 @@ a { color: inherit; }
   flex: 1;
   border-top: 1px solid #ddd2e8;
 }
+
+.account-link.sign-out-button {
+  color: #a42b3a;
+  background: #fff;
+  border: 1px solid #dba1a8;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: .45rem .75rem;
+}
+.account-link.sign-out-button:hover { background: #fff3f4; border-color: #a42b3a; }

@@ -37,7 +37,7 @@
       result.push({id:String(id||''), title:String(title||'Commitment'),kind,start,end:start+mins});
     };
     for (const e of events) if (e && e.date===date) insert(e.title,e.time,e.duration,'event',e.id);
-    for (const p of timetable) if (p && Array.isArray(p.weekdays) && p.weekdays.includes(weekday(date)) && p.showInDay !== false)
+    for (const p of timetable) if (p && Array.isArray(p.weekdays) && p.weekdays.includes(weekday(date)))
       insert(p.subject,p.time,p.duration,'timetable',p.id);
     for (const t of tasks) if (taskOnDate(t,date) && !doneOnDate(t,date) && toMin(t.time)!==null)
       insert(t.title,t.time,t.duration,'scheduled-task',t.id);

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f6f7f8" />
   <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
   <title>Dayframe — My Day</title>
-  <link rel="stylesheet" href="./styles.css?v=2.4.3" />
+  <link rel="stylesheet" href="./styles.css?v=2.4.4" />
 </head>
 <body>
   <div id="workspace-startup" class="workspace-startup workspace-opening">
@@ -15,7 +15,7 @@
     </div>
     <p id="workspace-status" role="status">Opening your Dayframe workspace…</p>
     <a id="workspace-retry" class="outline-button" href="/planner.html" hidden>Try again</a>
-    <button id="workspace-sign-out" class="quiet-button" type="button" hidden>Sign out</button>
+    <button id="workspace-sign-out" class="outline-button sign-out-button" type="button" hidden>Sign out</button>
   </div>
   <main id="onboarding-screen" class="onboarding-screen" aria-labelledby="onboarding-title" hidden></main>
   <div id="account-workspace" hidden>
@@ -56,7 +56,6 @@
         <button class="nav-item active" data-view="today"><svg><use href="#i-grid"/></svg><span>My day</span></button>
         <button class="nav-item" data-view="calendar"><svg><use href="#i-calendar"/></svg><span>Calendar</span></button>
         <button class="nav-item" data-view="all"><svg><use href="#i-check-circle"/></svg><span>Tasks &amp; events</span></button>
-        <button class="nav-item" data-view="timetable"><svg><use href="#i-school"/></svg><span>Timetable</span></button>
         <button class="nav-item" data-view="focus"><svg><use href="#i-clock"/></svg><span>Focus studio</span></button>
         <button class="nav-item" data-view="resources"><svg><use href="#i-book"/></svg><span>Explore & learn</span></button>
       </nav>
@@ -72,7 +71,7 @@
     <div class="main-shell">
       <header class="topbar">
         <div class="topbar-left"><button id="mobile-menu" class="icon-button mobile-menu" aria-label="Open navigation"><svg><use href="#i-menu"/></svg></button><span class="breadcrumb">Workspace</span><span class="breadcrumb-slash">/</span><strong id="breadcrumb-current">My day</strong></div>
-        <div class="topbar-actions"><button type="button" class="outline-button" id="account-sign-out">Sign out</button><span class="timezone-badge" id="timezone-badge"></span><div class="topbar-search"><svg><use href="#i-search"/></svg><input id="global-search" aria-label="Search tasks and events" placeholder="Search tasks and events..." autocomplete="off" /><kbd>/</kbd></div><button class="primary-button top-add" id="add-task-top"><svg><use href="#i-plus"/></svg>Add task</button></div>
+        <div class="topbar-actions"><button type="button" class="outline-button sign-out-button" id="account-sign-out">Sign out</button><span class="timezone-badge" id="timezone-badge"></span><div class="topbar-search"><svg><use href="#i-search"/></svg><input id="global-search" aria-label="Search tasks and events" placeholder="Search tasks and events..." autocomplete="off" /><kbd>/</kbd></div><button class="primary-button top-add" id="add-task-top"><svg><use href="#i-plus"/></svg>Add task</button></div>
       </header>
       <main id="view-content" class="view-content" tabindex="-1"></main>
     </div>
@@ -85,6 +84,8 @@
         <input type="hidden" name="id" />
         <label>What needs to get done?<input name="title" placeholder="e.g. Finish the SQL injection lab" maxlength="120" required autofocus /></label>
         <div class="form-grid"><label>Area<select name="category" id="task-category"></select></label><label>Importance<select name="priority"><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select></label></div>
+        <label id="task-new-area" hidden>New area name<input name="newArea" maxlength="32" list="task-area-suggestions" disabled></label>
+        <datalist id="task-area-suggestions"></datalist>
         <div class="form-grid"><label>Date<input name="dueDate" type="date" required /></label>
           <fieldset class="clock-field" data-clock-field data-optional>
               <legend>Time <span class="muted">(optional)</span></legend>
@@ -132,10 +133,10 @@
   </div>
   <div id="timetable-backdrop" class="modal-backdrop" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="timetable-entry-title">
-      <div class="modal-head"><div><div class="eyebrow">BUILD YOUR WEEKLY SCHEDULE</div><h2 id="timetable-entry-title">Add a class or activity</h2></div><button class="icon-button" id="close-timetable" type="button" aria-label="Close timetable editor"><svg><use href="#i-close"/></svg></button></div>
+      <div class="modal-head"><div><div class="eyebrow">BUILD YOUR WEEKLY SCHEDULE</div><h2 id="timetable-entry-title">Add a recurring commitment</h2></div><button class="icon-button" id="close-timetable" type="button" aria-label="Close weekly schedule editor"><svg><use href="#i-close"/></svg></button></div>
       <form id="timetable-form" class="task-form">
         <input type="hidden" name="id" />
-        <label>Subject or activity<input name="subject" maxlength="90" required placeholder="e.g. Mathematics, French, Team meeting" /></label>
+        <label>Commitment name<input name="subject" maxlength="90" required placeholder="e.g. Team meeting or evening workout" /></label>
         <fieldset class="timetable-days"><legend>Repeat on these days</legend><div class="timetable-day-options"><label><input type="checkbox" name="weekday" value="0" /> Mon</label><label><input type="checkbox" name="weekday" value="1" /> Tue</label><label><input type="checkbox" name="weekday" value="2" /> Wed</label><label><input type="checkbox" name="weekday" value="3" /> Thu</label><label><input type="checkbox" name="weekday" value="4" /> Fri</label><label><input type="checkbox" name="weekday" value="5" /> Sat</label><label><input type="checkbox" name="weekday" value="6" /> Sun</label></div><small id="timetable-day-error" class="timetable-day-error" hidden>Choose at least one day.</small></fieldset>
         <div class="form-grid"><fieldset class="clock-field" data-clock-field>
               <legend>Period time</legend>
@@ -147,8 +148,8 @@
               </div>
             </fieldset><label>Period length (minutes)<input name="duration" type="number" min="15" max="480" step="5" value="60" required /></label></div>
         <div class="form-grid"><label>Room or location <span class="muted">(optional)</span><input name="location" maxlength="90" placeholder="e.g. Room B2" /></label><label>Color<select name="color"><option value="blue">Sky blue</option><option value="purple">Lavender</option><option value="orange">Peach</option><option value="green">Mint</option></select></label></div>
-        <label class="timetable-share"><input type="checkbox" name="showInDay" checked /><span><strong>Show in My Day</strong><small>Display this period alongside your daily plan without turning it into a to-do task.</small></span></label>
-        <div class="modal-actions"><button id="delete-timetable" class="quiet-button" type="button" hidden>Delete period</button><button id="cancel-timetable" class="quiet-button" type="button">Cancel</button><button class="primary-button" type="submit">Save period</button></div>
+        <label class="timetable-share"><input type="checkbox" name="showInDay" checked /><span><strong>Show in My Day</strong><small>Show this commitment alongside your tasks on the days it occurs.</small></span></label>
+        <div class="modal-actions"><button id="delete-timetable" class="quiet-button" type="button" hidden>Delete commitment</button><button id="cancel-timetable" class="quiet-button" type="button">Cancel</button><button class="primary-button" type="submit">Save commitment</button></div>
       </form>
     </div>
   </div>
@@ -188,7 +189,7 @@
       <div class="data-section"><h3>Get started with Dayframe</h3><p>Use the first-day guide to turn something that matters into a small, workable priority.</p><button id="open-onboarding" class="outline-button" type="button">Open first-day guide</button></div>
       <div class="data-section"><h3>Reminders in this browser</h3><p>Enable optional notifications for tasks and events while Dayframe is open. Background reminders and email/calendar synchronization are not yet available.</p><button id="enable-reminders" class="outline-button" type="button"><svg><use href="#i-bell"/></svg>Enable browser reminders</button><p id="reminder-status" class="compact-info"></p></div>
       <div class="data-section"><h3>Connected accounts <span class="small-badge">PLANNED</span></h3><p>Future opt-in connections can help discover events in your email and calendar. No inbox or cloud drive is being read by this version.</p><div class="connection-pills"><span><svg><use href="#i-mail"/></svg> Email</span><span><svg><use href="#i-calendar"/></svg> Calendar</span><span><svg><use href="#i-book"/></svg> Drive</span></div></div>
-      <div class="data-section"><h3>Your data stays with you</h3><p>Tasks, timetable periods, and events are saved in this browser, not in an online account. Export a backup before clearing browser data or switching devices.</p><div class="data-actions"><button id="export-data" class="outline-button"><svg><use href="#i-download"/></svg>Export backup</button><button id="import-data" class="outline-button"><svg><use href="#i-upload"/></svg>Import backup</button><input id="import-file" type="file" accept="application/json,.json" hidden /></div></div>
+      <div class="data-section"><h3>Your data stays with you</h3><p id="planner-storage-note">Tasks, weekly commitments, and events are saved in this browser. Export a backup before clearing browser data or switching devices.</p><div class="data-actions"><button id="export-data" class="outline-button"><svg><use href="#i-download"/></svg>Export backup</button><button id="import-data" class="outline-button"><svg><use href="#i-upload"/></svg>Import backup</button><input id="import-file" type="file" accept="application/json,.json" hidden /></div></div>
     </div>
   </div>
   <div id="confirmation-backdrop" class="modal-backdrop" hidden>

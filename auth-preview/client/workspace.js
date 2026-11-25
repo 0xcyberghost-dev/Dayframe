@@ -91,8 +91,7 @@ async function openWorkspace() {
             title: task.title, areaId, dueDate: date, durationMinutes: task.duration,
             repeat: task.repeat === 'daily' ? 'daily' : 'none', completed: false
           });
-          transaction.set(doc(profileRef, 'days', date), { priorityTaskIds: [task.id] });
-        }
+          }
         transaction.set(profileRef, { onboardingComplete: true });
       });
     }
@@ -102,8 +101,8 @@ async function openWorkspace() {
   loader.hidden = true;
   startup.classList.remove('workspace-opening');
   status.textContent = hosted
-    ? 'Early beta. Your first priority is saved to your account. Other planner changes last for this page session.'
-    : 'Account preview. Your first onboarding priority is saved to the emulator. Other planner changes last for this page session.';
+    ? 'Early beta. Your first onboarding task is saved to your account. Other planner changes last for this page session.'
+    : 'Account preview. Your first onboarding task is saved to the emulator. Other planner changes last for this page session.';
   if (onboarding.hidden) workspace.hidden = false;
 }
 

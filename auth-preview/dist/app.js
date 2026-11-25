@@ -64,7 +64,7 @@
       {name:'OWASP WebGoat',style:'Local training app',description:'An intentionally insecure app for authorized learning exercises.',url:'https://owasp.org/www-project-webgoat/'}
     ]}
   ];
-  const categories = { ...defaultAreas };
+  const categories = Object.assign(Object.create(null), defaultAreas);
   const priorityRank = { high: 0, medium: 1, low: 2 };
   const $ = (selector) => document.querySelector(selector);
   const esc = (text) => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -146,6 +146,13 @@
   const hiddenAreas = new Set((Array.isArray(loadJSON(HIDDEN_AREAS_KEY, [])) ? loadJSON(HIDDEN_AREAS_KEY, []) : []).filter(id=>Object.hasOwn(defaultAreas,id)));
   for(const id of hiddenAreas) delete categories[id];
   const savedAreas = loadJSON(AREAS_KEY, {});
+  if (account) {
+    for (const id of Object.keys(defaultAreas)) {
+      if (Object.hasOwn(savedAreas ?? {}, id)) continue;
+      hiddenAreas.add(id);
+      delete categories[id];
+    }
+  }
   if (savedAreas && typeof savedAreas === 'object' && !Array.isArray(savedAreas)) {
     for (const [id, area] of Object.entries(savedAreas)) if (!hiddenAreas.has(id) && /^[a-z0-9-]{1,70}$/.test(id) && area && typeof area.name === 'string' && area.name.length <= 32 && ['purple','orange','blue','green'].includes(area.color)) categories[id] = {...area,goal:String(area.goal || '').slice(0,240)};
   }
@@ -211,7 +218,7 @@
   function progress(tasks, date) { const done = tasks.filter(t => isDone(t, date)).length; return { done, total: tasks.length, percent: tasks.length ? Math.round(done / tasks.length * 100) : 0 }; }
   function taskRow(t, date, showPriority = false, showDailyStatus = false) {
     const done = isDone(t, date);
-    const cat = categories[t.category] || categories.personal;
+    const cat = categories[t.category] || { name: 'No area', color: 'uncategorized' };
     const selected = selectedTaskIds.has(t.id);
     return `<div class="task-row ${done ? 'done' : ''} ${selectingTasks && selected ? 'task-selected' : ''}">
       ${selectingTasks ? `<button class="task-check selecting ${selected ? 'complete' : ''}" data-select-task="${esc(t.id)}" aria-label="${selected ? 'Deselect' : 'Select'} ${esc(t.title)} for deletion" aria-pressed="${selected}">${selected ? ico('check-circle') : ''}</button>` : `<button class="task-check ${done ? 'complete' : ''}" data-toggle="${esc(t.id)}" data-date="${date}" aria-label="${done ? 'Mark incomplete' : 'Mark complete'}: ${esc(t.title)}" aria-pressed="${done}">${done ? ico('check-circle') : ''}</button>`}
@@ -228,7 +235,7 @@
   function dailyTimetable(date) {
     const periods = periodsOn(date, true);
     if (!periods.length) return '';
-    return `<div class="section-heading"><div><h2>From your timetable</h2><span>Scheduled periods · separate from to-dos</span></div><button class="subtle-button" data-view="timetable">View timetable</button></div><div class="card daily-period-list">${periods.map(p=>`<div class="daily-period"><span class="period-line ${esc(p.color || 'blue')}"></span><div class="daily-period-copy"><strong>${esc(p.subject)}</strong><small>${periodLabel(p)}</small></div><button class="outline-button" data-period-task="${esc(p.id)}" data-period-date="${date}">+ Study task</button></div>`).join('')}</div>`;
+    return `<div class="section-heading"><div><h2>From your weekly schedule</h2><span>Recurring commitments</span></div><button class="subtle-button" data-view="timetable">Weekly schedule</button></div><div class="card daily-period-list">${periods.map(p=>`<div class="daily-period"><span class="period-line ${esc(p.color || 'blue')}"></span><div class="daily-period-copy"><strong>${esc(p.subject)}</strong><small>${periodLabel(p)}</small></div><button class="outline-button" data-period-task="${esc(p.id)}" data-period-date="${date}">+ Add a task</button></div>`).join('')}</div>`;
   }
   function eventRow(e) {
     return `<div class="event-row"><span class="event-time">${formatTime(e.time)}</span><span class="event-mark"></span><span class="event-copy"><strong>${esc(e.title)}</strong><small>${esc(e.location || `${hours(Number(e.duration))} event`)}</small></span><button class="edit-task" data-edit-event="${esc(e.id)}" aria-label="Edit event ${esc(e.title)}">${ico('edit')}</button></div>`;
@@ -254,7 +261,7 @@
     return `<div class="week-strip" aria-label="Choose a day">${weekDays(state.selectedDate).map(iso => `<button class="day-chip ${iso === state.selectedDate ? 'active' : ''} ${iso === today() ? 'today' : ''} ${dailyTasks(iso, false).length ? 'has-tasks' : ''}" data-date-select="${iso}" aria-pressed="${iso === state.selectedDate}"><span>${dateLabel(iso, { weekday: 'short' })}</span><strong>${parseDate(iso).getDate()}</strong><i></i></button>`).join('')}</div>`;
   }
   function quickCapturePanel() {
-    return `<form id="quick-form" class="quick-capture"><span class="quick-capture-icon">${ico('sparkles')}</span><input id="quick-input" aria-label="Describe a task in your own words" placeholder="Try “Learn Spanish every day for 20 minutes”" maxlength="200" required /><button type="button" class="voice-button" id="voice-capture" aria-label="Speak a task" title="Speak a task">${ico('mic')}</button><button class="primary-button" type="submit">Plan it ${ico('arrow')}</button></form><p class="quick-hint">Type or speak naturally. Review the suggested details before saving.</p>`;
+    return `<form id="quick-form" class="quick-capture"><span class="quick-capture-icon">${ico('sparkles')}</span><input id="quick-input" aria-label="Describe a task in your own words" placeholder="Try “Go for a walk at 4 PM”" maxlength="200" required /><button type="button" class="voice-button" id="voice-capture" aria-label="Speak a task" title="Speak a task">${ico('mic')}</button><button class="primary-button" type="submit">Plan it ${ico('arrow')}</button><span id="voice-status" class="voice-status" role="status"></span></form><p class="quick-hint">Type or speak naturally. Review the suggested details before saving.</p>`;
   }
   function statCard(label, value, sub, icon, color) { return `<div class="stat-card"><div class="stat-top"><span class="stat-label">${label}</span><span class="stat-icon ${color}">${ico(icon)}</span></div><div class="stat-value">${value}</div><div class="stat-foot">${sub}</div></div>`; }
   function rightRail(date, all) {
@@ -285,7 +292,7 @@
       // Completion is progress, not a schedule change; finishing a task must not invalidate an approved plan.
       tasks:state.tasks.filter(t=>occurs(t,date)).map(t=>[t.id,t.title,t.time,t.duration,t.dueDate,t.repeat,t.priority]),
       events:eventsOn(date).map(e=>[e.id,e.date,e.time,e.duration,e.title]),
-      timetable:periodsOn(date,true).map(p=>[p.id,p.time,p.duration,p.subject,p.weekdays,p.showInDay])
+      timetable:periodsOn(date).map(p=>[p.id,p.time,p.duration,p.subject,p.weekdays,p.showInDay])
     });
     let hash=2166136261;
     for(let i=0;i<raw.length;i++)hash=Math.imul(hash^raw.charCodeAt(i),16777619);
@@ -602,10 +609,10 @@
     return `<div class="event-row calendar-task-event"><span class="event-time">${formatTime(task.time)}</span><span class="event-mark task-mark"></span><span class="event-copy"><strong>${esc(task.title)}</strong><small>Scheduled task${status}</small></span><button class="edit-task" data-edit="${esc(task.id)}" aria-label="Edit task ${esc(task.title)}">${ico('edit')}</button></div>`;
   }
   function calendarPeriodRow(period) {
-    return `<div class="event-row calendar-period-event"><span class="event-time">${formatTime(period.time)}</span><span class="event-mark task-mark"></span><span class="event-copy"><strong>${esc(period.subject)}</strong><small>Timetable${period.location ? ` · ${esc(period.location)}` : ''}</small></span><button class="edit-task" data-edit-period="${esc(period.id)}" aria-label="Edit period ${esc(period.subject)}">${ico('edit')}</button></div>`;
+    return `<div class="event-row calendar-period-event"><span class="event-time">${formatTime(period.time)}</span><span class="event-mark task-mark"></span><span class="event-copy"><strong>${esc(period.subject)}</strong><small>Weekly schedule${period.location ? ` · ${esc(period.location)}` : ''}</small></span><button class="edit-task" data-edit-period="${esc(period.id)}" aria-label="Edit period ${esc(period.subject)}">${ico('edit')}</button></div>`;
   }
   function renderCalendar() {
-    const intro = `<section class="page-intro"><div class="eyebrow">MAKE SPACE FOR LIFE</div><div class="page-header-row"><div><h1>Calendar</h1><p>Appointments, events, study sessions, and tasks—together.</p></div><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></section>`;
+    const intro = `<section class="page-intro"><div class="eyebrow">MAKE SPACE FOR LIFE</div><div class="page-header-row"><div><h1>Calendar</h1><p>See your scheduled tasks and commitments together.</p></div><div class="schedule-actions"><button class="outline-button" data-view="timetable">Weekly schedule</button><button class="primary-button" data-add-event="1">${ico('plus')} Add event</button></div></div></section>`;
     if (calendarMode === 'upcoming') return intro + calendarViewTabs() + calendarUpcomingPresentation();
     const first = parseDate(`${state.calendarMonth}-01`);
     const offset = (first.getDay() + 6) % 7;
@@ -637,8 +644,8 @@
     const slots = [...new Set(state.timetable.map(p=>p.time))].sort();
     const subjects = new Set(state.timetable.map(p=>p.subject.trim().toLowerCase())).size;
     const sessions = state.timetable.reduce((total,p)=>total+p.weekdays.length,0);
-    const table = `<div class="timetable-scroll"><table class="school-timetable"><thead><tr><th scope="col">Time</th>${weekdays.map(d=>`<th scope="col">${d}</th>`).join('')}</tr></thead><tbody>${slots.map(time=>`<tr><th scope="row"><strong>${formatTime(time)}</strong></th>${weekdays.map((day,index)=>{const periods=state.timetable.filter(p=>p.time===time&&p.weekdays.includes(index));return `<td>${periods.length?periods.map(p=>`<button class="class-period ${esc(p.color || 'blue')}" data-edit-period="${esc(p.id)}" aria-label="Edit ${esc(p.subject)} on ${day}"><strong>${esc(p.subject)}</strong><span>${hours(Number(p.duration))}${p.location ? ` · ${esc(p.location)}` : ''}</span><small>Edit period ${ico('edit')}</small></button>`).join(''):'<span class="empty-period" aria-label="No period">—</span>'}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div>`;
-    return `<section class="page-intro"><div class="eyebrow">A PLACE FOR YOUR WEEKLY ROUTINE</div><div class="page-header-row"><div><h1>My timetable</h1><p>Build a school-style schedule for subjects, classes, work shifts, or recurring activities.</p></div><button class="primary-button" data-add-period="1">${ico('plus')} Add period</button></div></section><div class="timetable-summary"><span>${ico('school')} <strong>${subjects}</strong> subjects or activities</span><span>${ico('clock')} <strong>${sessions}</strong> weekly periods</span><span>${ico('calendar')} Repeats every week</span></div>${slots.length?table:`<div class="card timetable-welcome"><div class="timetable-welcome-icon">${ico('school')}</div><h2>Let's set up your weekly timetable.</h2><p>Add Mathematics on Monday at 9 AM, French on Wednesday, or any regular class or activity. Choose one or more weekdays for each period.</p><button class="primary-button" data-add-period="1">${ico('plus')} Add your first period</button></div>`}<div class="timetable-help"><div>${ico('check-circle')} <strong>Timetable ≠ tasks.</strong> These periods are saved separately from your to-do list.</div><p>Choose “Show in My Day” on a period to see it with your daily plan. From there, you can create a one-time study or homework task.</p></div>`;
+    const table = `<div class="timetable-scroll"><table class="school-timetable"><thead><tr><th scope="col">Time</th>${weekdays.map(d=>`<th scope="col">${d}</th>`).join('')}</tr></thead><tbody>${slots.map(time=>`<tr><th scope="row"><strong>${formatTime(time)}</strong></th>${weekdays.map((day,index)=>{const periods=state.timetable.filter(p=>p.time===time&&p.weekdays.includes(index));return `<td>${periods.length?periods.map(p=>`<button class="class-period ${esc(p.color || 'blue')}" data-edit-period="${esc(p.id)}" aria-label="Edit ${esc(p.subject)} on ${day}"><strong>${esc(p.subject)}</strong><span>${hours(Number(p.duration))}${p.location ? ` · ${esc(p.location)}` : ''}</span><small>Edit commitment ${ico('edit')}</small></button>`).join(''):'<span class="empty-period" aria-label="No period">—</span>'}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return `<section class="page-intro"><button class="subtle-button schedule-back" data-view="calendar">Back to Calendar</button><div class="page-header-row"><div><h1>Weekly schedule</h1><p>Set a time once for commitments that repeat each week.</p></div><button class="primary-button" data-add-period="1">${ico('plus')} Add commitment</button></div></section><div class="timetable-summary"><span>${ico('calendar')} <strong>${subjects}</strong> commitments</span><span>${ico('clock')} <strong>${sessions}</strong> weekly occurrences</span><span>${ico('calendar')} Repeats every week</span></div>${slots.length?table:`<div class="card timetable-welcome"><div class="timetable-welcome-icon">${ico('calendar')}</div><h2>Add a recurring commitment</h2><p>Use this optional schedule for a regular class, work shift, workout, or appointment. Choose one or more weekdays.</p><button class="primary-button" data-add-period="1">${ico('plus')} Add your first commitment</button></div>`}<div class="timetable-help"><div>${ico('check-circle')} <strong>Keep your time free.</strong> Daily Compass plans around these commitments.</div><p>Use “Show in My Day” to see a commitment on the days it occurs.</p></div>`;
   }
   function renderDateGroups(items, getDate, renderRows, emptyMessage) {
     const current = today();
@@ -832,7 +839,7 @@
     const resources = resourceCatalog.filter(r => r.id !== 'cyber' || hasCyberInterest);
     const topics = [...new Set(state.tasks.filter(t => !t.completed).slice(-4).map(t => t.title))].slice(0, 3);
     state.resourceTopics = topics;
-    return `<section class="page-intro"><div class="eyebrow">CURIOSITY IS A SUPERPOWER</div><h1>Explore & learn</h1><p>Compare resources and choose what suits the way you like to learn.</p></section><form id="research-form" class="research-bar"><input id="research-query" type="search" name="q" aria-label="Research search" maxlength="200" placeholder="What would you like to research today?" required /><button class="primary-button" type="submit">${ico('search')} Search web</button></form>${topics.length ? `<div class="topic-section"><h2>Inspired by your tasks</h2><div class="topic-chips">${topics.map((topic,i) => `<button data-topic-choice="${i}">${ico('search')} ${esc(topic)} ${ico('chevron')}</button>`).join('')}</div></div>` : ''}<div class="resource-grid">${resources.map(r => `<article class="card resource-card"><span class="resource-card-icon ${r.color}">${ico(r.icon)}</span><h3>${r.title}</h3><p>${r.desc}</p><button class="resource-open" data-resource="${r.id}">${r.label} ${ico('arrow')}</button></article>`).join('')}</div><div class="learning-banner"><div><div class="eyebrow" style="color:#c1bdff">YOUR GROWTH, ON THE CALENDAR</div><h3>Turn curiosity into a daily habit.</h3><p>Plan language practice, study, or exercise around your life. The next small step is what counts.</p></div><button data-template="learning">+ Add 20-minute habit</button></div>`;
+    return `<section class="page-intro"><div class="eyebrow">CURIOSITY IS A SUPERPOWER</div><h1>Explore & learn</h1><p>Compare resources and choose what suits the way you like to learn.</p></section><form id="research-form" class="research-bar"><input id="research-query" type="search" name="q" aria-label="Research search" maxlength="200" placeholder="What would you like to research today?" required /><button class="primary-button" type="submit">${ico('search')} Search web</button></form>${topics.length ? `<div class="topic-section"><h2>Inspired by your tasks</h2><div class="topic-chips">${topics.map((topic,i) => `<button data-topic-choice="${i}">${ico('search')} ${esc(topic)} ${ico('chevron')}</button>`).join('')}</div></div>` : ''}<details class="resource-catalog"><summary>Browse resource catalog</summary><div class="resource-grid">${resources.map(r => `<article class="card resource-card"><span class="resource-card-icon ${r.color}">${ico(r.icon)}</span><h3>${r.title}</h3><p>${r.desc}</p><button class="resource-open" data-resource="${r.id}">${r.label} ${ico('arrow')}</button></article>`).join('')}</div><div class="learning-banner"><div><div class="eyebrow" style="color:#c1bdff">YOUR GROWTH, ON THE CALENDAR</div><h3>Turn curiosity into a daily habit.</h3><p>Plan language practice, study, or exercise around your life. The next small step is what counts.</p></div><button data-template="learning">+ Add 20-minute habit</button></div></details>`;
   }
   function openResourceChoices(resource) {
     if (!resource) return;
@@ -860,7 +867,7 @@
     return `<section class="page-intro"><div class="eyebrow">YOUR PERSONAL CORNER</div><h1>Your workspace</h1><p>One place to see the things you are organizing in Dayframe.</p></section>
       <div class="workspace-hero card"><div class="workspace-avatar">${esc((state.settings.name || 'Y').charAt(0).toUpperCase())}</div><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2>${state.settings.name ? `${esc(state.settings.name)}'s space` : 'Your space'}</h2><p>Customize your routine, keep track of your activities, and make it yours.</p></div><button class="outline-button" data-open-settings="1">${ico('settings')} Edit preferences</button></div>
       <div class="workspace-overview"><div class="card workspace-stat"><span>My tasks</span><strong>${count}</strong><button data-view="all">View all ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Tasks with progress</span><strong>${completed}</strong><button data-view="today">Open My day ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Calendar events</span><strong>${state.events.length}</strong><button data-view="calendar">View calendar ${ico('arrow')}</button></div></div>
-      <div class="workspace-panels"><section class="card workspace-panel"><div class="section-heading"><h2>My areas</h2><button class="subtle-button" data-open-area="1">+ Add area</button></div><p>These are your categories. You decide what belongs in your planner.</p><div class="workspace-area-list">${Object.entries(categories).map(([id,c])=>`<button data-category="${esc(id)}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span>${ico('chevron')}</button>`).join('')}</div></section><section class="card workspace-panel"><div class="section-heading"><h2>Upcoming events</h2><button class="subtle-button" data-view="calendar">Calendar</button></div>${upcomingEvents.length ? upcomingEvents.map(e=>`<div class="workspace-event"><span>${dateLabel(e.date,{month:'short',day:'numeric'})}</span><strong>${esc(e.title)}</strong><small>${formatTime(e.time)}</small></div>`).join('') : '<p>No upcoming events yet. Add your next appointment in Calendar.</p>'}<div class="workspace-note"><strong>Private by default</strong><p>Your tasks and events are currently stored in this browser. Account sync and connected services are planned for later.</p></div></section></div>`;
+      <div class="workspace-panels"><section class="card workspace-panel"><div class="section-heading"><h2>My areas</h2><button class="subtle-button" data-open-area="1">+ Add area</button></div><p>These are your categories. You decide what belongs in your planner.</p><div class="workspace-area-list">${Object.entries(categories).map(([id,c])=>`<button data-category="${esc(id)}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span>${ico('chevron')}</button>`).join('')}</div></section><section class="card workspace-panel"><div class="section-heading"><h2>Upcoming events</h2><button class="subtle-button" data-view="calendar">Calendar</button></div>${upcomingEvents.length ? upcomingEvents.map(e=>`<div class="workspace-event"><span>${dateLabel(e.date,{month:'short',day:'numeric'})}</span><strong>${esc(e.title)}</strong><small>${formatTime(e.time)}</small></div>`).join('') : '<p>No upcoming events yet. Add your next appointment in Calendar.</p>'}<div class="workspace-note"><strong>Private by default</strong><p>${account ? 'Your onboarding areas and first task sync to your account. Changes in this workspace last for this page session.' : 'Your tasks and events are saved in this browser.'}</p></div></section></div>`;
   }
   const areaIdeas = {
     learning: [ ['20-minute language practice','Practice a language for 20 minutes',20,'daily'], ['Study a chapter','Study one chapter and write notes',45,'none'], ['Weekly revision','Review what I learned this week',30,'weekly'] ],
@@ -902,13 +909,13 @@
       <div class="section-heading area-task-heading"><div><h2>Tasks in ${esc(area.name)}</h2><span>${tasks.length} total · manage each task here</span></div></div>${tasks.length?renderTaskDateGroups(tasks):`<div class="card area-empty"><p>No tasks in ${esc(area.name)} yet. Start with a small action.</p><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} Add your first task</button></div>`}</div>`;
   }
   function render() {
-    const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'Tasks & events', timetable: 'Timetable', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', area:categories[state.activeArea]?.name || 'My area' };
+    const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'Tasks & events', timetable: 'Weekly schedule', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', area:categories[state.activeArea]?.name || 'My area' };
     $('#view-content').innerHTML = recoveryBanner() + ({ today: renderToday, calendar: renderCalendar, upcoming: renderUpcoming, all: renderAll, timetable: renderTimetable, focus: renderFocus, resources: renderResources, workspace: renderWorkspace, area:renderAreaDashboard }[state.view] || renderToday)();
     $('#breadcrumb-current').textContent = titles[state.view];
     // Keep a quick-create action on My Day and All Tasks. Context-specific
     // pages have their own purpose-driven primary controls (Add period, etc.).
     $('#add-task-top').style.display = ['today','all'].includes(state.view) ? '' : 'none';
-    document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === state.view));
+    document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === state.view || (state.view === 'timetable' && el.closest('.nav') && el.dataset.view === 'calendar')));
     $('#spaces-nav').innerHTML = Object.entries(categories).map(([id, c]) => `<div class="space-item"><button data-category="${esc(id)}" class="${state.view==='area'&&state.activeArea===id?'selected':''}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span></button><button class="space-edit" data-edit-area="${esc(id)}" aria-label="Customize ${esc(c.name)}" title="Customize area">${ico('edit')}</button></div>`).join('');
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time';
     $('#timezone-badge').textContent = tz.split('/').pop().replaceAll('_', ' ') + ' time';
@@ -944,7 +951,7 @@
   }
 
   function onboardingArea(selected = onboarding.area) {
-    if (selected !== 'custom') return { id: selected, name: categories[selected]?.name };
+    if (selected !== 'custom') return { id: selected, name: (categories[selected] || defaultAreas[selected])?.name };
     const name = onboarding.areaName.trim();
     const existing = Object.entries(categories).find(([, area]) => area.name.toLowerCase() === name.toLowerCase());
     return { id: existing?.[0], name: existing?.[1].name || name };
@@ -958,10 +965,7 @@
       task.title.trim().toLowerCase() === title.toLowerCase());
     const task = existing || { ...makeTask(title, area.id || 'area-preview', '', onboarding.duration, 'medium',
       onboarding.repeat ? 'daily' : 'none'), id: onboarding.draftId };
-    const priorities = priorityIdsForDate(date);
-    const canPrioritize = priorities.includes(task.id) || (priorities.length < 3 &&
-      state.priorities.filter(row => row.date !== date).length < 730);
-    return { area, task, date, existing, canPrioritize };
+    return { area, task, date, existing };
   }
 
   function starterTimeHint(minutes) {
@@ -978,11 +982,11 @@
 
   function renderOnboarding() {
     const { step } = onboarding;
-    const headers = ['What would you like to plan?', 'Choose your first priority', 'Your first priority is ready'];
+    const headers = ['What would you like to plan?', 'Add your first task', 'Your first task is ready'];
     let body;
     let actions;
     if (step === 1) {
-      const options = [...Object.entries(categories).map(([id, area]) => [id, area.name]), ['custom', 'Create your own area']];
+      const options = [...Object.entries({ ...defaultAreas, ...categories }).map(([id, area]) => [id, area.name]), ['custom', 'Create your own area']];
       const custom = onboarding.areas.includes('custom');
       body = `<p>Choose one or more areas to get started. You can add more later.</p>
         <fieldset class="starter-area-grid"><legend class="sr-only">Areas to plan</legend>
@@ -992,7 +996,7 @@
     } else if (step === 2) {
       const area = onboardingArea();
       const areaPicker = onboarding.areas.length > 1
-        ? `<label class="starter-field">Area for this priority
+        ? `<label class="starter-field">Area for this task
             <select name="priorityArea" required>${onboarding.areas.map(id => `<option value="${esc(id)}" ${id === onboarding.area ? 'selected' : ''}>${esc(onboardingArea(id).name)}</option>`).join('')}</select></label>`
         : `<p class="starter-hint">Area · ${esc(area.name)}</p>`;
       body = `<p>What’s one thing you’d like to move forward today?</p>
@@ -1005,16 +1009,15 @@
         <p id="starter-time-hint" class="starter-hint" aria-live="polite">${starterTimeHint(onboarding.duration)}</p>
         <label class="starter-repeat"><input type="checkbox" name="repeat" ${onboarding.repeat ? 'checked' : ''}> Repeat this task daily</label>`;
     } else if (step === 3) {
-      const { task, area, date, existing, canPrioritize } = onboardingPlan();
+      const { task, area, date, existing } = onboardingPlan();
       onboarding.reviewDate = date;
-      body = `<p>${esc(dateLabel(date))} · ${canPrioritize ? 'One priority' : 'One task'}</p>
+      body = `<p>${esc(dateLabel(date))} · One task</p>
         <div class="starter-plan">
           <span>${esc(area.name)} · ${task.duration} minutes${task.repeat === 'daily' ? ' · Daily routine' : ''}</span>
           <strong>${esc(task.title)}</strong>
           ${existing ? '<p>This task is already in your agenda.</p>' : ''}
         </div>
-        ${task.time ? `<p>Already scheduled at ${formatTime(task.time)}.</p>` : ''}
-        ${canPrioritize ? '' : '<p>Your priority list has no space for another item. You can manage priorities from My Day.</p>'}`;
+        ${task.time ? `<p>Already scheduled at ${formatTime(task.time)}.</p>` : ''}`;
       actions = '<button class="primary-button" type="submit">Save &amp; open My Day</button>';
     }
     onboardingScreen.innerHTML = `<form id="onboarding-form">
@@ -1074,7 +1077,7 @@
 
   async function saveOnboardingPlan() {
     if (accountSavePending) return;
-    const { area, task, date, existing, canPrioritize } = onboardingPlan();
+    const { area, task, date, existing } = onboardingPlan();
     if (onboarding.reviewDate !== date) {
       renderOnboarding();
       onboardingError('The date changed while this guide was open. Review the updated plan before saving.');
@@ -1083,23 +1086,29 @@
     const chosenAreas = new Map(onboarding.areas.map(id => {
       const selection = onboardingArea(id);
       const savedId = selection.id || `area-${task.id}`;
-      return [savedId, { id: savedId, name: selection.name, color: categories[savedId]?.color || 'purple' }];
+      return [savedId, { id: savedId, name: selection.name, color: (categories[savedId] || defaultAreas[savedId])?.color || 'purple' }];
     }));
-    const priorityAreaId = area.id || `area-${task.id}`;
+    const taskAreaId = area.id || `area-${task.id}`;
     if (account && !await persistAccountOnboarding({
-      areas: [...chosenAreas.values()], areaId: priorityAreaId, task, date
+      areas: [...chosenAreas.values()], areaId: taskAreaId, task, date
     })) return;
+    if (!account && firstRun && state.settings.onboardingComplete !== true) {
+      for (const id of Object.keys(defaultAreas)) {
+        if (chosenAreas.has(id) || state.tasks.some(item => item.category === id)) continue;
+        hiddenAreas.add(id);
+        delete categories[id];
+      }
+    }
     for (const selected of chosenAreas.values()) {
+      hiddenAreas.delete(selected.id);
       if (!categories[selected.id]) {
         categories[selected.id] = { name: selected.name, short: selected.name, color: selected.color, goal: '' };
       }
     }
     if (!existing) {
-      task.category = priorityAreaId;
+      task.category = taskAreaId;
       state.tasks.push(task);
     }
-    const ids = priorityIdsForDate(date);
-    if (canPrioritize && !ids.includes(task.id)) setPriorityIdsInMemory(date, [...ids, task.id]);
     state.settings.onboardingComplete = true;
     if (!save()) return onboardingError('Your plan couldn’t be saved. Check browser storage and try again.');
     if (account) $('#open-onboarding').hidden = true;
@@ -1109,9 +1118,9 @@
     state.search = '';
     $('#global-search').value = '';
     setView('today');
-    const priorityButton = [...document.querySelectorAll('.compass-pinned [data-compass-focus]')]
-      .find(button => button.dataset.compassFocus === task.id);
-    (priorityButton || $('#view-content')).focus();
+    const taskControl = [...document.querySelectorAll('[data-agenda-priority]')]
+      .find(button => button.dataset.agendaPriority === task.id);
+    (taskControl || $('#view-content')).focus();
   }
 
   async function leaveOnboarding() {
@@ -1210,11 +1219,15 @@
     const duplicatePanel=$('#quickstart-duplicate');if(duplicatePanel)duplicatePanel.hidden=true;
     const t = state.tasks.find(t => t.id === id);
     const form = $('#task-form'); form.reset();
-    $('#task-category').innerHTML = Object.entries(categories).map(([key, area]) => `<option value="${esc(key)}">${esc(area.name)}</option>`).join('');
+    const areaOptions = Object.entries(categories).map(([key, area]) => `<option value="${esc(key)}">${esc(area.name)}</option>`).join('');
+    form.elements.category.innerHTML = `<option value="">No area</option>${areaOptions}<option value="+">Add an area…</option>`;
+    $('#task-area-suggestions').innerHTML = Object.entries(defaultAreas)
+      .filter(([key]) => !categories[key]).map(([, area]) => `<option value="${esc(area.name)}"></option>`).join('');
     form.elements.id.value = t?.id || '';
     form.elements.title.value = t?.title || preset?.title || '';
-    const requestedArea=t?.category || preset?.category || (state.category === 'all' ? 'personal' : state.category);
-    form.elements.category.value = categories[requestedArea] ? requestedArea : (categories[state.activeArea] ? state.activeArea : Object.keys(categories)[0]);
+    const requestedArea = t?.category ?? preset?.category ?? (state.view === 'area' ? state.activeArea : state.category);
+    form.elements.category.value = categories[requestedArea] ? requestedArea : '';
+    updateTaskAreaField();
     form.elements.priority.value = t?.priority || preset?.priority || 'medium';
     form.elements.dueDate.value = t?.dueDate || preset?.dueDate || state.selectedDate;
     setClockField(form.elements.time, t?.time || preset?.time || '');
@@ -1252,8 +1265,17 @@
       ? 'Three priorities are already chosen for this date. Remove one in Daily Compass to make room.'
       : 'Optional. This highlights the task in Daily Compass; it does not mark it complete or schedule it.';
   }
+  function updateTaskAreaField() {
+    const form = $('#task-form');
+    const addingArea = form.elements.category.value === '+';
+    $('#task-new-area').hidden = !addingArea;
+    form.elements.newArea.disabled = !addingArea;
+    form.elements.newArea.required = addingArea;
+  }
+  $('#task-category').addEventListener('change', updateTaskAreaField);
   $('#task-form').elements.dueDate.addEventListener('change', updateTaskPriorityChoice);
   function openSettings() {
+    if (account) $('#planner-storage-note').textContent = 'Your onboarding areas and first task sync to your account. Other planner changes last for this page session. Export a backup to keep a copy.';
     $('#settings-form').elements.name.value = state.settings.name;
     setClockField($('#settings-form').elements.availableFrom, state.settings.availableFrom || '09:00');
     setClockField($('#settings-form').elements.availableUntil, state.settings.availableUntil || '18:00');
@@ -1334,7 +1356,7 @@
     const days = period?.weekdays || [weekdayIndex(state.selectedDate)];
     form.querySelectorAll('input[name="weekday"]').forEach(box => {box.checked = days.includes(Number(box.value));});
     $('#timetable-day-error').hidden = true;
-    $('#timetable-entry-title').textContent = period ? 'Edit timetable period' : 'Add a class or activity';
+    $('#timetable-entry-title').textContent = period ? 'Edit commitment' : 'Add a recurring commitment';
     $('#delete-timetable').hidden = !period;
     $('#timetable-backdrop').hidden = false; document.body.style.overflow = 'hidden';
     setTimeout(() => form.elements.subject.focus(), 30);
@@ -1343,7 +1365,7 @@
   function periodToTask(id, date) {
     const period = state.timetable.find(p => p.id === id);
     if (!period || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !period.weekdays.includes(weekdayIndex(date))) return;
-    openTask('', {title:`Prepare for ${period.subject}`,category:categories.learning?'learning':state.activeArea,dueDate:date,time:period.time,duration:Math.min(240,Number(period.duration)),repeat:'none',notes:period.location ? `Timetable: ${period.subject} · ${period.location}` : `Timetable: ${period.subject}`});
+    openTask('', {title:`Prepare for ${period.subject}`,category:'',dueDate:date,time:period.time,duration:Math.min(240,Number(period.duration)),repeat:'none',notes:period.location ? `Weekly schedule: ${period.subject} · ${period.location}` : `Weekly schedule: ${period.subject}`});
   }
   function openArea(id = '') {
     const area=categories[id], form=$('#area-form'); form.reset();
@@ -1361,11 +1383,9 @@
   function requestDeleteArea(id) {
     const area=categories[id]; if(!area)return;
     const others=Object.entries(categories).filter(([key])=>key!==id);
-    if(!others.length)return toast('Create another area before deleting your last one.');
     const count=state.tasks.filter(t=>t.category===id).length;
-    requestConfirmation(`Delete ${area.name}?`, count ? `${count} task${count===1?'':'s'} in this area will be moved to another area you choose. No tasks will be lost.` : 'This area will be removed from your workspace. No tasks will be deleted.', 'Delete area',()=>{
+    requestConfirmation(`Delete ${area.name}?`, count ? `${count} task${count===1?'':'s'} in this area will be moved to the area you choose or kept with no area. No tasks will be lost.` : 'This area will be removed from your workspace. No tasks will be deleted.', 'Delete area',()=>{
       const destination=$('#area-move-target').value;
-      if(count&&!categories[destination])return toast('Choose another area for your tasks.');
       state.tasks.forEach(task=>{if(task.category===id)task.category=destination;});
       if(Object.hasOwn(defaultAreas,id))hiddenAreas.add(id);
       delete categories[id];
@@ -1374,7 +1394,7 @@
       save();closeArea();render();toast(`${area.name} deleted. ${count?`${count} task${count===1?'':'s'} moved.`:''}`);
     });
     $('#area-move-wrap').hidden=!count;
-    $('#area-move-target').innerHTML=others.map(([key,entry])=>`<option value="${esc(key)}">${esc(entry.name)}</option>`).join('');
+    $('#area-move-target').innerHTML='<option value="">No area</option>'+others.map(([key,entry])=>`<option value="${esc(key)}">${esc(entry.name)}</option>`).join('');
   }
   let confirmationAction = null;
   function requestConfirmation(title, message, buttonLabel, action, options = {}) {
@@ -1402,28 +1422,89 @@
   function nextWeekday(dayIndex) { let date = today(); for (let i=0;i<7;i++) { if (parseDate(date).getDay() === dayIndex) return date; date=addDays(date,1); } return today(); }
   function parseQuickTask(text) {
     const asksReminder = /^\s*(?:remind me|set (?:a )?reminder)/i.test(text);
-    const phrase = text.trim().replace(/^(?:remind me to|i (?:want|need|have) to|please|add (?:a )?task to)\s+/i, '').trim();
+    const phrase = text.trim().replace(/^(?:remind me to|i (?:want|need|have) to|please|add (?:a )?task to|pick(?=\s+do\b))\s+/i, '').trim();
     const durationMatch = phrase.match(/\b(?:for\s+)?(\d{1,3})\s*(?:minutes?|mins?|m)\b/i);
     const duration = durationMatch ? Math.min(240, Math.max(5, Math.round(Number(durationMatch[1]) / 5) * 5)) : 30;
-    const repeat = /\b(?:every\s*day|daily|each\s*day)\b/i.test(phrase) ? 'daily' : /\bevery\s+(?:mon|tue|wed|thu|fri|sat|sun)/i.test(phrase) ? 'weekly' : 'none';
-    const weekday = phrase.match(/\b(?:on\s+|every\s+)(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
-    const dayIndex = weekday ? ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'].indexOf(weekday[1].toLowerCase()) : -1;
-    const clock = phrase.match(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i);
+    const weekday = phrase.match(/\b(on|every)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
+    const dayIndex = weekday ? ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].indexOf(weekday[2].toLowerCase()) : -1;
+    const repeat = /\b(?:every\s*day|daily|each\s*day)\b/i.test(phrase) ? 'daily' : weekday?.[1].toLowerCase() === 'every' ? 'weekly' : 'none';
+    const clock = phrase.match(/\b(?:at|by)\s+(\d{1,2})(?::(\d{2}))?\s*([ap]\.?\s*m\b\.?)?(?![\w:])/i);
     let time = '';
-    if (clock) { let h=Number(clock[1]); const min=Number(clock[2]||0); if (h>=1 && h<=24 && min<60) { if (clock[3]) { h=h%12+(clock[3].toLowerCase()==='pm'?12:0); } time=minsToTime(h*60+min); } }
-    const category = /\b(?:walk|exercise|workout|gym|stretch|yoga|run|fitness)\b/i.test(phrase) ? 'wellness' : /\b(?:study|learn|practice|read|exam|language|spanish|french|german|school|university|class)\b/i.test(phrase) ? 'learning' : /\b(?:meeting|project|client|work|report)\b/i.test(phrase) ? 'work' : 'personal';
-    const title = phrase.replace(/\b(?:every\s*day|each\s*day|daily|tomorrow|today)\b/ig, '').replace(/\b(?:for\s+)?\d{1,3}\s*(?:minutes?|mins?|m)\b/ig,'').replace(/\bat\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b/ig,'').replace(/\b(?:every\s+|on\s+)(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/ig,'').replace(/\s+/g,' ').trim().replace(/[.,;]+$/,'') || phrase;
-    const dueDate = /\btomorrow\b/i.test(phrase) ? addDays(today(),1) : /\btoday\b/i.test(phrase) ? today() : dayIndex>=0 ? nextWeekday(dayIndex) : state.selectedDate;
-    return {title: title.charAt(0).toUpperCase()+title.slice(1), duration, repeat, category:categories[category]?category:(categories[state.activeArea]?state.activeArea:Object.keys(categories)[0]), dueDate, time, reminder:asksReminder && time ? 10 : -1};
+    if (clock) {
+      const hour = Number(clock[1]);
+      const minute = Number(clock[2] ?? 0);
+      const meridiem = clock[3]?.[0].toLowerCase();
+      if (minute < 60 && meridiem && hour >= 1 && hour <= 12) {
+        time = minsToTime((hour % 12 + (meridiem === 'p' ? 12 : 0)) * 60 + minute);
+      } else if (minute < 60 && !meridiem && (hour === 0 || hour > 12 && hour < 24 || hour < 10 && /^0\d$/.test(clock[1]) && clock[2])) {
+        time = minsToTime(hour * 60 + minute);
+      }
+    }
+    const areaMatches = [
+      ['wellness', /\b(?:walk|exercise|workout|gym|stretch|yoga|run|fitness)\b/i],
+      ['learning', /\b(?:assignment|homework|study|learn|exam|language|spanish|french|german|school|university|class)\b/i],
+      ['work', /\b(?:project|client|work shift)\b/i]
+    ].filter(([, pattern]) => pattern.test(phrase));
+    const suggestedArea = areaMatches.length === 1 ? areaMatches[0][0] : '';
+    const category = categories[suggestedArea] ? suggestedArea : '';
+    let title = time ? phrase.replace(clock[0], '') : phrase;
+    title = title.replace(/\b(?:every\s*day|each\s*day|daily|tomorrow|today)\b/ig, '');
+    if (weekday) title = title.replace(weekday[0], '');
+    if (durationMatch) title = title.replace(durationMatch[0], '');
+    title = title.replace(/\s+/g, ' ').trim().replace(/[.,;]+$/, '') || phrase;
+    const dueDate = /\btomorrow\b/i.test(phrase) ? addDays(today(), 1) :
+      /\b(?:today|tonight)\b/i.test(phrase) ? today() : dayIndex >= 0 ? nextWeekday(dayIndex) : state.selectedDate;
+    return { title: title.charAt(0).toUpperCase() + title.slice(1), duration, repeat, category, dueDate, time, reminder: asksReminder && time ? 10 : -1 };
   }
-  function capturePhrase(value) { const phrase = value.trim(); if (!phrase) return; openTask('', parseQuickTask(phrase)); toast('Review the details, then save your activity.'); }
-  function startVoice() {
+  function capturePhrase(value) {
+    const phrase = value.trim();
+    if (!phrase) return;
+    openTask('', parseQuickTask(phrase));
+    $('#modal-title').textContent = 'Review your task';
+  }
+  function startVoice(button) {
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Speech) return toast('Voice capture is not supported in this browser. You can type your task instead.');
-    const speech = new Speech(); speech.lang = navigator.language || 'en-US'; speech.interimResults = false; speech.maxAlternatives = 1;
-    speech.onresult = e => { const phrase = e.results?.[0]?.[0]?.transcript || ''; capturePhrase(phrase); };
-    speech.onerror = e => toast(e.error === 'not-allowed' ? 'Microphone permission was declined.' : 'Voice capture did not complete. Please try typing.');
-    try { speech.start(); toast('Listening… say your task naturally.'); } catch { toast('Could not start voice capture.'); }
+    const input = button.form.querySelector('#quick-input');
+    const status = button.form.querySelector('#voice-status');
+    if (!Speech) {
+      status.textContent = 'Voice capture is unavailable in this browser. You can type your task.';
+      return;
+    }
+    let received = false;
+    try {
+      const speech = new Speech();
+      speech.lang = navigator.language || 'en-US';
+      speech.interimResults = false;
+      speech.maxAlternatives = 1;
+      button.disabled = true;
+      status.textContent = 'Listening…';
+      speech.onresult = event => {
+        const phrase = event.results?.[0]?.[0]?.transcript?.trim();
+        if (!phrase) return;
+        received = true;
+        input.value = phrase.slice(0, input.maxLength);
+        status.textContent = 'Check what Dayframe heard, then choose Plan it.';
+      };
+      speech.onerror = event => {
+        received = true;
+        const messages = {
+          'not-allowed': 'Microphone access was blocked. Allow it in your browser or type your task.',
+          'service-not-allowed': 'Speech recognition is blocked. You can type your task.',
+          'audio-capture': 'No microphone is available. Check your device or type your task.',
+          'no-speech': 'No speech was heard. Try again or type your task.',
+          network: 'Speech recognition could not connect. Try again or type your task.'
+        };
+        status.textContent = messages[event.error] || 'Voice capture ended. Try again or type your task.';
+      };
+      speech.onend = () => {
+        button.disabled = false;
+        if (!received) status.textContent = 'No speech was heard. Try again or type your task.';
+      };
+      speech.start();
+    } catch {
+      button.disabled = false;
+      status.textContent = 'Could not start voice capture. Try again or type your task.';
+    }
   }
   function autoArrange() {
     const date = state.selectedDate;
@@ -1792,7 +1873,8 @@
       state.focus.running=false;clearInterval(timerHandle);
       state.focus.remaining=focusMode==='break'?BREAK_SECONDS:state.focus.duration;render();
     }
-    if (e.target.closest('#voice-capture')) startVoice();
+    const voiceButton = e.target.closest('#voice-capture');
+    if (voiceButton) startVoice(voiceButton);
   });
   $('#view-content').addEventListener('submit', (e) => {
     if (e.target.id === 'quick-form') { e.preventDefault(); capturePhrase($('#quick-input').value); return; }
@@ -1822,7 +1904,15 @@
     if(activeQuickStart && !old && matchingQuickStart(e.currentTarget) && !duplicateQuickStartApproved){
       updateQuickStartDuplicate();toast('This task already exists. Use existing or choose Create another.');return;
     }
-    const values = { title: title.slice(0, 120), category: f.category.value, priority: f.priority.value, dueDate: date, time: f.time.value, duration: Math.max(5, Math.min(240, Number(f.duration.value) || 30)), repeat: f.repeat.value, reminder:Number(f.reminder.value), notes: f.notes.value.trim().slice(0, 500) };
+    const areaName = f.newArea.value.trim();
+    const existingArea = Object.keys(categories).find(key => categories[key].name.toLowerCase() === areaName.toLowerCase());
+    const defaultArea = Object.keys(defaultAreas).find(key => !categories[key] && defaultAreas[key].name.toLowerCase() === areaName.toLowerCase());
+    if (f.category.value === '+' && !areaName) {
+      f.newArea.focus();
+      return toast('Enter a name for the new area.');
+    }
+    const category = f.category.value === '+' ? existingArea || defaultArea || `area-${uid()}` : f.category.value;
+    const values = { title: title.slice(0, 120), category, priority: f.priority.value, dueDate: date, time: f.time.value, duration: Math.max(5, Math.min(240, Number(f.duration.value) || 30)), repeat: f.repeat.value, reminder:Number(f.reminder.value), notes: f.notes.value.trim().slice(0, 500) };
     const taskId=old?.id || uid();
     const requestedPriority=f.makePriority.checked;
     const priorityDate=date;
@@ -1838,6 +1928,10 @@
       const oldDate=old.dueDate;
       const previous=priorityIdsForDate(oldDate);
       if(previous.includes(taskId)) setPriorityIdsInMemory(oldDate,previous.filter(item=>item!==taskId));
+    }
+    if (category && !categories[category]) {
+      categories[category] = { name: areaName, short: areaName, color: defaultAreas[category]?.color || 'purple', goal: '' };
+      hiddenAreas.delete(category);
     }
     if (old) Object.assign(old, values);
     else state.tasks.push({id:taskId,...values,completed:false,completedDates:[]});
@@ -1900,7 +1994,7 @@
     if (existing) Object.assign(existing, values);
     else state.timetable.push({id:uid(),...values});
     if (!save()) return; // Never claim a period was saved when browser storage failed.
-    closePeriod(); render(); toast(existing ? 'Timetable period updated.' : 'Period added to your timetable.');
+    closePeriod(); render(); toast(existing ? 'Commitment updated.' : 'Commitment added to your weekly schedule.');
   }
   $('#timetable-form').addEventListener('submit', e=>{
     e.preventDefault();
@@ -1936,7 +2030,7 @@
   $('#delete-timetable').addEventListener('click',()=>{
     const id = $('#timetable-form').elements.id.value, period = state.timetable.find(p=>p.id===id);
     if(!period)return;
-    requestConfirmation('Remove this period?', `“${period.subject}” will be removed from your weekly timetable on all selected days. Your to-do tasks will stay unchanged.`, 'Remove period',()=>{
+    requestConfirmation('Remove this period?', `“${period.subject}” will be removed from your weekly schedule on all selected days. Your to-do tasks will stay unchanged.`, 'Remove period',()=>{
       state.timetable=state.timetable.filter(p=>p.id!==id);
       save(); closePeriod(); render(); toast('Timetable period removed.');
     });

@@ -1,6 +1,6 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, collection, getDocFromServer, getDocsFromServer, runTransaction } from 'firebase/firestore';
-import { auth, db, startAuth, accountRequest } from './firebase-client.js';
+import { auth, db, startAuth, accountRequest, hosted } from './firebase-client.js';
 
 const startup = document.querySelector('#workspace-startup');
 const status = document.querySelector('#workspace-status');
@@ -9,6 +9,7 @@ const retry = document.querySelector('#workspace-retry');
 const workspace = document.querySelector('#account-workspace');
 const onboarding = document.querySelector('#onboarding-screen');
 const signOutButton = document.querySelector('#account-sign-out');
+const startupSignOut = document.querySelector('#workspace-sign-out');
 
 function prepareLocalWorkspace(user, profile, areas, tasks, days) {
   const records = new Map();
@@ -40,8 +41,32 @@ async function openWorkspace() {
     location.replace('/login.html');
     return;
   }
-  const response = await accountRequest(user, '/api/preview/enroll', { method: 'POST' });
-  if (!response.ok) throw new Error('Account enrollment failed');
+  onAuthStateChanged(auth, current => {
+    if (current?.uid !== user.uid) location.replace('/login.html');
+  });
+  for (const button of [signOutButton, startupSignOut]) {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try { await signOut(auth); }
+      catch {
+        button.disabled = false;
+        status.textContent = 'Could not sign out. Try again.';
+      }
+    });
+  }
+  if (hosted) {
+    const membership = await getDocFromServer(doc(db, 'betaMembers', user.uid));
+    if (membership.data()?.enabled !== true) {
+      loader.hidden = true;
+      retry.hidden = false;
+      status.textContent = 'Your email is verified. Once your beta invite is approved, choose Try again to open My Day.';
+      startupSignOut.hidden = false;
+      return;
+    }
+  } else {
+    const response = await accountRequest(user, '/api/preview/enroll', { method: 'POST' });
+    if (!response.ok) throw new Error('Account enrollment failed');
+  }
 
   const profileRef = doc(db, 'users', user.uid);
   const [profile, areas, tasks, days] = await Promise.all([
@@ -76,19 +101,10 @@ async function openWorkspace() {
   await import('/app.js');
   loader.hidden = true;
   startup.classList.remove('workspace-opening');
-  status.textContent = 'Account preview. Your first onboarding priority is saved to the emulator. Other planner changes last for this page session.';
+  status.textContent = hosted
+    ? 'Early beta. Your first priority is saved to your account. Other planner changes last for this page session.'
+    : 'Account preview. Your first onboarding priority is saved to the emulator. Other planner changes last for this page session.';
   if (onboarding.hidden) workspace.hidden = false;
-  onAuthStateChanged(auth, current => {
-    if (current?.uid !== user.uid) location.replace('/login.html');
-  });
-  signOutButton.addEventListener('click', async () => {
-    signOutButton.disabled = true;
-    try { await signOut(auth); }
-    catch {
-      signOutButton.disabled = false;
-      status.textContent = 'Could not sign out. Try again.';
-    }
-  });
 }
 
 try { await openWorkspace(); }
@@ -97,5 +113,5 @@ catch {
   startup.hidden = false;
   loader.hidden = true;
   retry.hidden = false;
-  status.textContent = 'Could not load your account workspace. Check that both emulators are running and reload this page.';
+  status.textContent = 'Could not load your account workspace. Reload this page and try again.';
 }

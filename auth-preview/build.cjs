@@ -1,12 +1,73 @@
 'use strict';
 
 const { buildSync } = require('esbuild');
+const { copyFileSync, mkdtempSync, readFileSync, renameSync, rmSync } = require('node:fs');
+const { join } = require('node:path');
 
-buildSync({
-  entryPoints: ['client/account.js', 'client/workspace.js', 'client/founder.js'],
-  bundle: true,
-  format: 'esm',
-  splitting: true,
-  external: ['/app.js'],
-  outdir: 'dist/generated'
-});
+const projectId = 'dayframe-dev';
+const hosting = process.argv.includes('--hosting');
+const hostingOutput = join(__dirname, '.firebase-hosting');
+
+function firebaseWebConfig() {
+  const file = 'firebase.web.local.json';
+  let config;
+  try {
+    config = JSON.parse(readFileSync(join(__dirname, file), 'utf8').replace(/^\uFEFF/, ''));
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new Error(`Add the dayframe-dev web config to ${file} before building for Hosting.`);
+    if (error instanceof SyntaxError) throw new Error(`Use JSON in ${file} with double-quoted field names and no trailing comma.`);
+    throw error;
+  }
+  const webFields = ['apiKey', 'appId', 'projectId', 'authDomain', 'storageBucket', 'messagingSenderId', 'measurementId', 'databaseURL'];
+  if (!config || typeof config !== 'object' || Array.isArray(config) ||
+      Object.entries(config).some(([key, value]) => !webFields.includes(key) || typeof value !== 'string')) {
+    throw new Error(`${file} must have Firebase web config fields only. Keep server credentials separate.`);
+  }
+  if (config.projectId !== projectId || config.authDomain !== `${projectId}.firebaseapp.com`) {
+    throw new Error(`Use the web app config from ${projectId} with its default authDomain.`);
+  }
+  if (!config.apiKey?.trim() || !config.appId?.includes(':web:')) {
+    throw new Error('Copy the web apiKey and appId values from Firebase Console.');
+  }
+  return config;
+}
+
+function bundle(outdir, firebaseConfig) {
+  const entryPoints = ['client/account.js', 'client/workspace.js'];
+  if (!firebaseConfig) entryPoints.push('client/founder.js');
+  buildSync({
+    entryPoints,
+    bundle: true,
+    format: 'esm',
+    splitting: true,
+    external: ['/app.js'],
+    define: { __DAYFRAME_HOSTED_CONFIG__: JSON.stringify(firebaseConfig) },
+    outdir
+  });
+}
+
+function buildForHosting() {
+  const config = firebaseWebConfig();
+  const files = [
+    'index.html', 'login.html', 'signup.html', 'planner.html', 'landing.css', 'landing.js',
+    'styles.css', 'app.js', 'data-safety.js', 'compass-planner.js',
+    'dm-sans-latin-700-normal.woff2', 'dm-sans-OFL.txt'
+  ];
+  const staging = mkdtempSync(join(__dirname, '.firebase-hosting-'));
+  try {
+    for (const file of files) copyFileSync(join(__dirname, 'dist', file), join(staging, file));
+    bundle(join(staging, 'generated'), config);
+    rmSync(hostingOutput, { recursive: true, force: true });
+    renameSync(staging, hostingOutput);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+try {
+  if (hosting) buildForHosting();
+  else bundle('dist/generated', null);
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

@@ -1,5 +1,5 @@
 import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
-import { auth, startAuth } from './firebase-client.js';
+import { auth, startAuth, hosted } from './firebase-client.js';
 import passwordPolicy from './password-policy.cjs';
 
 const entry = document.querySelector('[data-account-mode]');
@@ -33,7 +33,7 @@ for (const toggle of document.querySelectorAll('[data-show-password]')) {
   });
 }
 const creating = entry.dataset.accountMode === 'signup';
-const founder = new URLSearchParams(location.search).get('next') === 'admin';
+const founder = !hosted && new URLSearchParams(location.search).get('next') === 'admin';
 
 function showUser(user, message = '') {
   if (user?.emailVerified) {
@@ -48,6 +48,7 @@ function showUser(user, message = '') {
   accountSwitch.hidden = Boolean(user);
   document.querySelector('#verification-address').textContent = user?.email ?? '';
   status.textContent = message;
+  if (hosted) verifyActions.querySelector('.verify-help').textContent = 'Open the verification link in your inbox, then come back here.';
   if (changed) heading.focus();
 }
 
@@ -92,8 +93,8 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
     }
     showUser(user);
     await sendEmailVerification(user);
-    status.textContent = nameSaved ? 'Verification link generated in the terminal.' :
-      'Verification link generated in the terminal. Your display name could not be saved.';
+    const sent = hosted ? 'Verification link sent to your email.' : 'Verification link generated in the terminal.';
+    status.textContent = nameSaved ? sent : sent + ' Your display name could not be saved.';
   } else {
     showUser(user);
   }
@@ -110,7 +111,8 @@ reset?.addEventListener('click', busy(reset, async () => {
   }
   try { await sendPasswordResetEmail(auth, email.value.trim()); }
   catch (error) { if (error.code !== 'auth/user-not-found') throw error; }
-  status.textContent = 'If a matching demo account exists, a reset link appears in the terminal.';
+  status.textContent = hosted ? 'If an account can receive a reset link, it will be sent.' :
+    'If a matching demo account exists, a reset link appears in the terminal.';
 }, 'Could not request a reset link. Try again later.'));
 
 const verify = document.querySelector('#check-verification');
@@ -125,7 +127,7 @@ verify.addEventListener('click', busy(verify, async () => {
 const resend = document.querySelector('#resend-verification');
 resend.addEventListener('click', busy(resend, async () => {
   await sendEmailVerification(auth.currentUser);
-  status.textContent = 'A new verification link is in the terminal.';
+  status.textContent = hosted ? 'A new verification link was sent to your email.' : 'A new verification link is in the terminal.';
 }, 'Could not send the verification link. Wait a moment and try again.'));
 
 const leave = document.querySelector('#account-sign-out');
@@ -136,4 +138,4 @@ leave.addEventListener('click', busy(leave, async () => {
 }, 'Could not sign out. Try again.'));
 
 try { showUser(await startAuth()); }
-catch { status.textContent = 'Could not open the local account service. Check that the preview server and emulators are running.'; }
+catch { status.textContent = 'Could not connect to Dayframe. Reload the page and try again.'; }

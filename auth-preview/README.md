@@ -38,3 +38,14 @@ npm test
 The suite exercises workspace ownership, verified email, invite revocation, input validation, trusted enrollment, and founder-only authorization. The local preview grants membership to verified emulator users. Live beta provisioning and deployment require a separate configuration and review.
 
 The local app server throttles browser calls to sign-in, signup, and recovery endpoints. These counters are in memory and reset at restart. The localhost Firebase emulators remain accessible for manual test links and test tooling. Before a live beta, configure enforcement in Firebase Auth and test abuse protection against the actual live sign-in routes.
+
+## Publish the web beta with Firebase Hosting
+
+The Hosting build uses the public Firebase Web SDK directly. The local emulator command stays `npm run preview`. Run these commands from `Dayframe\auth-preview`.
+
+1. Keep the `firebase.web.local.json` file already saved on your PC. It contains the web configuration from Firebase Project Settings, including `apiKey`, `authDomain`, `appId`, and `projectId`. This file is gitignored, and only web configuration is embedded in the generated browser bundle.
+2. In the `dayframe-dev` Firebase Console, enable Email/Password sign-in and configure the Auth password policy in **Require** mode with the form's 12–128 character, uppercase letter, number, and symbol requirements. Review email enumeration protection and the default authorized Hosting domain.
+3. Create or confirm the Firestore database. In its Rules tab, compare the active rules to `firestore.rules` in this directory. For a new database, or after reviewing any existing rules, use `npm run deploy:rules` to activate the verified-email and invite restrictions. This command replaces the active Firestore rules.
+4. Run `npm run hosting:login` to authorize the Firebase CLI and then `npm run deploy:hosting`. Open the Hosting URL printed by Firebase. This command deploys Hosting files only.
+
+Visitors can view the landing page and create accounts. A verified account enters the workspace only when a project administrator adds the document `betaMembers/<Authentication UID>` with the Boolean field `enabled: true`. The user can select **Try again** after approval. Test sign-up, the real verification email, the invite screen, and saving a first priority before sharing the URL more widely. The first priority syncs to Firestore. Other planner changes remain session-only. The founder preview and its local admin endpoints are excluded from the public build.

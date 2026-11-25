@@ -2,11 +2,15 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, browserSessionPersistence, setPersistence } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 
-const app = initializeApp({ projectId: 'demo-dayframe-dev', apiKey: 'demo-dayframe-key' });
+const hostedConfig = __DAYFRAME_HOSTED_CONFIG__;
+export const hosted = hostedConfig !== null;
+const app = initializeApp(hostedConfig ?? { projectId: 'demo-dayframe-dev', apiKey: 'demo-dayframe-key' });
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-connectAuthEmulator(auth, location.origin, { disableWarnings: true });
-connectFirestoreEmulator(db, '127.0.0.1', 8084);
+if (!hosted) {
+  connectAuthEmulator(auth, location.origin, { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', 8084);
+}
 
 export async function startAuth() {
   await setPersistence(auth, browserSessionPersistence);

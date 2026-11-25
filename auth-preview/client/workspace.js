@@ -1,6 +1,6 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, collection, getDocFromServer, getDocsFromServer, runTransaction } from 'firebase/firestore';
-import { auth, db, startAuth, accountRequest, usingEmulators } from './firebase-client.js';
+import { auth, db, startAuth, accountRequest } from './firebase-client.js';
 
 const startup = document.querySelector('#workspace-startup');
 const status = document.querySelector('#workspace-status');
@@ -40,12 +40,6 @@ async function openWorkspace() {
     return;
   }
   const response = await accountRequest(user, '/api/preview/enroll', { method: 'POST' });
-  if (response.status === 403) {
-    loader.hidden = true;
-    retry.hidden = false;
-    status.textContent = 'Your account needs beta access. Try again after your invite is approved.';
-    return;
-  }
   if (!response.ok) throw new Error('Account enrollment failed');
 
   const profileRef = doc(db, 'users', user.uid);
@@ -79,9 +73,7 @@ async function openWorkspace() {
   await import('/app.js');
   loader.hidden = true;
   startup.classList.remove('workspace-opening');
-  status.textContent = usingEmulators
-    ? 'Account preview. Your first onboarding priority is saved to the emulator. Other planner changes last for this page session.'
-    : 'Cloud dev preview. Your first onboarding priority is saved to your account. Other planner changes last for this page session.';
+  status.textContent = 'Account preview. Your first onboarding priority is saved to the emulator. Other planner changes last for this page session.';
   workspace.hidden = false;
   onAuthStateChanged(auth, current => {
     if (current?.uid !== user.uid) location.replace('/login.html');
@@ -100,5 +92,5 @@ try { await openWorkspace(); }
 catch {
   loader.hidden = true;
   retry.hidden = false;
-  status.textContent = 'Could not load your account workspace. Check the preview terminal, then try again.';
+  status.textContent = 'Could not load your account workspace. Check that both emulators are running and reload this page.';
 }

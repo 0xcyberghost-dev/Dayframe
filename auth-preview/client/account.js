@@ -1,12 +1,11 @@
 import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
-import { auth, startAuth, usingEmulators } from './firebase-client.js';
+import { auth, startAuth } from './firebase-client.js';
 import passwordPolicy from './password-policy.cjs';
 
 const entry = document.querySelector('[data-account-mode]');
 const form = document.querySelector('#account-form');
 const status = document.querySelector('#account-status');
 const verifyActions = document.querySelector('#verify-actions');
-const verifyHelp = verifyActions.querySelector('.verify-help');
 const heading = document.querySelector('#account-title');
 const originalHeading = heading.textContent;
 const accountSwitch = document.querySelector('#account-switch');
@@ -93,8 +92,8 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
     }
     showUser(user);
     await sendEmailVerification(user);
-    const sent = usingEmulators ? 'Verification link generated in the terminal.' : 'Verification link sent to your email.';
-    status.textContent = nameSaved ? sent : sent + ' Your display name could not be saved.';
+    status.textContent = nameSaved ? 'Verification link generated in the terminal.' :
+      'Verification link generated in the terminal. Your display name could not be saved.';
   } else {
     showUser(user);
   }
@@ -111,8 +110,7 @@ reset?.addEventListener('click', busy(reset, async () => {
   }
   try { await sendPasswordResetEmail(auth, email.value.trim()); }
   catch (error) { if (error.code !== 'auth/user-not-found') throw error; }
-  status.textContent = usingEmulators ? 'If a matching demo account exists, a reset link appears in the terminal.' :
-    'If an account can receive a reset link, it will be sent.';
+  status.textContent = 'If a matching demo account exists, a reset link appears in the terminal.';
 }, 'Could not request a reset link. Try again later.'));
 
 const verify = document.querySelector('#check-verification');
@@ -127,7 +125,7 @@ verify.addEventListener('click', busy(verify, async () => {
 const resend = document.querySelector('#resend-verification');
 resend.addEventListener('click', busy(resend, async () => {
   await sendEmailVerification(auth.currentUser);
-  status.textContent = usingEmulators ? 'A new verification link is in the terminal.' : 'A new verification link was sent to your email.';
+  status.textContent = 'A new verification link is in the terminal.';
 }, 'Could not send the verification link. Wait a moment and try again.'));
 
 const leave = document.querySelector('#account-sign-out');
@@ -137,10 +135,5 @@ leave.addEventListener('click', busy(leave, async () => {
   showUser(null);
 }, 'Could not sign out. Try again.'));
 
-try {
-  const user = await startAuth();
-  if (!usingEmulators) verifyHelp.textContent = 'Open the link in your email, then return here to continue.';
-  showUser(user);
-} catch {
-  status.textContent = 'Could not open the account service. Check the preview terminal and reload this page.';
-}
+try { showUser(await startAuth()); }
+catch { status.textContent = 'Could not open the local account service. Check that the preview server and emulators are running.'; }

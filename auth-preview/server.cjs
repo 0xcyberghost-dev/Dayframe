@@ -3,11 +3,10 @@
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { join, extname } = require('node:path');
-const { initializeApp, applicationDefault } = require('firebase-admin/app');
+const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const { createAuthProxy } = require('./preview-auth.cjs');
-const { readCloudWebConfig } = require('./firebase-config.cjs');
 const { renderTrends } = require('./charts.cjs');
 
 const projectId = 'demo-dayframe-dev';
@@ -20,6 +19,16 @@ const assets = new Set([
 ]);
 const types = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8', '.woff2':'font/woff2', '.txt':'text/plain; charset=utf-8' };
+
+function send(response, status, body, type = 'text/plain; charset=utf-8', headers = {}) {
+  response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+      "connect-src 'self' http://127.0.0.1:8084; img-src 'self' data:; " +
+      "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", ...headers });
+  response.end(body);
+}
 
 async function verifiedAccount(request, auth) {
   const token = request.headers.authorization?.match(/^Bearer ([^\s]+)$/i)?.[1];
@@ -35,40 +44,17 @@ async function verifiedAccount(request, auth) {
   }
 }
 
-function createPreviewServer(auth, db, cloudConfig = null) {
-  const connections = cloudConfig
-    ? 'https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com'
-    : 'http://127.0.0.1:8084';
-  function send(response, status, body, type = 'text/plain; charset=utf-8', headers = {}) {
-    response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-      'X-Frame-Options': 'DENY',
-      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-        "connect-src 'self' " + connections + "; img-src 'self' data:; " +
-        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", ...headers });
-    response.end(body);
-  }
-  const authProxy = cloudConfig ? null : createAuthProxy(send);
-  const browserConfig = JSON.stringify({
-    emulator: !cloudConfig,
-    firebase: cloudConfig ?? { projectId, apiKey: 'demo-dayframe-key' }
-  });
+function createPreviewServer(auth, db) {
+  const authProxy = createAuthProxy(send);
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://127.0.0.1');
       const path = url.pathname;
-      if (authProxy && await authProxy(request, response, url)) return;
-      if (path === '/api/firebase-config' && request.method === 'GET') {
-        return send(response, 200, browserConfig, 'application/json; charset=utf-8');
-      }
+      if (await authProxy(request, response, url)) return;
       if (path === '/api/preview/enroll' && request.method === 'POST') {
         const user = await verifiedAccount(request, auth);
         if (!user) return send(response, 401, 'Verified sign-in required');
         const membership = db.collection('betaMembers').doc(user.uid);
-        if (cloudConfig) {
-          const snapshot = await membership.get();
-          return send(response, snapshot.exists && snapshot.data().enabled === true ? 204 : 403, '');
-        }
         const enabled = await db.runTransaction(async transaction => {
           const snapshot = await transaction.get(membership);
           if (snapshot.exists) return snapshot.data().enabled === true;
@@ -105,32 +91,10 @@ function emulatorServices() {
   return { auth: getAuth(app), db: getFirestore(app) };
 }
 
-async function main() {
-  const cloud = process.argv.includes('--cloud');
-  const port = cloud ? 8781 : 8780;
-  const webConfig = cloud ? readCloudWebConfig() : null;
-  let services;
-  if (cloud) {
-    if (process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.FIRESTORE_EMULATOR_HOST) {
-      throw new Error('Open a clean terminal without Firebase emulator environment variables before starting the cloud preview.');
-    }
-    const credential = applicationDefault();
-    try { await credential.getAccessToken(); }
-    catch { throw new Error('Configure Google Application Default Credentials for the dayframe-dev server before starting the cloud preview.'); }
-    const app = initializeApp({ projectId: webConfig.projectId, credential });
-    services = { auth: getAuth(app), db: getFirestore(app) };
-  } else {
-    services = emulatorServices();
-  }
-  createPreviewServer(services.auth, services.db, webConfig).listen(port, '127.0.0.1', () => {
-    console.log(`Dayframe ${cloud ? 'cloud dev' : 'account'} preview: http://127.0.0.1:${port}`);
-  });
-}
-
 if (require.main === module) {
-  main().catch(error => {
-    console.error(error.message);
-    process.exitCode = 1;
+  const { auth, db } = emulatorServices();
+  createPreviewServer(auth, db).listen(8780, '127.0.0.1', () => {
+    console.log('Dayframe account preview: http://127.0.0.1:8780');
   });
 }
 

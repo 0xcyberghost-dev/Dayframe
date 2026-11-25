@@ -38,25 +38,3 @@ npm test
 The suite exercises workspace ownership, verified email, invite revocation, input validation, trusted enrollment, and founder-only authorization. The local preview grants membership to verified emulator users. Live beta provisioning and deployment require a separate configuration and review.
 
 The local app server throttles browser calls to sign-in, signup, and recovery endpoints. These counters are in memory and reset at restart. The localhost Firebase emulators remain accessible for manual test links and test tooling. Before a live beta, configure enforcement in Firebase Auth and test abuse protection against the actual live sign-in routes.
-
-## Save the dayframe-dev web configuration
-
-From `Dayframe\auth-preview` in PowerShell:
-
-```powershell
-if (-not (Test-Path firebase.web.local.json)) { Copy-Item firebase.web.example.json firebase.web.local.json }
-notepad firebase.web.local.json
-npm run firebase:check
-```
-
-Copy the values from **Firebase Console → dayframe-dev → Project settings → Your apps → Web app → SDK setup and configuration → Config**. Keep the local file as JSON with double-quoted keys. Copy the values inside the Firebase config object. Leave out the surrounding JavaScript, SDK imports, and analytics initialization. The file is gitignored. Keep Admin credentials and private keys out of it. The check validates file structure locally and never contacts Firebase.
-
-### Connect to the cloud development project
-
-The regular `npm run preview` still uses the emulators. The separate `npm run preview:cloud` command reads the local web config and binds the dev preview to localhost port 8781. Before running it:
-
-- In `dayframe-dev`, enable Firebase Authentication with Email/Password, configure the password policy in Require mode, and review enumeration protection. For this preview, match 12–128 characters with an uppercase letter, numeric digit, and non-alphanumeric character. The emulator proxy's throttling stays local. Live limits and abuse protection belong to Firebase Auth and must be validated before launch.
-- Create the Firestore database and review and apply this preview's `firestore.rules` to the development project. Cloud mode only admits a verified account with a pre-provisioned `betaMembers/{uid}` document containing `enabled: true`. Verified cloud accounts cannot provision their own membership.
-- Configure Google Application Default Credentials (ADC) outside the repo for the server, using an appropriate identity for this project. Firebase documents additional OAuth setup if using local gcloud end-user credentials for Authentication. On Google Cloud, use the runtime's managed identity. See [Firebase Admin SDK setup](https://firebase.google.com/docs/admin/setup).
-
-Once configured, run `npm run preview:cloud` and open [the cloud dev preview](http://127.0.0.1:8781). Create a test account and verify its real email. In the Firebase console, use its Authentication UID to create the beta membership document, then retry opening My Day. This preview syncs the first onboarding priority. Additional planner edits remain session-only.

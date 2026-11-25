@@ -238,7 +238,8 @@
     return `<div class="section-heading"><div><h2>From your weekly schedule</h2><span>Recurring commitments</span></div><button class="subtle-button" data-view="timetable">Weekly schedule</button></div><div class="card daily-period-list">${periods.map(p=>`<div class="daily-period"><span class="period-line ${esc(p.color || 'blue')}"></span><div class="daily-period-copy"><strong>${esc(p.subject)}</strong><small>${periodLabel(p)}</small></div><button class="outline-button" data-period-task="${esc(p.id)}" data-period-date="${date}">+ Add a task</button></div>`).join('')}</div>`;
   }
   function eventRow(e) {
-    return `<div class="event-row"><span class="event-time">${formatTime(e.time)}</span><span class="event-mark"></span><span class="event-copy"><strong>${esc(e.title)}</strong><small>${esc(e.location || `${hours(Number(e.duration))} event`)}</small></span><button class="edit-task" data-edit-event="${esc(e.id)}" aria-label="Edit event ${esc(e.title)}">${ico('edit')}</button></div>`;
+    const area = categories[e.category ?? ''];
+    return `<div class="event-row"><span class="event-time">${formatTime(e.time)}</span><span class="event-mark"></span><span class="event-copy"><strong>${esc(e.title)}</strong><small>${esc(e.location || `${hours(Number(e.duration))} event`)}${area ? ` · ${esc(area.name)}` : ''}</small></span><button class="edit-task" data-edit-event="${esc(e.id)}" aria-label="Edit event ${esc(e.title)}">${ico('edit')}</button></div>`;
   }
   function taskList(tasks, date, message = 'Nothing planned here yet.', showPriority = false) {
     if (!tasks.length) return `<div class="card task-empty"><div class="empty-icon">${ico('check-circle')}</div><strong>A little breathing room.</strong><p>${esc(message)}</p><button data-add="1">Add a task ${ico('plus')}</button></div>`;
@@ -656,7 +657,7 @@
     const table = `<div class="timetable-scroll"><table class="school-timetable"><thead><tr><th scope="col">Time</th>${weekdays.map(d=>`<th scope="col">${d}</th>`).join('')}</tr></thead><tbody>${slots.map(time=>`<tr><th scope="row"><strong>${formatTime(time)}</strong></th>${weekdays.map((day,index)=>{const periods=state.timetable.filter(p=>p.time===time&&p.weekdays.includes(index));return `<td>${periods.length?periods.map(p=>`<button class="class-period ${esc(p.color || 'blue')}" data-edit-period="${esc(p.id)}" aria-label="Edit ${esc(p.subject)} on ${day}"><strong>${esc(p.subject)}</strong><span>${hours(Number(p.duration))}${p.location ? ` · ${esc(p.location)}` : ''}</span><small>Edit commitment ${ico('edit')}</small></button>`).join(''):'<span class="empty-period" aria-label="No period">—</span>'}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div>`;
     return `<section class="page-intro"><button class="subtle-button schedule-back" data-view="calendar">Back to Calendar</button><div class="page-header-row"><div><h1>Weekly schedule</h1><p>Set a time once for commitments that repeat each week.</p></div><button class="primary-button" data-add-period="1">${ico('plus')} Add commitment</button></div></section><div class="timetable-summary"><span>${ico('calendar')} <strong>${subjects}</strong> commitments</span><span>${ico('clock')} <strong>${sessions}</strong> weekly occurrences</span><span>${ico('calendar')} Repeats every week</span></div>${slots.length?table:`<div class="card timetable-welcome"><div class="timetable-welcome-icon">${ico('calendar')}</div><h2>Add a recurring commitment</h2><p>Use this optional schedule for a regular class, work shift, workout, or appointment. Choose one or more weekdays.</p><button class="primary-button" data-add-period="1">${ico('plus')} Add your first commitment</button></div>`}<div class="timetable-help"><div>${ico('check-circle')} <strong>Keep your time free.</strong> Daily Compass plans around these commitments.</div><p>Use “Show in My Day” to see a commitment on the days it occurs.</p></div>`;
   }
-  function renderDateGroups(items, getDate, renderRows, emptyMessage) {
+  function renderDateGroups(items, getDate, renderRows, emptyMessage, includeEmptyDays = true) {
     const current = today();
     const yesterday = addDays(current, -1);
     const byDate = new Map([[current, []], [yesterday, []]]);
@@ -673,7 +674,7 @@
     const dateFormat = new Intl.DateTimeFormat('en-GB', {
       weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
     });
-    return dates.map(date => {
+    return dates.filter(date => includeEmptyDays || byDate.get(date).length).map(date => {
       const rows = byDate.get(date);
       const relativeDay = date === current ? 'Today' : date === yesterday ? 'Yesterday' : '';
       return `<div class="card listing-date-group">
@@ -685,7 +686,7 @@
       </div>`;
     }).join('');
   }
-  function renderTaskDateGroups(tasks) {
+  function renderTaskDateGroups(tasks, { includeEmptyDays = true, showAllStatuses = false } = {}) {
     const current = today();
     const yesterday = addDays(current, -1);
     const rows = tasks.flatMap(task => {
@@ -702,8 +703,12 @@
       (priorityRank[a.task.priority] ?? 1) - (priorityRank[b.task.priority] ?? 1));
     return renderDateGroups(rows, row => row.date,
       (dayRows, date) => `<div class="task-list">${dayRows.map(({task}) =>
-        taskRow(task, date, false, date <= current)
-      ).join('')}</div>`, 'No tasks scheduled.');
+        taskRow(task, date, false, showAllStatuses || date <= current)
+      ).join('')}</div>`, 'No tasks scheduled.', includeEmptyDays);
+  }
+  function renderEventDateGroups(events, includeEmptyDays = true) {
+    return renderDateGroups(events, event => event.date,
+      rows => `<div class="event-list">${rows.map(eventRow).join('')}</div>`, 'No events scheduled.', includeEmptyDays);
   }
   function renderAll() {
     const search = state.search.toLowerCase();
@@ -711,10 +716,9 @@
       `${task.title} ${task.notes || ''} ${categories[task.category]?.name || ''}`.toLowerCase().includes(search)
     );
     const events = state.events.filter(event =>
-      `${event.title} ${event.location || ''}`.toLowerCase().includes(search)
+      `${event.title} ${event.location || ''} ${categories[event.category ?? '']?.name || ''}`.toLowerCase().includes(search)
     ).sort((a, b) => a.time.localeCompare(b.time));
-    const eventGroups = renderDateGroups(events, event => event.date,
-      rows => `<div class="event-list">${rows.map(eventRow).join('')}</div>`, 'No events scheduled.');
+    const eventGroups = renderEventDateGroups(events);
     return `<div class="list-page"><section class="page-intro"><h1>Tasks &amp; events</h1>
       <nav class="listing-jump" aria-label="Jump to a list">
         <a class="outline-button" href="#listing-tasks">Tasks</a>
@@ -888,29 +892,25 @@
   function renderAreaDashboard() {
     const id = state.activeArea, area = categories[id];
     if (!area) return `<div class="card task-empty"><strong>This area is no longer available.</strong><button data-view="workspace">View your workspace</button></div>`;
-    const tasks = state.tasks.filter(t=>t.category===id).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||(a.time||'').localeCompare(b.time||''));
-    const todayDate = today();
-    const dueToday = tasks.filter(t=>occurs(t,todayDate));
-    // This counts today's due occurrences that are done; the current data model
-    // does not store completion timestamps for one-time tasks.
-    const completed = dueToday.filter(t=>isDone(t,todayDate)).length;
-    const next = [];
-    for(let d=0;d<7;d++){const date=addDays(todayDate,d);for(const t of tasks)if(occurs(t,date))next.push({t,date});}
-    next.sort((a,b)=>a.date.localeCompare(b.date)||(a.t.time||'99:99').localeCompare(b.t.time||'99:99'));
-    const outstanding = next.filter(({t,date})=>!isDone(t,date));
-    const finished = next.length-outstanding.length;
-    const seenRoutines = new Set();
-    const comingUp = outstanding.filter(({t})=>{
-      if (t.repeat === 'none') return true;
-      if (seenRoutines.has(t.id)) return false;
-      seenRoutines.add(t.id);
-      return true;
-    }).slice(0,6);
-    const ideas=ideasForArea(id);
-    return `<div class="area-dashboard"><section class="card area-hero"><div class="area-heading"><span class="area-hero-icon ${esc(area.color)}">${ico('grid')}</span><div><div class="eyebrow">MY AREAS / YOUR FOCUS SPACE</div><h1>${esc(area.name)}</h1><p>${area.goal ? esc(area.goal) : 'Give this part of your life its own plans and progress. Add a goal to make this space more personal.'}</p></div></div><div class="area-hero-buttons"><button class="outline-button" data-edit-area="${esc(id)}">${ico('edit')} Customize</button><button class="outline-button" data-delete-area="${esc(id)}">${ico('trash')} Delete area</button><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} Add task</button></div></section>
-      <div class="area-stats"><div class="card"><span>Total tasks</span><strong>${tasks.length}</strong><small>Distinct tasks in this area</small></div><div class="card"><span>Done on today's list</span><strong>${completed}</strong><small>Of ${dueToday.length} due today</small></div><div class="card"><span>Next 7 days</span><strong>${outstanding.length}</strong><small>Not yet done · ${next.length} task occurrences, ${finished} done</small></div></div>
-      <div class="area-sections"><section class="card area-section"><div class="section-heading"><div><h2>Ideas to get started</h2><p>Small suggestions for ${esc(area.name)}. Nothing is added until you save it.</p></div></div><div class="area-ideas">${ideas.map((idea,i)=>`<button data-area-idea="${i}"><span>${ico('sparkles')}</span><strong>${esc(idea[0])}</strong>${ico('plus')}</button>`).join('')}</div></section><section class="card area-section"><div class="section-heading"><div><h2>Coming up</h2><p>Unfinished tasks due in this area over the next 7 days. Calendar events are not included.</p></div></div>${comingUp.length?`<div class="area-upcoming">${comingUp.map(({t,date})=>`<div><span>${dateLabel(date,{month:'short',day:'numeric'})}</span><strong>${esc(t.title)}${t.repeat!=='none' ? ` · ${esc(t.repeat)}` : ''}</strong><small>${formatTime(t.time)}</small></div>`).join('')}</div>`:'<p class="compact-info">No unfinished tasks due in this area over the next 7 days.</p>'}</section></div>
-      <div class="section-heading area-task-heading"><div><h2>Tasks in ${esc(area.name)}</h2><span>${tasks.length} total · manage each task here</span></div></div>${tasks.length?renderTaskDateGroups(tasks):`<div class="card area-empty"><p>No tasks in ${esc(area.name)} yet. Start with a small action.</p><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} Add your first task</button></div>`}</div>`;
+    const name = esc(area.name);
+    const tasks = state.tasks.filter(task => task.category === id);
+    const events = state.events.filter(event => event.category === id).sort((a, b) => a.time.localeCompare(b.time));
+    const ideas = ideasForArea(id);
+    return `<div class="area-dashboard">
+      <section class="card area-hero">
+        <div class="area-heading"><span class="area-hero-icon ${esc(area.color)}">${ico('grid')}</span><div><div class="eyebrow">MY AREAS</div><h1>${name}</h1>${area.goal ? `<p>${esc(area.goal)}</p>` : ''}</div></div>
+        <div class="area-hero-buttons"><button class="outline-button" data-edit-area="${esc(id)}">${ico('edit')} Customize</button><button class="outline-button" data-delete-area="${esc(id)}">${ico('trash')} Delete area</button></div>
+      </section>
+      <section class="listing-section" aria-labelledby="area-tasks">
+        <div class="page-header-row"><h2 id="area-tasks">Tasks in ${name} <small>${tasks.length}</small></h2><button class="primary-button" data-add-area-task="${esc(id)}">${ico('plus')} Add task</button></div>
+        ${tasks.length ? renderTaskDateGroups(tasks, { includeEmptyDays: false, showAllStatuses: true }) : `<p class="compact-info">No tasks in ${name} yet.</p>`}
+      </section>
+      <section class="listing-section" aria-labelledby="area-events">
+        <div class="page-header-row"><h2 id="area-events">Events in ${name} <small>${events.length}</small></h2><button class="outline-button" data-add-event="1">${ico('plus')} Add event</button></div>
+        ${events.length ? renderEventDateGroups(events, false) : `<p class="compact-info">No events in ${name} yet.</p>`}
+      </section>
+      <details class="card area-section area-idea-panel"><summary>Ideas for ${name}</summary><div class="area-ideas">${ideas.map((idea, i) => `<button data-area-idea="${i}"><span>${ico('sparkles')}</span><strong>${esc(idea[0])}</strong>${ico('plus')}</button>`).join('')}</div></details>
+    </div>`;
   }
   function render() {
     const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'Tasks & events', timetable: 'Weekly schedule', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', area:categories[state.activeArea]?.name || 'My area' };
@@ -1214,13 +1214,15 @@
   function setClockField(field, time) {
     clockFields.get(field)(time);
   }
+  function renderAreaOptions(areas = Object.entries(categories)) {
+    return '<option value="">No area</option>' + areas.map(([key, area]) => `<option value="${esc(key)}">${esc(area.name)}</option>`).join('');
+  }
   function openTask(id = '', preset = null) {
     activeQuickStart=false;duplicateQuickStartApproved=false;
     const duplicatePanel=$('#quickstart-duplicate');if(duplicatePanel)duplicatePanel.hidden=true;
     const t = state.tasks.find(t => t.id === id);
     const form = $('#task-form'); form.reset();
-    const areaOptions = Object.entries(categories).map(([key, area]) => `<option value="${esc(key)}">${esc(area.name)}</option>`).join('');
-    form.elements.category.innerHTML = `<option value="">No area</option>${areaOptions}<option value="+">Add an area…</option>`;
+    form.elements.category.innerHTML = renderAreaOptions() + '<option value="+">Add an area…</option>';
     $('#task-area-suggestions').innerHTML = Object.entries(defaultAreas)
       .filter(([key]) => !categories[key]).map(([, area]) => `<option value="${esc(area.name)}"></option>`).join('');
     form.elements.id.value = t?.id || '';
@@ -1328,6 +1330,9 @@
     const e = state.events.find(e => e.id === id), f = $('#event-form'); f.reset();
     f.elements.id.value = e?.id || '';
     f.elements.title.value = e?.title || '';
+    f.elements.category.innerHTML = renderAreaOptions();
+    const requestedArea = e ? e.category ?? '' : state.view === 'area' ? state.activeArea : '';
+    f.elements.category.value = categories[requestedArea] ? requestedArea : '';
     f.elements.date.value = e?.date || state.selectedDate;
     setClockField(f.elements.time, e?.time || '10:00');
     f.elements.duration.value = e?.duration || 60;
@@ -1383,18 +1388,19 @@
   function requestDeleteArea(id) {
     const area=categories[id]; if(!area)return;
     const others=Object.entries(categories).filter(([key])=>key!==id);
-    const count=state.tasks.filter(t=>t.category===id).length;
-    requestConfirmation(`Delete ${area.name}?`, count ? `${count} task${count===1?'':'s'} in this area will be moved to the area you choose or kept with no area. No tasks will be lost.` : 'This area will be removed from your workspace. No tasks will be deleted.', 'Delete area',()=>{
+    const items = [...state.tasks, ...state.events].filter(item => item.category === id);
+    requestConfirmation(`Delete ${area.name}?`, items.length ? 'Choose an area for its tasks and events, or keep them with no area.' : 'This area will be removed from your workspace.', 'Delete area',()=>{
       const destination=$('#area-move-target').value;
-      state.tasks.forEach(task=>{if(task.category===id)task.category=destination;});
+      for (const item of items) item.category = destination;
       if(Object.hasOwn(defaultAreas,id))hiddenAreas.add(id);
       delete categories[id];
       state.activeArea=categories[destination]?destination:Object.keys(categories)[0];
       state.view='workspace';clearTaskSelection();
-      save();closeArea();render();toast(`${area.name} deleted. ${count?`${count} task${count===1?'':'s'} moved.`:''}`);
+      if (!save()) return;
+      closeArea();render();toast(`${area.name} deleted.`);
     });
-    $('#area-move-wrap').hidden=!count;
-    $('#area-move-target').innerHTML='<option value="">No area</option>'+others.map(([key,entry])=>`<option value="${esc(key)}">${esc(entry.name)}</option>`).join('');
+    $('#area-move-wrap').hidden = !items.length;
+    $('#area-move-target').innerHTML = renderAreaOptions(others);
   }
   let confirmationAction = null;
   function requestConfirmation(title, message, buttonLabel, action, options = {}) {
@@ -1960,7 +1966,8 @@
   $('#event-form').addEventListener('submit', (e) => {
     e.preventDefault(); const f=e.currentTarget.elements, title=f.title.value.trim(), date=f.date.value;
     if (!title || !date || !f.time.value) return;
-    const values={title:title.slice(0,120),date,time:f.time.value,duration:Math.max(5,Math.min(720,Number(f.duration.value)||60)),reminder:Number(f.reminder.value),location:f.location.value.trim().slice(0,180)};
+    const category = categories[f.category.value] ? f.category.value : '';
+    const values={title:title.slice(0,120),category,date,time:f.time.value,duration:Math.max(5,Math.min(720,Number(f.duration.value)||60)),reminder:Number(f.reminder.value),location:f.location.value.trim().slice(0,180)};
     const old=state.events.find(ev=>ev.id===f.id.value);
     if(old) Object.assign(old,values); else state.events.push({id:uid(),...values});
     state.selectedDate=date; state.calendarMonth=date.slice(0,7);

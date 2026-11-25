@@ -578,3 +578,8 @@
   .quick-capture .primary-button { font-size: 12px; }
   .quick-capture .primary-button svg { display: none; }
 }
+
+.area-idea-panel { margin-top: 1.5rem; }
+.area-idea-panel summary { width: fit-content; font-weight: 700; cursor: pointer; }
+.area-idea-panel summary:focus-visible { outline: 3px solid #a9a6ff; outline-offset: 3px; }
+.area-idea-panel[open] summary { margin-bottom: .75rem; }

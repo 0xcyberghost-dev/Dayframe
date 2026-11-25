@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f6f7f8" />
   <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
   <title>Dayframe — My Day</title>
-  <link rel="stylesheet" href="./styles.css?v=2.4.6" />
+  <link rel="stylesheet" href="./styles.css?v=2.4.7" />
 </head>
 <body>
   <div id="workspace-startup" class="workspace-startup workspace-opening">
@@ -127,6 +127,7 @@
               </div>
             </fieldset></div>
         <div class="form-grid"><label>Duration (minutes)<input name="duration" type="number" min="5" max="720" step="5" value="60" required /></label><label>Remind me<select name="reminder"><option value="-1">No reminder</option><option value="0">At start</option><option value="10" selected>10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label></div>
+        <label for="event-category">Area <span class="muted">(optional)</span></label><select id="event-category" name="category"></select>
         <label>Location or video link <span class="muted">(optional)</span><input name="location" maxlength="180" placeholder="Place, room, or meeting link" /></label>
         <div class="modal-actions"><button type="button" class="quiet-button" id="cancel-event">Cancel</button><button type="submit" class="primary-button">Save event</button></div>
       </form>
@@ -198,7 +199,7 @@
       <div class="confirm-symbol"><svg><use href="#i-trash"/></svg></div>
       <h2 id="confirm-title">Delete this task?</h2>
       <p id="confirm-message">This action cannot be undone.</p>
-      <div id="area-move-wrap" class="area-move-wrap" hidden><label for="area-move-target">Move this area's tasks to</label><select id="area-move-target"></select></div>
+      <div id="area-move-wrap" class="area-move-wrap" hidden><label for="area-move-target">Move this area’s tasks and events to</label><select id="area-move-target"></select></div>
       <div class="modal-actions"><button type="button" class="quiet-button" id="confirm-cancel">Keep it</button><button type="button" class="danger-button" id="confirm-proceed">Delete task</button></div>
     </div>
   </div>

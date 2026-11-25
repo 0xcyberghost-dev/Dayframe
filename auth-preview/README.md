@@ -15,7 +15,13 @@ Wait for the install to finish successfully before starting the preview.
 
 Open [the local preview](http://127.0.0.1:8780). Click **Start planning your day**, create a demo account, and follow the verification link printed in the preview terminal. A display name is optional and may match another account's. The preview password policy requires 12–128 characters, a capital letter, a number, and a supported symbol such as !, @, or #. Back in Dayframe, click **I verified my email**. In the standalone three-screen guide, choose one or more areas, then save a first task for one area. My Day opens after you save or skip. Sign out and sign back in to find the same task and areas in My Day.
 
-The first saved onboarding priority persists across sign-out and sign-in while the emulators are running. Other planner changes are session-only in this slice. The preview keeps its workspace in memory and does not read or migrate the planner stored by earlier local builds.
+The first saved onboarding task persists across sign-out and sign-in while the emulators are running. Other planner changes are session-only in this slice. The preview keeps its workspace in memory and does not read or migrate the planner stored by earlier local builds.
+
+## Review Email to Dayframe
+
+In the local account preview, open **Your workspace → Edit preferences → Connected accounts → Try Email to Dayframe**. Load **Presentation and slides** to review an event and a separate task. Each opens the regular planner form. The slides carry a deadline note and start with no scheduled work time.
+
+The pilot accepts only the bundled fictional messages. Its inbox and accepted planner items live in the signed-in page's in-memory workspace. Refresh or sign-out clears the pilot session. Normal task and event saves do not write through to Firestore. Real forwarding needs durable, account-scoped suggestion and planner writes before it can be enabled.
 
 ## Review founder access
 

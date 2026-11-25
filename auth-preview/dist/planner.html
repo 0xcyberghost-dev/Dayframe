@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f6f7f8" />
   <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
   <title>Dayframe — My Day</title>
-  <link rel="stylesheet" href="./styles.css?v=2.4.7" />
+  <link rel="stylesheet" href="./styles.css?v=2.4.8" />
 </head>
 <body>
   <div id="workspace-startup" class="workspace-startup workspace-opening">
@@ -107,6 +107,7 @@
           <div class="quickstart-duplicate-actions"><button class="quiet-button" type="button" id="use-existing-quickstart">Use existing task</button><button class="outline-button" type="button" id="create-another-quickstart">Create another</button></div>
         </div>
         <div class="task-priority-option"><label for="task-make-priority"><input type="checkbox" name="makePriority" id="task-make-priority" /> <span>Make this one of my priorities for this date</span></label><small id="task-priority-hint">Optional. This highlights the task in Daily Compass; it does not mark it complete or schedule it.</small></div>
+        <p class="email-save-status" role="alert" id="email-task-save-status"></p>
         <div class="modal-actions"><button class="quiet-button" type="button" id="cancel-task">Cancel</button><button class="primary-button" type="submit">Save task <svg><use href="#i-arrow"/></svg></button></div>
       </form>
     </div>
@@ -121,14 +122,16 @@
               <legend>Event time</legend>
               <input type="hidden" name="time" />
               <div class="ampm-fields">
-                <select id="event-time-hour" aria-label="Event time hour"></select>
+                <select id="event-time-hour" aria-label="Event time hour" required></select>
                 <select id="event-time-minute" aria-label="Event time minute"></select>
                 <select id="event-time-ampm" aria-label="Event time AM or PM"><option>AM</option><option>PM</option></select>
               </div>
             </fieldset></div>
         <div class="form-grid"><label>Duration (minutes)<input name="duration" type="number" min="5" max="720" step="5" value="60" required /></label><label>Remind me<select name="reminder"><option value="-1">No reminder</option><option value="0">At start</option><option value="10" selected>10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label></div>
+        <label id="email-time-confirm" hidden><input name="confirmedTimeZone" type="checkbox" disabled /> <span id="email-time-confirm-label"></span></label>
         <label for="event-category">Area <span class="muted">(optional)</span></label><select id="event-category" name="category"></select>
         <label>Location or video link <span class="muted">(optional)</span><input name="location" maxlength="180" placeholder="Place, room, or meeting link" /></label>
+        <p class="email-save-status" role="alert" id="email-event-save-status"></p>
         <div class="modal-actions"><button type="button" class="quiet-button" id="cancel-event">Cancel</button><button type="submit" class="primary-button">Save event</button></div>
       </form>
     </div>
@@ -190,7 +193,7 @@
       </form>
       <div class="data-section"><h3>Get started with Dayframe</h3><p>Use the first-day guide to turn something that matters into a small, workable priority.</p><button id="open-onboarding" class="outline-button" type="button">Open first-day guide</button></div>
       <div class="data-section"><h3>Reminders in this browser</h3><p>Enable optional notifications for tasks and events while Dayframe is open. Background reminders and email/calendar synchronization are not yet available.</p><button id="enable-reminders" class="outline-button" type="button"><svg><use href="#i-bell"/></svg>Enable browser reminders</button><p id="reminder-status" class="compact-info"></p></div>
-      <div class="data-section"><h3>Connected accounts <span class="small-badge">PLANNED</span></h3><p>Future opt-in connections can help discover events in your email and calendar. No inbox or cloud drive is being read by this version.</p><div class="connection-pills"><span><svg><use href="#i-mail"/></svg> Email</span><span><svg><use href="#i-calendar"/></svg> Calendar</span><span><svg><use href="#i-book"/></svg> Drive</span></div></div>
+      <div class="data-section"><h3>Connected accounts</h3><div id="email-pilot-config" hidden><p>Try Email to Dayframe with fictional messages in this session.</p><button type="button" class="outline-button" id="email-pilot-setup">Try Email to Dayframe</button></div><div id="connected-accounts-planned"><p>Email, Calendar, and Drive connections are planned.</p><div class="connection-pills"><span><svg><use href="#i-mail"/></svg> Email</span><span><svg><use href="#i-calendar"/></svg> Calendar</span><span><svg><use href="#i-book"/></svg> Drive</span></div></div></div>
       <div class="data-section"><h3>Your data stays with you</h3><p id="planner-storage-note">Tasks, weekly commitments, and events are saved in this browser. Export a backup before clearing browser data or switching devices.</p><div class="data-actions"><button id="export-data" class="outline-button"><svg><use href="#i-download"/></svg>Export backup</button><button id="import-data" class="outline-button"><svg><use href="#i-upload"/></svg>Import backup</button><input id="import-file" type="file" accept="application/json,.json" hidden /></div></div>
     </div>
   </div>
@@ -211,9 +214,23 @@
       <div class="resource-modal-footer"><span>Websites open in a new tab so you can compare them.</span><a id="resource-more-link" class="resource-more-link" href="https://www.google.com/" target="_blank" rel="noopener noreferrer">Search more websites <svg><use href="#i-external"/></svg></a><button type="button" id="resource-done" class="quiet-button">Done</button></div>
     </div>
   </div>
+  <dialog id="email-review" aria-labelledby="email-review-title">
+    <div class="modal-head">
+      <h2 id="email-review-title" tabindex="-1">Email to Dayframe</h2>
+      <button class="quiet-button" id="close-email-review" type="button">Close</button>
+    </div>
+    <p class="compact-info">Sample messages only. Suggestions and saved sample items are available for this page session.</p>
+    <form id="email-sample-form">
+      <label for="email-sample">Sample email</label>
+      <div class="email-sample-controls"><select id="email-sample" name="sample"></select><button type="submit" class="outline-button">Load sample</button></div>
+    </form>
+    <p id="email-review-status" role="status"></p>
+    <div id="email-review-messages"></div>
+  </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="./data-safety.js" defer></script>
   <script src="./compass-planner.js" defer></script>
+  <script src="./email-pilot.js" defer></script>
   </div>
   <script type="module" src="./generated/workspace.js"></script>
 </body>

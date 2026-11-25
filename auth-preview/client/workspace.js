@@ -74,6 +74,7 @@ async function openWorkspace() {
   ]);
   window.dayframeAccount = {
     storage: prepareLocalWorkspace(user, profile.data(), areas, tasks, days),
+    sampleEmailPilot: !hosted,
     signOut: () => signOut(auth),
     async saveFirstPlan(plan) {
       if (auth.currentUser?.uid !== user.uid) throw new Error('Account changed');

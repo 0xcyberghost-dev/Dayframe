@@ -961,9 +961,7 @@
     const priorities = priorityIdsForDate(date);
     const canPrioritize = priorities.includes(task.id) || (priorities.length < 3 &&
       state.priorities.filter(row => row.date !== date).length < 730);
-    const preview = canPrioritize && !task.time ?
-      suggestCompassDay(date, existing ? state.tasks : [...state.tasks, task], [task.id]) : null;
-    return { area, task, date, existing, canPrioritize, slot: preview?.sessions?.[0] };
+    return { area, task, date, existing, canPrioritize };
   }
 
   function starterTimeHint(minutes) {
@@ -1007,7 +1005,7 @@
         <p id="starter-time-hint" class="starter-hint" aria-live="polite">${starterTimeHint(onboarding.duration)}</p>
         <label class="starter-repeat"><input type="checkbox" name="repeat" ${onboarding.repeat ? 'checked' : ''}> Repeat this task daily</label>`;
     } else if (step === 3) {
-      const { task, area, date, existing, canPrioritize, slot } = onboardingPlan();
+      const { task, area, date, existing, canPrioritize } = onboardingPlan();
       onboarding.reviewDate = date;
       body = `<p>${esc(dateLabel(date))} · ${canPrioritize ? 'One priority' : 'One task'}</p>
         <div class="starter-plan">
@@ -1015,9 +1013,7 @@
           <strong>${esc(task.title)}</strong>
           ${existing ? '<p>This task is already in your agenda.</p>' : ''}
         </div>
-        ${task.time ? `<p>Already scheduled at ${formatTime(task.time)}.</p>` : slot ?
-          `<p><strong>One possible time:</strong> ${formatMinuteTime(slot.start)}–${formatMinuteTime(slot.end)}. It fits around the commitments you’ve entered. Review timing in Daily Compass.</p>` :
-          '<p>Keep this flexible and work on it when you’re ready.</p>'}
+        ${task.time ? `<p>Already scheduled at ${formatTime(task.time)}.</p>` : ''}
         ${canPrioritize ? '' : '<p>Your priority list has no space for another item. You can manage priorities from My Day.</p>'}`;
       actions = '<button class="primary-button" type="submit">Save &amp; open My Day</button>';
     }

@@ -436,28 +436,41 @@
 
 @media(max-width:430px){.availability-preference-row{grid-template-columns:1fr}}
 
-/* First-day guide uses the planner’s existing purple and type scale. */
-.onboarding-dialog {
-  width: min(35rem, calc(100% - 1.5rem));
-  max-height: min(90vh, 48rem);
-  padding: clamp(1.15rem, 5vw, 2rem);
+/* First-day guide */
+.onboarding-screen {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(16px, 5vw, 48px);
   color: #24213e;
-  background: linear-gradient(160deg, #f3edff, #fff 45%);
-  border: 1px solid #e2d8f3;
-  border-radius: 1.15rem;
-  box-shadow: 0 1.8rem 5rem #25203948;
+  background: radial-gradient(ellipse at 50% 0%, #eae0fa, transparent 65%), #f7f4fc;
 }
-.onboarding-dialog::backdrop { background: #211a3e65; }
-.onboarding-dialog [hidden] { display: none; }
+.onboarding-screen[hidden], .onboarding-screen [hidden] { display: none; }
+#onboarding-form {
+  width: min(100%, 650px);
+  padding: clamp(18px, 4.5vw, 36px);
+  background: #fff;
+  border: 1px solid #e2d8f3;
+  border-radius: 22px;
+  box-shadow: 0 16px 48px #31215112;
+}
+.starter-progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 3px 0 21px;
+  accent-color: #6542a4;
+}
 .starter-top, .starter-actions, .starter-choices, .starter-ideas { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
 .starter-top { justify-content: space-between; font-weight: 700; color: #57358c; }
 .starter-top button { min-height: 44px; }
-.onboarding-dialog h2 { margin: .35rem 0 .5rem; font-size: clamp(1.45rem, 5vw, 2rem); line-height: 1.2; }
+.onboarding-screen h1 { margin: 0 0 .6rem; font-size: clamp(1.65rem, 5vw, 2.25rem); line-height: 1.15; letter-spacing: -.04em; }
 .starter-body { display: grid; gap: .8rem; }
 .starter-body p { margin: 0; }
 .starter-body fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
 .starter-field { display: grid; gap: .3rem; font-weight: 650; }
-.starter-field input { font: inherit; font-weight: 400; width: 100%; min-height: 44px; padding: .5rem .7rem; border: 1px solid #a99abf; background: #fff; border-radius: .6rem; }
+.starter-field input, .starter-field select { font: inherit; font-weight: 400; width: 100%; min-height: 44px; padding: .5rem .7rem; border: 1px solid #a99abf; background: #fff; border-radius: .6rem; }
 .starter-time legend { font-weight: 650; margin-bottom: .35rem; }
 .starter-option, .starter-repeat {
   display: inline-flex;
@@ -469,6 +482,10 @@
 .starter-option { padding: .35rem .7rem; border: 1px solid #d2c6e7; border-radius: .65rem; background: #fff; }
 .starter-option:has(input:checked) { background: #eee5fd; border-color: #8467ba; color: #482c79; }
 .starter-option input, .starter-repeat input { accent-color: #6542a4; }
+.starter-area-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.starter-area-grid .starter-option { min-height: 54px; padding: .6rem .75rem; font-weight: 650; }
+.starter-area-grid .starter-option:last-child { grid-column: 1 / -1; }
+.starter-choices { align-items: stretch; }
 .starter-ideas .outline-button, .starter-actions button { min-height: 44px; }
 .starter-hint { font-size: .85rem; color: #5e5374; }
 .starter-plan { display: grid; gap: .35rem; border: 1px solid #e4d8f6; background: #f5efff; padding: .85rem 1rem; border-radius: .75rem; }
@@ -476,14 +493,22 @@
 .starter-plan strong { font-size: 1.1rem; overflow-wrap: anywhere; }
 .starter-actions { justify-content: flex-end; margin-top: 1.15rem; }
 .starter-error { color: #94243e; }
-.onboarding-dialog .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.onboarding-screen .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 
 .starter-top > span { display: inline-flex; align-items: center; gap: .5rem; }
-.starter-brand { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; width: 1.15rem; aspect-ratio: 1; transform: rotate(-12deg); }
+.starter-brand { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; width: 1.4rem; aspect-ratio: 1; transform: rotate(-12deg); }
 .starter-brand i { background: #635fe4; border-radius: 2px; }
 .starter-brand i:nth-child(2) { background: #a7a2f6; }
 .starter-brand i:nth-child(3) { background: #bfbcff; }
 .starter-brand i:nth-child(4) { background: #7974ee; }
+
+@media (max-width: 480px) {
+  .onboarding-screen { align-items: start; }
+  .starter-actions .primary-button { flex: 1 1 100%; }
+}
+@media (max-width: 350px) {
+  .starter-area-grid { grid-template-columns: 1fr; }
+}
 
 .workspace-startup { text-align: center; padding: 8px 20px; }
 .workspace-startup p { margin: 0; }

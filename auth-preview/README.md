@@ -13,7 +13,7 @@ npm run preview
 
 Wait for the install to finish successfully before starting the preview.
 
-Open [the local preview](http://127.0.0.1:8780). Click **Start planning your day**, create a demo account, and follow the verification link printed in the preview terminal. A display name is optional and may match another account's. The preview password policy requires 12–128 characters, a capital letter, a number, and a supported symbol such as !, @, or #. Back in Dayframe, click **I verified my email**. Complete the three-screen guide, sign out, and sign back in to find the same priority in My Day.
+Open [the local preview](http://127.0.0.1:8780). Click **Start planning your day**, create a demo account, and follow the verification link printed in the preview terminal. A display name is optional and may match another account's. The preview password policy requires 12–128 characters, a capital letter, a number, and a supported symbol such as !, @, or #. Back in Dayframe, click **I verified my email**. In the standalone three-screen guide, choose one or more areas, then save a first priority for one area. My Day opens after you save or skip. Sign out and sign back in to find the same saved priority in My Day.
 
 The first saved onboarding priority persists across sign-out and sign-in while the emulators are running. Other planner changes are session-only in this slice. The preview keeps its workspace in memory and does not read or migrate the planner stored by earlier local builds.
 

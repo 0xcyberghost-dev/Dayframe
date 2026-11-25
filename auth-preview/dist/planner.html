@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f6f7f8" />
   <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
   <title>Dayframe — My Day</title>
-  <link rel="stylesheet" href="./styles.css?v=2.4.1" />
+  <link rel="stylesheet" href="./styles.css?v=2.4.2" />
 </head>
 <body>
   <div id="workspace-startup" class="workspace-startup workspace-opening">
@@ -16,6 +16,7 @@
     <p id="workspace-status" role="status">Opening your Dayframe workspace…</p>
     <a id="workspace-retry" class="outline-button" href="/planner.html" hidden>Try again</a>
   </div>
+  <main id="onboarding-screen" class="onboarding-screen" aria-labelledby="onboarding-title" hidden></main>
   <div id="account-workspace" hidden>
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
@@ -189,7 +190,6 @@
       <div class="data-section"><h3>Your data stays with you</h3><p>Tasks, timetable periods, and events are saved in this browser, not in an online account. Export a backup before clearing browser data or switching devices.</p><div class="data-actions"><button id="export-data" class="outline-button"><svg><use href="#i-download"/></svg>Export backup</button><button id="import-data" class="outline-button"><svg><use href="#i-upload"/></svg>Import backup</button><input id="import-file" type="file" accept="application/json,.json" hidden /></div></div>
     </div>
   </div>
-  <dialog id="onboarding-dialog" class="onboarding-dialog" aria-labelledby="onboarding-title"></dialog>
   <div id="confirmation-backdrop" class="modal-backdrop" hidden>
     <div class="modal confirmation-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
       <div class="confirm-symbol"><svg><use href="#i-trash"/></svg></div>

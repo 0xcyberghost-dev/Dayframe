@@ -916,26 +916,35 @@
     $('#avatar').textContent = state.settings.name ? state.settings.name.charAt(0).toUpperCase() : 'Y';
     if (state.view === 'focus') updateTimerDisplay();
   }
-  const onboardingDialog = $('#onboarding-dialog');
+  const onboardingScreen = $('#onboarding-screen');
+  const workspaceSurface = $('#account-workspace');
+  const previewStatus = $('#workspace-startup');
   const onboardingMinutes = [10, 25, 45];
   const firstDaySuggestions = {
     learning: ['Review one topic and write three takeaways', 'Practise a language', 'Outline one assignment'],
     work: ['List the next three steps for a project', 'Draft the first section of a document', 'Clear one outstanding work task'],
-    personal: ['Make a short list for an upcoming errand', 'Sort one thing I have been putting off', 'Plan one thing for tomorrow'],
-    wellness: ['Take a walk', 'Do a short stretch', 'Set aside a few minutes to unwind']
+    personal: ['Catch up on email', 'Book an appointment', 'Plan one thing for tomorrow'],
+    wellness: ['Go for a walk', 'Do a short stretch', 'Set aside a few minutes to unwind']
   };
   let onboarding;
 
   function openOnboarding() {
-    onboarding = { step: 1, area: '', areaName: '', title: '', duration: 25, repeat: false, draftId: uid() };
+    onboarding = { step: 1, areas: [], area: '', areaName: '', title: '', duration: 25, repeat: false, draftId: uid() };
     closeSettings();
+    workspaceSurface.hidden = true;
+    previewStatus.hidden = true;
+    onboardingScreen.hidden = false;
     renderOnboarding();
-    onboardingDialog.showModal();
-    $('#onboarding-title').focus();
   }
 
-  function onboardingArea() {
-    if (onboarding.area !== 'custom') return { id: onboarding.area, name: categories[onboarding.area]?.name };
+  function finishOnboarding() {
+    onboardingScreen.hidden = true;
+    workspaceSurface.hidden = false;
+    previewStatus.hidden = false;
+  }
+
+  function onboardingArea(selected = onboarding.area) {
+    if (selected !== 'custom') return { id: selected, name: categories[selected]?.name };
     const name = onboarding.areaName.trim();
     const existing = Object.entries(categories).find(([, area]) => area.name.toLowerCase() === name.toLowerCase());
     return { id: existing?.[0], name: existing?.[1].name || name };
@@ -963,25 +972,35 @@
     return 'Give one small task your attention for a short focus session.';
   }
 
+  function renderStarterIdeas(area) {
+    const suggestions = Object.hasOwn(firstDaySuggestions, area.id) ? firstDaySuggestions[area.id] :
+      ['Pick one thing to prepare', 'Write the next step for this goal'];
+    return suggestions.map(title => `<button type="button" class="outline-button" data-starter-idea="${esc(title)}">${esc(title)}</button>`).join('');
+  }
+
   function renderOnboarding() {
     const { step } = onboarding;
-    const headers = ['What matters today?', 'Choose one small step', 'Your first day plan'];
+    const headers = ['What would you like to plan?', 'Choose your first priority', 'Your first priority is ready'];
     let body;
     let actions;
     if (step === 1) {
       const options = [...Object.entries(categories).map(([id, area]) => [id, area.name]), ['custom', 'Create your own area']];
-      body = `<p>Pick one part of your day to start with. You can add more areas anytime.</p>
-        <fieldset class="starter-choices"><legend class="sr-only">Area</legend>
-        ${options.map(([id, name]) => `<label class="starter-option"><input type="radio" name="area" value="${esc(id)}" required ${id === onboarding.area ? 'checked' : ''}><span>${esc(name)}</span></label>`).join('')}</fieldset>
-        <label class="starter-field" id="starter-custom-area" ${onboarding.area === 'custom' ? '' : 'hidden'}>Name your area
-          <input name="areaName" value="${esc(onboarding.areaName)}" maxlength="32" ${onboarding.area === 'custom' ? 'required' : 'disabled'} placeholder="e.g. University"></label>`;
+      const custom = onboarding.areas.includes('custom');
+      body = `<p>Choose one or more areas to get started. You can add more later.</p>
+        <fieldset class="starter-area-grid"><legend class="sr-only">Areas to plan</legend>
+        ${options.map(([id, name]) => `<label class="starter-option"><input type="checkbox" name="area" value="${esc(id)}" ${onboarding.areas.includes(id) ? 'checked' : ''}><span>${esc(name)}</span></label>`).join('')}</fieldset>
+        <label class="starter-field" id="starter-custom-area" ${custom ? '' : 'hidden'}>Name your area
+          <input name="areaName" value="${esc(onboarding.areaName)}" maxlength="32" ${custom ? 'required' : 'disabled'} placeholder="e.g. Household"></label>`;
     } else if (step === 2) {
       const area = onboardingArea();
-      const suggestions = Object.hasOwn(firstDaySuggestions, area.id) ? firstDaySuggestions[area.id] :
-        ['Pick one thing to prepare', 'Write the next step for this goal'];
-      body = `<p>What’s one thing you’d like to get done in <strong>${esc(area.name)}</strong>?</p>
-        <label class="starter-field">Your first task<input id="starter-task" name="title" required maxlength="120" value="${esc(onboarding.title)}" placeholder="e.g. Outline my assignment"></label>
-        <div class="starter-ideas" aria-label="Optional task ideas">${suggestions.map(title => `<button type="button" class="outline-button" data-starter-idea="${esc(title)}">${esc(title)}</button>`).join('')}</div>
+      const areaPicker = onboarding.areas.length > 1
+        ? `<label class="starter-field">Area for this priority
+            <select name="priorityArea" required>${onboarding.areas.map(id => `<option value="${esc(id)}" ${id === onboarding.area ? 'selected' : ''}>${esc(onboardingArea(id).name)}</option>`).join('')}</select></label>`
+        : `<p class="starter-hint">Area · ${esc(area.name)}</p>`;
+      body = `<p>What’s one thing you’d like to move forward today?</p>
+        <label class="starter-field">Your first task<input id="starter-task" name="title" required maxlength="120" value="${esc(onboarding.title)}" placeholder="e.g. Catch up on email"></label>
+        ${areaPicker}
+        <div id="starter-ideas" class="starter-ideas" aria-label="Optional task ideas">${renderStarterIdeas(area)}</div>
         <fieldset class="starter-time"><legend>How much time can you give it?</legend>
           <div class="starter-choices">${onboardingMinutes.map(minutes => `<label class="starter-option"><input type="radio" name="duration" value="${minutes}" ${minutes === onboarding.duration ? 'checked' : ''}><span>${minutes} min</span></label>`).join('')}</div>
         </fieldset>
@@ -994,7 +1013,7 @@
         <div class="starter-plan">
           <span>${esc(area.name)} · ${task.duration} minutes${task.repeat === 'daily' ? ' · Daily routine' : ''}</span>
           <strong>${esc(task.title)}</strong>
-          <p>${existing ? 'Dayframe found this task in your agenda and will reuse it.' : 'You picked this task and the time you can give it.'}</p>
+          ${existing ? '<p>This task is already in your agenda.</p>' : ''}
         </div>
         ${task.time ? `<p>Already scheduled at ${formatTime(task.time)}.</p>` : slot ?
           `<p><strong>One possible time:</strong> ${formatMinuteTime(slot.start)}–${formatMinuteTime(slot.end)}. It fits around the commitments you’ve entered. Review timing in Daily Compass.</p>` :
@@ -1002,10 +1021,11 @@
         ${canPrioritize ? '' : '<p>Your priority list has no space for another item. You can manage priorities from My Day.</p>'}`;
       actions = '<button class="primary-button" type="submit">Save &amp; open My Day</button>';
     }
-    onboardingDialog.innerHTML = `<form id="onboarding-form">
+    onboardingScreen.innerHTML = `<form id="onboarding-form">
       <div class="starter-top"><span><span class="starter-brand mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Step ${step} of 3</span>
         <button class="subtle-button" type="button" data-starter-action="skip">Skip for now</button></div>
-      <h2 id="onboarding-title" tabindex="-1">${headers[step - 1]}</h2>
+      <progress class="starter-progress" max="3" value="${step}" aria-label="Onboarding progress"></progress>
+      <h1 id="onboarding-title" tabindex="-1">${headers[step - 1]}</h1>
       <div class="starter-body">${body}</div>
       <p class="starter-error" role="alert" hidden></p>
       <div class="starter-actions">
@@ -1013,15 +1033,18 @@
         ${actions || `<button class="primary-button" type="submit">${step === 1 ? 'Continue' : 'Preview my day'}</button>`}
       </div>
     </form>`;
-    if (onboardingDialog.open) $('#onboarding-title').focus();
+    $('#onboarding-title').focus();
+    window.scrollTo(0, 0);
   }
 
   function rememberOnboardingDraft(form) {
     if (onboarding.step === 1) {
-      onboarding.area = form.elements.area.value;
+      onboarding.areas = [...form.querySelectorAll('input[name="area"]:checked')].map(input => input.value);
+      if (!onboarding.areas.includes(onboarding.area)) onboarding.area = onboarding.areas[0] || '';
       onboarding.areaName = form.elements.areaName.value.trim();
     }
     if (onboarding.step === 2) {
+      if (form.elements.priorityArea) onboarding.area = form.elements.priorityArea.value;
       onboarding.title = form.elements.title.value.trim();
       onboarding.duration = Number(form.elements.duration.value);
       onboarding.repeat = form.elements.repeat.checked;
@@ -1029,7 +1052,7 @@
   }
 
   function onboardingError(message) {
-    const error = onboardingDialog.querySelector('.starter-error');
+    const error = onboardingScreen.querySelector('.starter-error');
     error.textContent = message;
     error.hidden = false;
   }
@@ -1038,7 +1061,7 @@
   async function persistAccountOnboarding(plan) {
     if (!account) return true;
     accountSavePending = true;
-    const buttons = [...onboardingDialog.querySelectorAll('button')];
+    const buttons = [...onboardingScreen.querySelectorAll('button')];
     const states = buttons.map(button => button.disabled);
     buttons.forEach(button => { button.disabled = true; });
     try {
@@ -1061,16 +1084,22 @@
       onboardingError('The date changed while this guide was open. Review the updated plan before saving.');
       return;
     }
+    const chosenAreas = new Map(onboarding.areas.map(id => {
+      const selection = onboardingArea(id);
+      const savedId = selection.id || `area-${task.id}`;
+      return [savedId, { id: savedId, name: selection.name, color: categories[savedId]?.color || 'purple' }];
+    }));
+    const priorityAreaId = area.id || `area-${task.id}`;
     if (account && !await persistAccountOnboarding({
-      area: { id: area.id || `area-${task.id}`, name: area.name, color: categories[area.id]?.color || 'purple' },
-      task, date
+      areas: [...chosenAreas.values()], areaId: priorityAreaId, task, date
     })) return;
-    if (!existing) {
-      if (!area.id) {
-        area.id = account ? `area-${task.id}` : `area-${uid()}`;
-        categories[area.id] = { name: area.name, short: area.name, color: 'purple', goal: '' };
+    for (const selected of chosenAreas.values()) {
+      if (!categories[selected.id]) {
+        categories[selected.id] = { name: selected.name, short: selected.name, color: selected.color, goal: '' };
       }
-      task.category = area.id;
+    }
+    if (!existing) {
+      task.category = priorityAreaId;
       state.tasks.push(task);
     }
     const ids = priorityIdsForDate(date);
@@ -1079,7 +1108,7 @@
     if (!save()) return onboardingError('Your plan couldn’t be saved. Check browser storage and try again.');
     if (account) $('#open-onboarding').hidden = true;
     compassDate = '';
-    onboardingDialog.close();
+    finishOnboarding();
     state.selectedDate = date;
     state.search = '';
     $('#global-search').value = '';
@@ -1094,32 +1123,33 @@
     if (state.settings.onboardingComplete !== true) {
       if (account && !await persistAccountOnboarding(null)) return;
       state.settings.onboardingComplete = true;
-      save();
+      if (!save()) return onboardingError('Could not open My Day. Try again.');
     }
     if (account) $('#open-onboarding').hidden = true;
-    onboardingDialog.close();
+    finishOnboarding();
     $('#view-content').focus();
   }
 
   $('#open-onboarding').addEventListener('click', openOnboarding);
-  onboardingDialog.addEventListener('cancel', event => {
-    event.preventDefault();
-    leaveOnboarding();
-  });
-  onboardingDialog.addEventListener('change', event => {
+  onboardingScreen.addEventListener('change', event => {
     if (event.target.name === 'duration') {
       $('#starter-time-hint').textContent = starterTimeHint(Number(event.target.value));
       return;
     }
-    if (event.target.name !== 'area') return;
+    if (event.target.name === 'priorityArea') {
+      onboarding.area = event.target.value;
+      $('#starter-ideas').innerHTML = renderStarterIdeas(onboardingArea());
+      return;
+    }
+    if (event.target.name !== 'area' || event.target.value !== 'custom') return;
     const field = $('#starter-custom-area');
-    field.hidden = event.target.value !== 'custom';
+    field.hidden = !event.target.checked;
     const input = field.querySelector('input');
     input.disabled = field.hidden;
     input.required = !field.hidden;
     if (!field.hidden) input.focus();
   });
-  onboardingDialog.addEventListener('click', event => {
+  onboardingScreen.addEventListener('click', event => {
     const idea = event.target.closest('[data-starter-idea]');
     if (idea) {
       const input = $('#starter-task');
@@ -1134,14 +1164,17 @@
       renderOnboarding();
     } else if (action === 'skip') leaveOnboarding();
   });
-  onboardingDialog.addEventListener('submit', event => {
+  onboardingScreen.addEventListener('submit', event => {
     event.preventDefault();
     rememberOnboardingDraft(event.target);
     if (onboarding.step === 3) {
       saveOnboardingPlan();
       return;
     }
-    if (onboarding.step === 1 && !onboardingArea().name) return onboardingError('Enter a name for this area.');
+    if (onboarding.step === 1) {
+      if (onboarding.areas.length === 0) return onboardingError('Choose at least one area to continue.');
+      if (onboarding.areas.includes('custom') && !onboarding.areaName) return onboardingError('Enter a name for your area.');
+    }
     if (onboarding.step === 2 && !onboarding.title) return onboardingError('Enter one small task to start with.');
     onboarding.step++;
     renderOnboarding();
@@ -1971,7 +2004,7 @@
   $('#mobile-menu').addEventListener('click', () => { $('#sidebar').classList.toggle('open'); $('#mobile-overlay').hidden = !$('#sidebar').classList.contains('open'); });
   $('#mobile-overlay').addEventListener('click', closeMobile);
   document.addEventListener('keydown', (e) => {
-    if (onboardingDialog.open) return;
+    if (!onboardingScreen.hidden) return;
     if (e.key === 'Escape') {
       if (!$('#confirmation-backdrop').hidden) closeConfirmation();
       else if (!$('#resource-backdrop').hidden) closeResourceChoices();

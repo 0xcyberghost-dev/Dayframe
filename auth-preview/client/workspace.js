@@ -7,6 +7,7 @@ const status = document.querySelector('#workspace-status');
 const loader = document.querySelector('#workspace-loader-mark');
 const retry = document.querySelector('#workspace-retry');
 const workspace = document.querySelector('#account-workspace');
+const onboarding = document.querySelector('#onboarding-screen');
 const signOutButton = document.querySelector('#account-sign-out');
 
 function prepareLocalWorkspace(user, profile, areas, tasks, days) {
@@ -57,10 +58,12 @@ async function openWorkspace() {
         const existing = await transaction.get(profileRef);
         if (existing.data()?.onboardingComplete) throw new Error('Onboarding already completed');
         if (plan) {
-          const { area, task, date } = plan;
-          transaction.set(doc(profileRef, 'areas', area.id), { name: area.name, color: area.color });
+          const { areas, areaId, task, date } = plan;
+          for (const area of areas) {
+            transaction.set(doc(profileRef, 'areas', area.id), { name: area.name, color: area.color });
+          }
           transaction.set(doc(profileRef, 'tasks', task.id), {
-            title: task.title, areaId: area.id, dueDate: date, durationMinutes: task.duration,
+            title: task.title, areaId, dueDate: date, durationMinutes: task.duration,
             repeat: task.repeat === 'daily' ? 'daily' : 'none', completed: false
           });
           transaction.set(doc(profileRef, 'days', date), { priorityTaskIds: [task.id] });
@@ -74,7 +77,7 @@ async function openWorkspace() {
   loader.hidden = true;
   startup.classList.remove('workspace-opening');
   status.textContent = 'Account preview. Your first onboarding priority is saved to the emulator. Other planner changes last for this page session.';
-  workspace.hidden = false;
+  if (onboarding.hidden) workspace.hidden = false;
   onAuthStateChanged(auth, current => {
     if (current?.uid !== user.uid) location.replace('/login.html');
   });
@@ -90,6 +93,8 @@ async function openWorkspace() {
 
 try { await openWorkspace(); }
 catch {
+  onboarding.hidden = true;
+  startup.hidden = false;
   loader.hidden = true;
   retry.hidden = false;
   status.textContent = 'Could not load your account workspace. Check that both emulators are running and reload this page.';

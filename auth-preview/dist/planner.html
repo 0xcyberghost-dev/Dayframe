@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f6f7f8" />
   <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
   <title>Dayframe — My Day</title>
-  <link rel="stylesheet" href="./styles.css?v=2.4.4" />
+  <link rel="stylesheet" href="./styles.css?v=2.4.5" />
 </head>
 <body>
   <div id="workspace-startup" class="workspace-startup workspace-opening">
@@ -15,7 +15,7 @@
     </div>
     <p id="workspace-status" role="status">Opening your Dayframe workspace…</p>
     <a id="workspace-retry" class="outline-button" href="/planner.html" hidden>Try again</a>
-    <button id="workspace-sign-out" class="outline-button sign-out-button" type="button" hidden>Sign out</button>
+    <button id="workspace-sign-out" class="quiet-button" type="button" hidden>Sign out</button>
   </div>
   <main id="onboarding-screen" class="onboarding-screen" aria-labelledby="onboarding-title" hidden></main>
   <div id="account-workspace" hidden>
@@ -71,7 +71,7 @@
     <div class="main-shell">
       <header class="topbar">
         <div class="topbar-left"><button id="mobile-menu" class="icon-button mobile-menu" aria-label="Open navigation"><svg><use href="#i-menu"/></svg></button><span class="breadcrumb">Workspace</span><span class="breadcrumb-slash">/</span><strong id="breadcrumb-current">My day</strong></div>
-        <div class="topbar-actions"><button type="button" class="outline-button sign-out-button" id="account-sign-out">Sign out</button><span class="timezone-badge" id="timezone-badge"></span><div class="topbar-search"><svg><use href="#i-search"/></svg><input id="global-search" aria-label="Search tasks and events" placeholder="Search tasks and events..." autocomplete="off" /><kbd>/</kbd></div><button class="primary-button top-add" id="add-task-top"><svg><use href="#i-plus"/></svg>Add task</button></div>
+        <div class="topbar-actions"><span class="timezone-badge" id="timezone-badge"></span><div class="topbar-search"><svg><use href="#i-search"/></svg><input id="global-search" aria-label="Search tasks and events" placeholder="Search tasks and events..." autocomplete="off" /><kbd>/</kbd></div><button class="primary-button top-add" id="add-task-top"><svg><use href="#i-plus"/></svg>Add task</button></div>
       </header>
       <main id="view-content" class="view-content" tabindex="-1"></main>
     </div>

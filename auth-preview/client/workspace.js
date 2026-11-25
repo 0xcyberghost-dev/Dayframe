@@ -8,7 +8,6 @@ const loader = document.querySelector('#workspace-loader-mark');
 const retry = document.querySelector('#workspace-retry');
 const workspace = document.querySelector('#account-workspace');
 const onboarding = document.querySelector('#onboarding-screen');
-const signOutButton = document.querySelector('#account-sign-out');
 const startupSignOut = document.querySelector('#workspace-sign-out');
 
 function prepareLocalWorkspace(user, profile, areas, tasks, days) {
@@ -44,16 +43,14 @@ async function openWorkspace() {
   onAuthStateChanged(auth, current => {
     if (current?.uid !== user.uid) location.replace('/login.html');
   });
-  for (const button of [signOutButton, startupSignOut]) {
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      try { await signOut(auth); }
-      catch {
-        button.disabled = false;
-        status.textContent = 'Could not sign out. Try again.';
-      }
-    });
-  }
+  startupSignOut.addEventListener('click', async () => {
+    startupSignOut.disabled = true;
+    try { await signOut(auth); }
+    catch {
+      startupSignOut.disabled = false;
+      status.textContent = 'Could not sign out. Try again.';
+    }
+  });
   if (hosted) {
     const membership = await getDocFromServer(doc(db, 'betaMembers', user.uid));
     if (membership.data()?.enabled !== true) {
@@ -77,6 +74,7 @@ async function openWorkspace() {
   ]);
   window.dayframeAccount = {
     storage: prepareLocalWorkspace(user, profile.data(), areas, tasks, days),
+    signOut: () => signOut(auth),
     async saveFirstPlan(plan) {
       if (auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
       await runTransaction(db, async transaction => {
@@ -99,10 +97,7 @@ async function openWorkspace() {
 
   await import('/app.js');
   loader.hidden = true;
-  startup.classList.remove('workspace-opening');
-  status.textContent = hosted
-    ? 'Early beta. Your first onboarding task is saved to your account. Other planner changes last for this page session.'
-    : 'Account preview. Your first onboarding task is saved to the emulator. Other planner changes last for this page session.';
+  startup.hidden = true;
   if (onboarding.hidden) workspace.hidden = false;
 }
 

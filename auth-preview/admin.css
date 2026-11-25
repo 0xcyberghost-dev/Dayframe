@@ -133,6 +133,3 @@ footer { margin-top: 1rem; font-size: .85rem; }
   .issue-link { grid-template-columns: auto 1fr; gap: .35rem .75rem; }
   .issue-link div { grid-column: 1 / -1; }
 }
-
-.sign-out-button.quiet { color: #a42b3a; border-color: #dba1a8; }
-.sign-out-button.quiet:hover { background: #fff3f4; border-color: #a42b3a; }

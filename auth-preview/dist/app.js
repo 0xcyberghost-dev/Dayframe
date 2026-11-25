@@ -865,9 +865,9 @@
     const count = state.tasks.length, completed = state.tasks.filter(t => t.completed || (t.completedDates || []).length).length;
     const upcomingEvents = [...state.events].filter(e=>e.date>=today()).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).slice(0,3);
     return `<section class="page-intro"><div class="eyebrow">YOUR PERSONAL CORNER</div><h1>Your workspace</h1><p>One place to see the things you are organizing in Dayframe.</p></section>
-      <div class="workspace-hero card"><div class="workspace-avatar">${esc((state.settings.name || 'Y').charAt(0).toUpperCase())}</div><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2>${state.settings.name ? `${esc(state.settings.name)}'s space` : 'Your space'}</h2><p>Customize your routine, keep track of your activities, and make it yours.</p></div><button class="outline-button" data-open-settings="1">${ico('settings')} Edit preferences</button></div>
+      <div class="workspace-hero card"><div class="workspace-avatar">${esc((state.settings.name || 'Y').charAt(0).toUpperCase())}</div><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2>${state.settings.name ? `${esc(state.settings.name)}'s space` : 'Your space'}</h2><p>Customize your routine, keep track of your activities, and make it yours.</p></div><div class="workspace-actions"><button class="outline-button" data-open-settings="1">${ico('settings')} Edit preferences</button>${account ? '<button class="outline-button sign-out-button" id="account-sign-out" type="button">Sign out</button>' : ''}</div></div>
       <div class="workspace-overview"><div class="card workspace-stat"><span>My tasks</span><strong>${count}</strong><button data-view="all">View all ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Tasks with progress</span><strong>${completed}</strong><button data-view="today">Open My day ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Calendar events</span><strong>${state.events.length}</strong><button data-view="calendar">View calendar ${ico('arrow')}</button></div></div>
-      <div class="workspace-panels"><section class="card workspace-panel"><div class="section-heading"><h2>My areas</h2><button class="subtle-button" data-open-area="1">+ Add area</button></div><p>These are your categories. You decide what belongs in your planner.</p><div class="workspace-area-list">${Object.entries(categories).map(([id,c])=>`<button data-category="${esc(id)}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span>${ico('chevron')}</button>`).join('')}</div></section><section class="card workspace-panel"><div class="section-heading"><h2>Upcoming events</h2><button class="subtle-button" data-view="calendar">Calendar</button></div>${upcomingEvents.length ? upcomingEvents.map(e=>`<div class="workspace-event"><span>${dateLabel(e.date,{month:'short',day:'numeric'})}</span><strong>${esc(e.title)}</strong><small>${formatTime(e.time)}</small></div>`).join('') : '<p>No upcoming events yet. Add your next appointment in Calendar.</p>'}<div class="workspace-note"><strong>Private by default</strong><p>${account ? 'Your onboarding areas and first task sync to your account. Changes in this workspace last for this page session.' : 'Your tasks and events are saved in this browser.'}</p></div></section></div>`;
+      <div class="workspace-panels"><section class="card workspace-panel"><div class="section-heading"><h2>My areas</h2><button class="subtle-button" data-open-area="1">+ Add area</button></div><p>These are your categories. You decide what belongs in your planner.</p><div class="workspace-area-list">${Object.entries(categories).map(([id,c])=>`<button data-category="${esc(id)}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span>${ico('chevron')}</button>`).join('')}</div></section><section class="card workspace-panel"><div class="section-heading"><h2>Upcoming events</h2><button class="subtle-button" data-view="calendar">Calendar</button></div>${upcomingEvents.length ? upcomingEvents.map(e=>`<div class="workspace-event"><span>${dateLabel(e.date,{month:'short',day:'numeric'})}</span><strong>${esc(e.title)}</strong><small>${formatTime(e.time)}</small></div>`).join('') : '<p>No upcoming events yet. Add your next appointment in Calendar.</p>'}</section></div>`;
   }
   const areaIdeas = {
     learning: [ ['20-minute language practice','Practice a language for 20 minutes',20,'daily'], ['Study a chapter','Study one chapter and write notes',45,'none'], ['Weekly revision','Review what I learned this week',30,'weekly'] ],
@@ -925,7 +925,6 @@
   }
   const onboardingScreen = $('#onboarding-screen');
   const workspaceSurface = $('#account-workspace');
-  const previewStatus = $('#workspace-startup');
   const onboardingMinutes = [10, 25, 45];
   const firstDaySuggestions = {
     learning: ['Review one topic and write three takeaways', 'Practise a language', 'Outline one assignment'],
@@ -939,7 +938,6 @@
     onboarding = { step: 1, areas: [], area: '', areaName: '', title: '', duration: 25, repeat: false, draftId: uid() };
     closeSettings();
     workspaceSurface.hidden = true;
-    previewStatus.hidden = true;
     onboardingScreen.hidden = false;
     renderOnboarding();
   }
@@ -947,7 +945,6 @@
   function finishOnboarding() {
     onboardingScreen.hidden = true;
     workspaceSurface.hidden = false;
-    previewStatus.hidden = false;
   }
 
   function onboardingArea(selected = onboarding.area) {
@@ -1642,6 +1639,14 @@
   }
   document.addEventListener('click', (event) => {
     const t = event.target.closest('button, a[data-template]'); if (!t) return;
+    if (t.id === 'account-sign-out' && account) {
+      t.disabled = true;
+      account.signOut().catch(() => {
+        t.disabled = false;
+        toast('Could not sign out. Try again.');
+      });
+      return;
+    }
     if (t.dataset.resource) { openResourceChoices(resourceCatalog.find(r => r.id === t.dataset.resource)); return; }
     if (t.dataset.topicChoice !== undefined) { const topic = state.resourceTopics?.[Number(t.dataset.topicChoice)]; if (topic) openTopicChoices(topic); return; }
     if (t.dataset.openSettings) { openSettings(); return; }

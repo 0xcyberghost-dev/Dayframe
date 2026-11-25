@@ -167,7 +167,7 @@
     plans: Array.isArray(loadJSON(PLANS_KEY, [])) ? loadJSON(PLANS_KEY, []) : [],
     priorities: Array.isArray(loadJSON(PRIORITIES_KEY, [])) ? loadJSON(PRIORITIES_KEY, []) : [],
     timetable: Array.isArray(loadJSON(TIMETABLE_KEY, [])) ? loadJSON(TIMETABLE_KEY, []).filter(p => p && typeof p.id === 'string' && typeof p.subject === 'string' && Array.isArray(p.weekdays) && p.weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && /^\d{2}:\d{2}$/.test(p.time || '') && Number(p.duration) >= 15 && Number(p.duration) <= 480) : [],
-    view: 'today', selectedDate: today(), calendarMonth: today().slice(0, 7), category: 'all', activeArea:Object.keys(categories)[0] || 'personal', search: '',
+    view: 'today', selectedDate: today(), calendarMonth: today().slice(0, 7), activeArea:Object.keys(categories)[0] || 'personal', search: '',
     focus: { duration: 25 * 60, remaining: 25 * 60, running: false, deadline: 0, linkedTaskId: '' }
   };
   // Temporary UI selection; never confused with completion or persisted.
@@ -201,7 +201,7 @@
   function isDone(task, date) { return task.repeat === 'daily' || task.repeat === 'weekly' ? (task.completedDates || []).includes(date) : !!task.completed; }
   function occurs(task, date) { return task.repeat === 'daily' ? task.dueDate <= date : task.repeat === 'weekly' ? task.dueDate <= date && parseDate(task.dueDate).getDay() === parseDate(date).getDay() : task.dueDate === date; }
   function dailyTasks(date, filtered = true) {
-    return state.tasks.filter(t => occurs(t, date) && (!filtered || state.category === 'all' || t.category === state.category) && (!filtered || !state.search || `${t.title} ${t.notes || ''} ${categories[t.category]?.name || ''}`.toLowerCase().includes(state.search.toLowerCase()))).sort((a, b) => {
+    return state.tasks.filter(t => occurs(t, date) && (!filtered || !state.search || `${t.title} ${t.notes || ''} ${categories[t.category]?.name || ''}`.toLowerCase().includes(state.search.toLowerCase()))).sort((a, b) => {
       if (!!a.time !== !!b.time) return a.time ? -1 : 1;
       if (a.time && b.time && a.time !== b.time) return a.time.localeCompare(b.time);
       return (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1);
@@ -556,7 +556,7 @@
     return `<div class="content-grid"><div class="main-column"><section class="welcome"><div class="eyebrow">YOUR DAILY COMMAND CENTER</div><div class="welcome-row"><div><h1>${selectedIsToday ? `${getGreeting()}${state.settings.name ? `, ${esc(state.settings.name)}` : ''} <span aria-hidden="true">✳</span>` : dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric' })}</h1></div><button class="date-jump" data-pick-date="1">${ico('calendar')} ${dateLabel(date, { month: 'short', day: 'numeric', year: 'numeric' })}</button></div><input id="date-picker-inline" class="date-input" type="date" value="${date}" aria-label="Jump to date" />${weekStrip()}</section>${quickCapturePanel()}
       <div class="stats-grid">${statCard('Tasks completed', `${p.done}<small> / ${p.total}</small>`, 'For the selected day', 'check-circle', 'lilac')}${statCard('Time planned', `${hours(planned)}`, 'Tasks and commitments', 'clock', 'peach')}${statCard('Focus logged', `${hours(focusMins)}`, 'Finished focus sessions', 'sparkles', 'mint')}</div>
       ${renderDailyCompass(date)}
-      <div class="section-heading"><div><h2>${selectedIsToday ? "Today's agenda" : 'Daily agenda'}</h2><span>${tasks.length} activities ${state.category !== 'all' ? `· ${esc(categories[state.category]?.name || "Area")}` : ''}${state.search ? ' · Search results' : ''}</span></div><div class="section-tools">${selectionAction()}<button class="outline-button" data-auto-plan="1" title="Preview times for one-time unscheduled tasks">${ico('sparkles')} Auto-arrange</button>${lastArrangeUndo ? `<button class="outline-button" data-undo-arrange="1">Undo arrangement</button>` : ''}<button class="subtle-button" data-add="1">+ Add task</button></div></div>${selectionToolbar()}${taskList(tasks, date, 'No tasks for this day yet.', true)}
+      <div class="section-heading"><div><h2>${selectedIsToday ? "Today's agenda" : 'Daily agenda'}</h2><span>${tasks.length} activities ${state.search ? ' · Search results' : ''}</span></div><div class="section-tools">${selectionAction()}<button class="outline-button" data-auto-plan="1" title="Preview times for one-time unscheduled tasks">${ico('sparkles')} Auto-arrange</button>${lastArrangeUndo ? `<button class="outline-button" data-undo-arrange="1">Undo arrangement</button>` : ''}<button class="subtle-button" data-add="1">+ Add task</button></div></div>${selectionToolbar()}${taskList(tasks, date, 'No tasks for this day yet.', true)}
       ${dailyTimetable(date)}<div class="section-heading"><h2>Calendar events</h2><div class="section-tools"><button class="subtle-button" data-view="calendar">View calendar</button><button class="outline-button" data-add-event="1">${ico('plus')} Event</button></div></div>${eventsOn(date).length ? `<div class="card event-list">${eventsOn(date).map(eventRow).join('')}</div>` : `<div class="empty-event"><span>${ico('calendar')} No events on this date</span><button data-add-event="1">+ Add an event</button></div>`}
     </div>${rightRail(date, all)}</div>`;
   }
@@ -708,7 +708,6 @@
   function renderAll() {
     const search = state.search.toLowerCase();
     const tasks = state.tasks.filter(task =>
-      (state.category === 'all' || task.category === state.category) &&
       `${task.title} ${task.notes || ''} ${categories[task.category]?.name || ''}`.toLowerCase().includes(search)
     );
     const events = state.events.filter(event =>
@@ -716,7 +715,6 @@
     ).sort((a, b) => a.time.localeCompare(b.time));
     const eventGroups = renderDateGroups(events, event => event.date,
       rows => `<div class="event-list">${rows.map(eventRow).join('')}</div>`, 'No events scheduled.');
-    const filters = [['all','All areas'], ...Object.entries(categories).map(([id, category]) => [id, category.name])];
     return `<div class="list-page"><section class="page-intro"><h1>Tasks &amp; events</h1>
       <nav class="listing-jump" aria-label="Jump to a list">
         <a class="outline-button" href="#listing-tasks">Tasks</a>
@@ -726,11 +724,8 @@
         <h2 id="listing-tasks">Tasks <small>${tasks.length}</small></h2>
         <button class="primary-button" data-add="1">${ico('plus')} Add task</button>
       </div>
-      <div class="filter-tabs" aria-label="Filter tasks by area">${filters.map(([id, label]) =>
-        `<button class="filter-tab ${state.category === id ? 'selected' : ''}" data-filter="${esc(id)}" aria-pressed="${state.category === id}">${esc(label)}</button>`
-      ).join('')}</div>
       <div class="task-manage-row">${selectionAction()}</div>${selectionToolbar()}
-      ${tasks.length || (!search && state.category === 'all') ? renderTaskDateGroups(tasks) : '<p class="compact-info">No tasks match these filters.</p>'}</section>
+      ${tasks.length || !search ? renderTaskDateGroups(tasks) : '<p class="compact-info">No tasks match your search.</p>'}</section>
       <section class="listing-section" aria-labelledby="listing-events"><div class="page-header-row">
         <h2 id="listing-events">Events <small>${events.length}</small></h2>
         <button class="outline-button" data-add-event="1">${ico('plus')} Add event</button>
@@ -921,9 +916,8 @@
     const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'Tasks & events', timetable: 'Weekly schedule', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', area:categories[state.activeArea]?.name || 'My area' };
     $('#view-content').innerHTML = recoveryBanner() + ({ today: renderToday, calendar: renderCalendar, upcoming: renderUpcoming, all: renderAll, timetable: renderTimetable, focus: renderFocus, resources: renderResources, workspace: renderWorkspace, area:renderAreaDashboard }[state.view] || renderToday)();
     $('#breadcrumb-current').textContent = titles[state.view];
-    // Keep a quick-create action on My Day and All Tasks. Context-specific
-    // pages have their own purpose-driven primary controls (Add period, etc.).
-    $('#add-task-top').style.display = ['today','all'].includes(state.view) ? '' : 'none';
+    // Other views have their own in-page actions.
+    $('#add-task-top').style.display = state.view === 'today' ? '' : 'none';
     document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === state.view));
     $('#spaces-nav').innerHTML = Object.entries(categories).map(([id, c]) => `<div class="space-item"><button data-category="${esc(id)}" class="${state.view==='area'&&state.activeArea===id?'selected':''}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span></button><button class="space-edit" data-edit-area="${esc(id)}" aria-label="Customize ${esc(c.name)}" title="Customize area">${ico('edit')}</button></div>`).join('');
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time';
@@ -1231,7 +1225,7 @@
       .filter(([key]) => !categories[key]).map(([, area]) => `<option value="${esc(area.name)}"></option>`).join('');
     form.elements.id.value = t?.id || '';
     form.elements.title.value = t?.title || preset?.title || '';
-    const requestedArea = t?.category ?? preset?.category ?? (state.view === 'area' ? state.activeArea : state.category);
+    const requestedArea = t?.category ?? preset?.category ?? (state.view === 'area' ? state.activeArea : '');
     form.elements.category.value = categories[requestedArea] ? requestedArea : '';
     updateTaskAreaField();
     form.elements.priority.value = t?.priority || preset?.priority || 'medium';
@@ -1396,7 +1390,7 @@
       if(Object.hasOwn(defaultAreas,id))hiddenAreas.add(id);
       delete categories[id];
       state.activeArea=categories[destination]?destination:Object.keys(categories)[0];
-      state.category='all';state.view='workspace';clearTaskSelection();
+      state.view='workspace';clearTaskSelection();
       save();closeArea();render();toast(`${area.name} deleted. ${count?`${count} task${count===1?'':'s'} moved.`:''}`);
     });
     $('#area-move-wrap').hidden=!count;
@@ -1558,7 +1552,7 @@
   }
   function setView(view) {
     clearTaskSelection();
-    state.view = view; if (view !== 'all') state.category = 'all';
+    state.view = view;
     closeMobile(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function closeMobile() { $('#sidebar').classList.remove('open'); $('#mobile-overlay').hidden = true; }
@@ -1639,7 +1633,7 @@
           state.tasks=data.tasks;state.events=data.events;state.timetable=data.timetable;
           state.settings=data.settings;state.focusLog=data.focusLog;state.plans=data.plans;state.priorities=data.priorities;
           lastPlanUndo=null;
-          state.activeArea=Object.keys(categories)[0];state.category='all';clearTaskSelection();
+          state.activeArea=Object.keys(categories)[0];clearTaskSelection();
           if (!save()) return;
           closeSettings();render();toast('Your backup was imported.');
         });
@@ -1796,8 +1790,7 @@
     if (t.dataset.calendarPlan) { compassOpen=true;setView('today');return; }
     if (t.dataset.calendarMode) { calendarMode=t.dataset.calendarMode === 'upcoming' ? 'upcoming' : 'month';render();return; }
     if (t.dataset.view) { setView(t.dataset.view); return; }
-    if (t.dataset.category) { if(!categories[t.dataset.category])return;clearTaskSelection();state.activeArea=t.dataset.category;state.category='all';state.view='area';closeMobile();render();return; }
-    if (t.dataset.filter) { clearTaskSelection(); state.category = t.dataset.filter; render(); return; }
+    if (t.dataset.category) { if(!categories[t.dataset.category])return;clearTaskSelection();state.activeArea=t.dataset.category;state.view='area';closeMobile();render();return; }
     if (t.dataset.dateSelect) { clearTaskSelection(); state.selectedDate = t.dataset.dateSelect; render(); return; }
     if (t.dataset.calendarDate) { state.selectedDate = t.dataset.calendarDate; state.calendarMonth = t.dataset.calendarDate.slice(0,7); render(); return; }
     if (t.dataset.monthShift) { const d = parseDate(`${state.calendarMonth}-01`); d.setMonth(d.getMonth()+Number(t.dataset.monthShift)); state.calendarMonth = fmtDate(d).slice(0,7); render(); return; }
@@ -2055,7 +2048,7 @@
     const key=categories[id]?id:`area-${Math.random().toString(36).slice(2,10)}`;
     const existing=!!categories[id];
     categories[key]={name:name.slice(0,32),short:name.slice(0,32),color:f.color.value,goal:f.goal.value.trim().slice(0,240)};
-    state.activeArea=key;state.category='all';state.view='area';clearTaskSelection();
+    state.activeArea=key;state.view='area';clearTaskSelection();
     save();closeArea();render();toast(existing?'Area updated.':`${name} area created.`);
   });
   $('#delete-area').addEventListener('click',()=>requestDeleteArea($('#area-form').elements.id.value));

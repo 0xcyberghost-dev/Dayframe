@@ -371,7 +371,6 @@
 .listing-section + .listing-section{margin-top:2rem;padding-top:1.5rem;border-top:1px solid var(--line)}
 .listing-section h2{margin:0;font-size:18px}
 .listing-section h2 small{font-size:12px;color:#687287;margin-left:4px}
-.listing-section .filter-tabs{margin:12px 0}
 .listing-jump{display:flex;gap:8px;margin-top:12px}
 .listing-section h2{scroll-margin-top:16px}
 .listing-date-group{margin-top:1rem;overflow:hidden}

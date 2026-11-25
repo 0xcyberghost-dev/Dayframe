@@ -924,7 +924,7 @@
     // Keep a quick-create action on My Day and All Tasks. Context-specific
     // pages have their own purpose-driven primary controls (Add period, etc.).
     $('#add-task-top').style.display = ['today','all'].includes(state.view) ? '' : 'none';
-    document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === state.view || (state.view === 'timetable' && el.closest('.nav') && el.dataset.view === 'calendar')));
+    document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === state.view));
     $('#spaces-nav').innerHTML = Object.entries(categories).map(([id, c]) => `<div class="space-item"><button data-category="${esc(id)}" class="${state.view==='area'&&state.activeArea===id?'selected':''}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span></button><button class="space-edit" data-edit-area="${esc(id)}" aria-label="Customize ${esc(c.name)}" title="Customize area">${ico('edit')}</button></div>`).join('');
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time';
     $('#timezone-badge').textContent = tz.split('/').pop().replaceAll('_', ' ') + ' time';

@@ -8,6 +8,27 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/betaMembers/$(uid)).data.enabled == true;
     }
 
+    function matchesFounderIdentity() {
+      let owner = get(/databases/$(database)/documents/founderAccess/owner);
+      return owner.data.uid == request.auth.uid
+        && owner.data.email == request.auth.token.email;
+    }
+
+    function isFounder() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && matchesFounderIdentity();
+    }
+
+    match /founderAccess/{document} {
+      allow read, write: if false;
+    }
+
+    match /founderOverview/summary {
+      allow get: if isFounder();
+    }
+
     function validId(value) {
       return value is string && value.matches('^[A-Za-z0-9_-]{1,80}$');
     }

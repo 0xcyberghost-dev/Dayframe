@@ -38,7 +38,7 @@ for (const toggle of document.querySelectorAll('[data-show-password]')) {
   });
 }
 const creating = entry.dataset.accountMode === 'signup';
-const founder = !hosted && new URLSearchParams(location.search).get('next') === 'admin';
+const founder = new URLSearchParams(location.search).get('next') === 'admin';
 
 function showUser(user, message = '') {
   if (user?.emailVerified) {

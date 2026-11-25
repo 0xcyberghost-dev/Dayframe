@@ -98,3 +98,38 @@ test('an unverified account with an existing invite cannot access its workspace'
   await assertFails(getDoc(doc(db, 'users/alice')));
   await assertFails(setDoc(doc(db, 'users/alice'), { onboardingComplete: true }));
 });
+
+test('only the configured verified Google identity can read the hosted founder summary', async () => {
+  const control = 'founderAccess/owner';
+  const overview = 'founderOverview/summary';
+  const profile = { uid: 'founder-uid', email: 'owner@example.test' };
+  const membership = { enabled: true };
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, control), profile);
+    await setDoc(doc(db, overview), { approvedAccounts: 1 });
+    await setDoc(doc(db, 'betaMembers/ordinary'), membership);
+  });
+  const google = { email: profile.email, email_verified: true, firebase: { sign_in_provider: 'google.com' } };
+  const owner = env.authenticatedContext(profile.uid, google).firestore();
+
+  assert.equal((await assertSucceeds(getDoc(doc(owner, overview)))).data().approvedAccounts, 1);
+  await assertFails(getDoc(doc(owner, control)));
+  await assertFails(getDocs(collection(owner, 'founderOverview')));
+  await assertFails(setDoc(doc(owner, control), profile));
+  await assertFails(setDoc(doc(owner, overview), { approvedAccounts: 100 }));
+
+  const others = [
+    env.unauthenticatedContext().firestore(),
+    env.authenticatedContext('ordinary', google).firestore(),
+    env.authenticatedContext(profile.uid, { ...google, email: 'another@example.test' }).firestore(),
+    env.authenticatedContext(profile.uid, { ...google, email_verified: false }).firestore(),
+    env.authenticatedContext(profile.uid, { ...google, firebase: { sign_in_provider: 'password' } }).firestore()
+  ];
+  for (const other of others) await assertFails(getDoc(doc(other, overview)));
+  await assertFails(setDoc(doc(others[1], control), { ...profile, uid: 'ordinary' }));
+
+  await env.withSecurityRulesDisabled(context =>
+    setDoc(doc(context.firestore(), control), { ...profile, uid: 'new-founder-uid' }));
+  await assertFails(getDoc(doc(owner, overview)));
+});

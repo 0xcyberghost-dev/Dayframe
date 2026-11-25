@@ -48,10 +48,19 @@ The Hosting build uses the public Firebase Web SDK directly. The local emulator 
 3. Create or confirm the Firestore database. In its Rules tab, compare the active rules to `firestore.rules` in this directory. For a new database, or after reviewing any existing rules, use `npm run deploy:rules` to activate the verified-email and invite restrictions. This command replaces the active Firestore rules.
 4. Run `npm run hosting:login` to authorize the Firebase CLI and then `npm run deploy:hosting`. Open the Hosting URL printed by Firebase. This command deploys Hosting files only.
 
-Visitors can view the landing page and create accounts. A verified account enters the workspace only when a project administrator adds the document `betaMembers/<Authentication UID>` with the Boolean field `enabled: true`. The user can select **Try again** after approval. Test sign-up, the real verification email, the invite screen, and saving a first priority before sharing the URL more widely. The first priority syncs to Firestore. Other planner changes remain session-only. The founder preview and its local admin endpoints are excluded from the public build.
+Visitors can view the landing page and create accounts. A verified account enters the workspace only when a project administrator adds the document `betaMembers/<Authentication UID>` with the Boolean field `enabled: true`. The user can select **Try again** after approval. Test sign-up, the real verification email, the invite screen, and saving a first priority before sharing the URL more widely. The first priority syncs to Firestore. Other planner changes remain session-only. The local sample dashboard stays in the emulator. The hosted founder dashboard is available at `/admin` and reads a Firestore document protected by the founder rule.
 
 ### Google sign-in on the Firebase URL
 
 **Continue with Google** appears on the deployed Firebase Hosting domains. It redirects in the same tab and comes back to Dayframe, which avoids popup blockers. In Firebase Authentication, enable the Google provider and confirm the exact deployed host is an authorized domain. In the Google OAuth client configured for Firebase, confirm the redirect URI matches the host, for example `https://dayframe-dev.web.app/__/auth/handler`. Dayframe uses that same host for Firebase auth helpers. See [Firebase redirect guidance](https://firebase.google.com/docs/auth/web/redirect-best-practices).
 
 A Google sign-in still uses the beta membership check. If Firebase reports that an email already belongs to an account with another sign-in method, Dayframe directs the user to their existing email and password. The local emulator preview continues to use email and password.
+
+### Enable the hosted founder dashboard for one account
+
+1. In Firebase Authentication → Users, find your Google account. Copy the UID and email shown for that account.
+2. In Firestore → Data, create the document `founderAccess/owner`. Add two **String** fields: `uid` with your exact Authentication UID, and `email` with the same Gmail address shown in Authentication. This single document controls founder access. It can only be managed by a trusted administrator using Firebase Console or equivalent administrative credentials.
+3. Verify the checked-in rules against your active Firestore rules before publishing. Run `npm run deploy:rules` and `npm run deploy:hosting` from this directory to publish the founder check and page.
+4. Open `https://dayframe-dev.web.app/admin` and choose **Continue with Google** with the same account. A different UID, a different email, or signing in with a password is denied. The founder check is separate from the beta invite to My Day.
+
+The dashboard reads aggregate metrics from `founderOverview/summary` when a trusted process supplies them. Workspace users cannot read or write this document, and clients cannot change the owner assignment.

@@ -33,8 +33,7 @@ function firebaseWebConfig() {
 }
 
 function bundle(outdir, firebaseConfig) {
-  const entryPoints = ['client/account.js', 'client/workspace.js'];
-  if (!firebaseConfig) entryPoints.push('client/founder.js');
+  const entryPoints = ['client/account.js', 'client/workspace.js', 'client/founder.js'];
   buildSync({
     entryPoints,
     bundle: true,
@@ -56,6 +55,8 @@ function buildForHosting() {
   const staging = mkdtempSync(join(__dirname, '.firebase-hosting-'));
   try {
     for (const file of files) copyFileSync(join(__dirname, 'dist', file), join(staging, file));
+    copyFileSync(join(__dirname, 'dist', 'admin.html'), join(staging, 'admin.html'));
+    copyFileSync(join(__dirname, 'admin.css'), join(staging, 'admin.css'));
     bundle(join(staging, 'generated'), config);
     rmSync(hostingOutput, { recursive: true, force: true });
     renameSync(staging, hostingOutput);

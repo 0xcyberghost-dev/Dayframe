@@ -1,5 +1,5 @@
-import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
-import { auth, startAuth, hosted } from './firebase-client.js';
+import { GoogleAuthProvider, getRedirectResult, signInWithRedirect, createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
+import { auth, startAuth, hosted, googleSignInAvailable } from './firebase-client.js';
 import passwordPolicy from './password-policy.cjs';
 
 const entry = document.querySelector('[data-account-mode]');
@@ -9,6 +9,11 @@ const verifyActions = document.querySelector('#verify-actions');
 const heading = document.querySelector('#account-title');
 const originalHeading = heading.textContent;
 const accountSwitch = document.querySelector('#account-switch');
+const googleSection = document.querySelector('#google-sign-in');
+const googleButton = document.querySelector('#continue-with-google');
+const googleLabel = googleButton.querySelector('span');
+const googleRedirectKey = 'dayframe.google-redirect';
+let waitingForAccount = false;
 const passwordField = form.elements.password;
 const confirmField = form.elements.confirmPassword;
 const confirmError = document.querySelector('#confirm-error');
@@ -44,6 +49,7 @@ function showUser(user, message = '') {
   const changed = heading.textContent !== nextHeading;
   heading.textContent = nextHeading;
   form.hidden = Boolean(user);
+  googleSection.hidden = Boolean(user) || !googleSignInAvailable;
   verifyActions.hidden = !user;
   accountSwitch.hidden = Boolean(user);
   document.querySelector('#verification-address').textContent = user?.email ?? '';
@@ -55,7 +61,8 @@ function showUser(user, message = '') {
 function busy(button, action, failure) {
   return async event => {
     event.preventDefault();
-    if (button.disabled) return;
+    if (button.disabled || waitingForAccount) return;
+    waitingForAccount = true;
     button.disabled = true;
     try { await action(); }
     catch (error) {
@@ -63,7 +70,7 @@ function busy(button, action, failure) {
         ? 'Too many attempts. Wait a minute and try again.'
         : failure;
     }
-    finally { button.disabled = false; }
+    finally { waitingForAccount = false; button.disabled = false; }
   };
 }
 
@@ -137,5 +144,49 @@ leave.addEventListener('click', busy(leave, async () => {
   showUser(null);
 }, 'Could not sign out. Try again.'));
 
-try { showUser(await startAuth()); }
-catch { status.textContent = 'Could not connect to Dayframe. Reload the page and try again.'; }
+function googleError(error) {
+  switch (error.code) {
+    case 'auth/account-exists-with-different-credential':
+      return 'This email already has a Dayframe account. Use your existing email and password below.';
+    case 'auth/unauthorized-domain':
+      return 'Google sign-in is unavailable on this address. You can still use email and password.';
+    case 'auth/operation-not-allowed':
+      return 'Google sign-in is unavailable right now. You can still use email and password.';
+    default:
+      return 'Could not complete Google sign-in. Try again or use email and password.';
+  }
+}
+
+googleButton.addEventListener('click', busy(googleButton, async () => {
+  if (!googleSignInAvailable) return;
+  googleLabel.textContent = 'Opening Google…';
+  status.textContent = '';
+  try {
+    sessionStorage.setItem(googleRedirectKey, '1');
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await signInWithRedirect(auth, provider);
+  } catch (error) {
+    sessionStorage.removeItem(googleRedirectKey);
+    status.textContent = googleError(error);
+  } finally {
+    googleLabel.textContent = 'Continue with Google';
+  }
+}, 'Could not open Google sign-in. Try again or use email and password.'));
+
+try {
+  const user = await startAuth();
+  if (googleSignInAvailable && sessionStorage.getItem(googleRedirectKey) === '1') {
+    sessionStorage.removeItem(googleRedirectKey);
+    try {
+      const result = await getRedirectResult(auth);
+      showUser(result?.user ?? auth.currentUser, result || auth.currentUser ? '' : 'Google sign-in was interrupted. Try again.');
+    } catch (error) {
+      showUser(auth.currentUser, googleError(error));
+    }
+  } else {
+    showUser(user);
+  }
+} catch {
+  status.textContent = 'Could not connect to Dayframe. Reload the page and try again.';
+}

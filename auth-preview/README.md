@@ -44,8 +44,14 @@ The local app server throttles browser calls to sign-in, signup, and recovery en
 The Hosting build uses the public Firebase Web SDK directly. The local emulator command stays `npm run preview`. Run these commands from `Dayframe\auth-preview`.
 
 1. Keep the `firebase.web.local.json` file already saved on your PC. It contains the web configuration from Firebase Project Settings, including `apiKey`, `authDomain`, `appId`, and `projectId`. This file is gitignored, and only web configuration is embedded in the generated browser bundle.
-2. In the `dayframe-dev` Firebase Console, enable Email/Password sign-in and configure the Auth password policy in **Require** mode with the form's 12–128 character, uppercase letter, number, and symbol requirements. Review email enumeration protection and the default authorized Hosting domain.
+2. In the `dayframe-dev` Firebase Console, enable Google and Email/Password sign-in and configure the Auth password policy in **Require** mode with the form's 12–128 character, uppercase letter, number, and symbol requirements. Review email enumeration protection and the default authorized Hosting domain.
 3. Create or confirm the Firestore database. In its Rules tab, compare the active rules to `firestore.rules` in this directory. For a new database, or after reviewing any existing rules, use `npm run deploy:rules` to activate the verified-email and invite restrictions. This command replaces the active Firestore rules.
 4. Run `npm run hosting:login` to authorize the Firebase CLI and then `npm run deploy:hosting`. Open the Hosting URL printed by Firebase. This command deploys Hosting files only.
 
 Visitors can view the landing page and create accounts. A verified account enters the workspace only when a project administrator adds the document `betaMembers/<Authentication UID>` with the Boolean field `enabled: true`. The user can select **Try again** after approval. Test sign-up, the real verification email, the invite screen, and saving a first priority before sharing the URL more widely. The first priority syncs to Firestore. Other planner changes remain session-only. The founder preview and its local admin endpoints are excluded from the public build.
+
+### Google sign-in on the Firebase URL
+
+**Continue with Google** appears on the deployed Firebase Hosting domains. It redirects in the same tab and comes back to Dayframe, which avoids popup blockers. In Firebase Authentication, enable the Google provider and confirm the exact deployed host is an authorized domain. In the Google OAuth client configured for Firebase, confirm the redirect URI matches the host, for example `https://dayframe-dev.web.app/__/auth/handler`. Dayframe uses that same host for Firebase auth helpers. See [Firebase redirect guidance](https://firebase.google.com/docs/auth/web/redirect-best-practices).
+
+A Google sign-in still uses the beta membership check. If Firebase reports that an email already belongs to an account with another sign-in method, Dayframe directs the user to their existing email and password. The local emulator preview continues to use email and password.

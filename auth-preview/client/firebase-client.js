@@ -4,7 +4,14 @@ import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 
 const hostedConfig = __DAYFRAME_HOSTED_CONFIG__;
 export const hosted = hostedConfig !== null;
-const app = initializeApp(hostedConfig ?? { projectId: 'demo-dayframe-dev', apiKey: 'demo-dayframe-key' });
+const firebaseHostingDomains = hosted
+  ? [`${hostedConfig.projectId}.web.app`, hostedConfig.authDomain]
+  : [];
+export const googleSignInAvailable = location.protocol === 'https:' &&
+  firebaseHostingDomains.includes(location.hostname);
+const app = initializeApp(googleSignInAvailable
+  ? { ...hostedConfig, authDomain: location.hostname }
+  : hostedConfig ?? { projectId: 'demo-dayframe-dev', apiKey: 'demo-dayframe-key' });
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 if (!hosted) {

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f6f7f8" />
   <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
   <title>Dayframe — My Day</title>
-  <link rel="stylesheet" href="./styles.css?v=2.4.5" />
+  <link rel="stylesheet" href="./styles.css?v=2.4.6" />
 </head>
 <body>
   <div id="workspace-startup" class="workspace-startup workspace-opening">
@@ -82,7 +82,7 @@
       <div class="modal-head"><div><div class="eyebrow">YOUR WORKSPACE</div><h2 id="modal-title">Create a task</h2></div><button class="icon-button" id="close-modal" aria-label="Close dialog"><svg><use href="#i-close"/></svg></button></div>
       <form id="task-form" class="task-form">
         <input type="hidden" name="id" />
-        <label>What needs to get done?<input name="title" placeholder="e.g. Finish the SQL injection lab" maxlength="120" required autofocus /></label>
+        <label>What needs to get done?<input name="title" placeholder="e.g. Pick up groceries" maxlength="120" required autofocus /></label>
         <div class="form-grid"><label>Area<select name="category" id="task-category"></select></label><label>Importance<select name="priority"><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select></label></div>
         <label id="task-new-area" hidden>New area name<input name="newArea" maxlength="32" list="task-area-suggestions" disabled></label>
         <datalist id="task-area-suggestions"></datalist>

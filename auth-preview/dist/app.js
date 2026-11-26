@@ -495,10 +495,10 @@
       : selectedTasks.length ? 'Your selected priorities are complete. Other unfinished activities can stay in your agenda.' : '';
     const direction = compassDirectionVisible && directionText ? `<div class="compass-direction"><div><small>DAILY DIRECTION · OPTIONAL</small>
       <p>${esc(directionText)}</p></div><button class="linkbtn" data-compass-hide="yes">Hide</button></div>` : '';
-    const availabilityInfo=`<div class="compass-availability"><strong>Suggested around your commitments</strong>
-      <p>Using your usual availability (${formatTime(state.settings.availableFrom || '09:00')}–${formatTime(state.settings.availableUntil || '18:00')}).
-      Suggested times fit around your existing schedule. Save the plan to keep them.</p>
-      <button class="outline-button" data-compass-settings="1">Change my usual hours</button></div>`;
+    const availabilityInfo = `<div class="availability-summary compass-availability">
+      <strong>Available hours</strong><span>${availableHoursLabel(state.settings.availableFrom, state.settings.availableUntil)}</span>
+      <button type="button" class="availability-edit" data-compass-settings="1" aria-label="Edit available hours">Edit</button>
+    </div>`;
     const candidateCards = candidates.length ? `<fieldset class="compass-choices"><legend>Unfinished tasks for this day</legend><p class="compass-muted">Choose up to three to add to your priorities.</p>
       ${candidates.map(t=>`<label class="compass-choice"><input type="checkbox" data-compass-choice="${esc(t.id)}" ${compassChosen.has(t.id)?'checked':''}>
       <span><strong>${esc(t.title)}</strong><small>${Number.isInteger(Number(t.duration))&&Number(t.duration)>0?`${Number(t.duration)} minutes`:'Duration not confirmed'} · ${t.time?'Scheduled '+formatTime(t.time):'Flexible'} · ${esc(categories[t.category]?.name || 'Personal')} · ${esc(t.priority||'medium')} priority</small></span></label>`).join('')}
@@ -1112,7 +1112,6 @@
     }
     state.settings.onboardingComplete = true;
     if (!save()) return onboardingError('Your plan couldn’t be saved. Check browser storage and try again.');
-    if (account) $('#open-onboarding').hidden = true;
     compassDate = '';
     finishOnboarding();
     state.selectedDate = date;
@@ -1131,12 +1130,10 @@
       state.settings.onboardingComplete = true;
       if (!save()) return onboardingError('Could not open My Day. Try again.');
     }
-    if (account) $('#open-onboarding').hidden = true;
     finishOnboarding();
     $('#view-content').focus();
   }
 
-  $('#open-onboarding').addEventListener('click', openOnboarding);
   onboardingScreen.addEventListener('change', event => {
     if (event.target.name === 'duration') {
       $('#starter-time-hint').textContent = starterTimeHint(Number(event.target.value));
@@ -1225,9 +1222,18 @@
       ${existing}
       <blockquote>${esc(item.source)}</blockquote>
       <div class="email-suggestion-actions">
-        ${!change || matches.length ? `<button type="submit" class="primary-button">${item.kind === 'cancel' ? 'Remove this event' : 'Review and save'}</button>` : ''}
+        ${!change || matches.length ? `<button type="submit" class="primary-button">${item.kind === 'cancel' ? 'Remove this event' : 'Review details'}</button>` : ''}
         <button type="button" class="quiet-button" data-email-dismiss="${esc(item.key)}">Dismiss</button>
       </div></form>`;
+  }
+
+  function loadEmailSample(id) {
+    const before = emailInbox.pendingCount();
+    const result = emailInbox.receive(id, today());
+    if (result === 'duplicate') return 'This sample is already in your review history.';
+    render();
+    const count = emailInbox.pendingCount() - before;
+    return count ? `${count} suggestion${count === 1 ? '' : 's'} found.` : 'Sample received.';
   }
 
   function openEmailReview(status = '') {
@@ -1268,15 +1274,16 @@
     $('#email-pilot-setup').addEventListener('click', () => {
       closeSettings();
       closeMobile();
-      openEmailReview();
+      const status = emailInbox.messages().length ? '' : loadEmailSample('presentation');
+      openEmailReview(status);
     });
     $('#close-email-review').addEventListener('click', closeEmailReview);
     emailReview.addEventListener('cancel', event => { event.preventDefault(); closeEmailReview(); });
     $('#email-sample-form').addEventListener('submit', event => {
       event.preventDefault();
-      const result = emailInbox.receive(event.currentTarget.elements.sample.value, today());
-      render();
-      renderEmailReview(result === 'duplicate' ? 'This sample was already received. No duplicates were added.' : 'Sample received.');
+      const status = loadEmailSample(event.currentTarget.elements.sample.value);
+      $('#email-sample-choices').open = false;
+      openEmailReview(status);
     });
     emailReview.addEventListener('click', event => {
       const dismiss = event.target.closest('[data-email-dismiss]');
@@ -1420,14 +1427,25 @@
   }
   $('#task-category').addEventListener('change', updateTaskAreaField);
   $('#task-form').elements.dueDate.addEventListener('change', updateTaskPriorityChoice);
-  function openSettings() {
-    if (account) $('#planner-storage-note').textContent = 'Your onboarding areas and first task sync to your account. Other planner changes last for this page session. Export a backup to keep a copy.';
-    $('#settings-form').elements.name.value = state.settings.name;
-    setClockField($('#settings-form').elements.availableFrom, state.settings.availableFrom || '09:00');
-    setClockField($('#settings-form').elements.availableUntil, state.settings.availableUntil || '18:00');
-    $('#settings-timezone').textContent = `${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Browser local time'} · Automatically detected`;
-    $('#reminder-status').textContent = typeof Notification === 'undefined' ? 'Notifications are not supported by this browser.' : `Current permission: ${Notification.permission}`;
+  function availableHoursLabel(from = '09:00', until = '18:00') {
+    return `${formatTime(from)}–${formatTime(until)}`;
+  }
+  function updateAvailableHoursLabel() {
+    const form = $('#settings-form');
+    $('#available-hours-range').textContent = availableHoursLabel(form.elements.availableFrom.value, form.elements.availableUntil.value);
+  }
+  function openSettings(editHours = false) {
+    closeMobile();
+    const form = $('#settings-form');
+    form.elements.name.value = state.settings.name;
+    setClockField(form.elements.availableFrom, state.settings.availableFrom || '09:00');
+    setClockField(form.elements.availableUntil, state.settings.availableUntil || '18:00');
+    updateAvailableHoursLabel();
+    $('#available-hours-editor').open = editHours === true;
+    $('#settings-timezone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Browser local time';
+    updateReminderSwitch();
     $('#settings-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+    if (editHours === true) $('#available-from-hour').focus();
   }
   function closeSettings() { $('#settings-backdrop').hidden = true; document.body.style.overflow = ''; }
   function toggleTask(id, date) {
@@ -1765,9 +1783,48 @@
     $('#timer-ring').style.setProperty('--ring', `${progress}%`);
     document.title = state.focus.running ? `${label} · Dayframe focus` : 'Dayframe — Your daily command center';
   }
+  const reminderPreferenceKey = account?.reminderPreferenceKey || 'dayframe.browserReminders.local';
+  let reminderPreference;
+  try { reminderPreference = localStorage.getItem(reminderPreferenceKey); } catch { reminderPreference = null; }
+
+  function remindersEnabled() {
+    return typeof Notification !== 'undefined' && Notification.permission === 'granted' && reminderPreference !== 'off';
+  }
+
+  function updateReminderSwitch(message) {
+    const permission = typeof Notification === 'undefined' ? 'unavailable' : Notification.permission;
+    const enabled = remindersEnabled();
+    const toggle = $('#enable-reminders');
+    toggle.setAttribute('aria-checked', String(enabled));
+    toggle.disabled = permission === 'unavailable' || permission === 'denied';
+    $('#reminder-switch-text').textContent = enabled ? 'On' : 'Off';
+    $('#reminder-status').textContent = message || ({
+      denied: 'Blocked in browser.',
+      unavailable: 'Unavailable in this browser.'
+    }[permission] || 'While Dayframe is open.');
+  }
+
+  async function toggleBrowserReminders() {
+    const toggle = $('#enable-reminders');
+    let message;
+    toggle.disabled = true;
+    try {
+      const enable = !remindersEnabled();
+      if (enable && Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') return;
+      reminderPreference = enable ? 'on' : 'off';
+      try { localStorage.setItem(reminderPreferenceKey, reminderPreference); }
+      catch { message = 'Applies to this page session.'; }
+      if (enable) checkReminders();
+    } catch {
+      message = 'Could not change browser reminders.';
+    } finally {
+      updateReminderSwitch(message);
+    }
+  }
+
   const seenReminders = new Set();
   function checkReminders() {
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    if (!remindersEnabled()) return;
     const now = Date.now(), day = today(), tomorrow = addDays(day, 1);
     const possible = [
       ...dailyTasks(day, false).filter(t => t.time && Number(t.reminder) >= 0 && !isDone(t, day)).map(t => ({...t, date:day, key:`task-${t.id}-${day}`})),
@@ -1780,34 +1837,6 @@
       seenReminders.add(item.key);
       try { new Notification('Dayframe reminder', { body: item.title, tag: item.key }); } catch { toast(`Reminder: ${item.title}`); }
     }
-  }
-  function exportData() {
-    if (!window.confirm('Your backup contains personal tasks, schedules and notes as readable JSON. Keep the downloaded file private. Continue?')) return;
-    const payload = JSON.stringify({ format: 'dayframe-backup', version: 5, exportedAt: new Date().toISOString(), settings: state.settings, areas: categories, hiddenAreas:[...hiddenAreas], tasks: state.tasks, events: state.events, timetable: state.timetable, focusLog: state.focusLog, plans: state.plans, priorities: state.priorities }, null, 2);
-    const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' })); link.download = `dayframe-backup-${today()}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); toast('Backup downloaded.');
-  }
-  async function importData(file) {
-    if (!file) return;
-    try {
-      if (file.size > 5_000_000) throw Error('The backup file is too large.');
-      const parsed=JSON.parse(await file.text());
-      const data=DayframeDataSafety.normalizeImport(parsed);
-      if (safeStore.issues.length) throw Error('Resolve the damaged browser data first. Download a raw recovery backup.');
-      requestConfirmation('Replace your planner data?',
-        `This import contains ${data.tasks.length} tasks, ${data.events.length} events and ${data.timetable.length} timetable periods. It will replace current planner data in this browser. Export a backup before accepting; a failed storage operation will be rolled back.`,
-        'Import backup', () => {
-          for (const key of Object.keys(categories)) delete categories[key];
-          Object.assign(categories,data.areas);
-          hiddenAreas.clear();for(const id of data.hiddenAreas)hiddenAreas.add(id);
-          state.tasks=data.tasks;state.events=data.events;state.timetable=data.timetable;
-          state.settings=data.settings;state.focusLog=data.focusLog;state.plans=data.plans;state.priorities=data.priorities;
-          lastPlanUndo=null;
-          state.activeArea=Object.keys(categories)[0];clearTaskSelection();
-          if (!save()) return;
-          closeSettings();render();toast('Your backup was imported.');
-        });
-    } catch(error) { toast(error.message || 'Could not read the backup.'); }
-    $('#import-file').value='';
   }
   document.addEventListener('click', (event) => {
     const t = event.target.closest('button, a[data-template]'); if (!t) return;
@@ -1921,7 +1950,7 @@
       return;
     }
     if (t.dataset.compassFind) { compassOpen=true;compassDraft=null;render();document.querySelector('.compass-proposal:not(.compass-saved)')?.scrollIntoView({block:'nearest',behavior:'smooth'});return; }
-    if (t.dataset.compassSettings) {openSettings();$('#available-from-hour').focus();return;}
+    if (t.dataset.compassSettings) { openSettings(true); return; }
     if (t.dataset.compassEdit) { const task=state.tasks.find(item=>item.id===t.dataset.compassEdit); if(task && task.time) openTask(task.id);return;}
     if (t.dataset.compassHide) { compassDirectionVisible=false;render();return; }
     if (t.dataset.compassPreview || t.dataset.compassAdjust) {
@@ -2264,23 +2293,22 @@
   $('#close-settings').addEventListener('click', closeSettings);
   $('#cancel-settings').addEventListener('click', closeSettings);
   $('#settings-backdrop').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeSettings(); });
+  $('#available-hours-editor').addEventListener('change', updateAvailableHoursLabel);
   $('#settings-form').addEventListener('submit', (e) => {
     e.preventDefault();const f=e.currentTarget.elements;
     const from=DayframeCompass.toMin(f.availableFrom.value),until=DayframeCompass.toMin(f.availableUntil.value);
-    if(from===null||until===null||until-from<15||until-from>900) return toast('Choose usual available hours spanning 15 minutes to 15 hours.');
+    if (from === null || until === null || until-from < 15 || until-from > 900) {
+      $('#available-hours-editor').open = true;
+      $('#available-from-hour').focus();
+      return toast('Available hours must span 15 minutes to 15 hours.');
+    }
     state.settings.name=f.name.value.trim().slice(0,40);
     state.settings.availableFrom=f.availableFrom.value;
     state.settings.availableUntil=f.availableUntil.value;
     if(!save())return;
     closeSettings();render();toast('Preferences saved. Suggested times updated.');
   });
-  $('#enable-reminders').addEventListener('click',async()=>{
-    if(typeof Notification==='undefined')return toast('Browser notifications are unavailable here.');
-    try { const permission=await Notification.requestPermission(); $('#reminder-status').textContent=`Current permission: ${permission}`; if(permission==='granted'){toast('Reminders enabled while Dayframe is open.'); checkReminders();} else toast('Notifications were not enabled.'); } catch {toast('Could not enable notifications in this browser.');}
-  });
-  $('#export-data').addEventListener('click', exportData);
-  $('#import-data').addEventListener('click', () => $('#import-file').click());
-  $('#import-file').addEventListener('change', (e) => importData(e.target.files?.[0]));
+  $('#enable-reminders').addEventListener('click', toggleBrowserReminders);
   $('#global-search').addEventListener('input', (e) => { state.search = e.target.value.trim(); if (state.search && state.view !== 'all') state.view = 'all'; render(); });
   $('#mobile-menu').addEventListener('click', () => { $('#sidebar').classList.toggle('open'); $('#mobile-overlay').hidden = !$('#sidebar').classList.contains('open'); });
   $('#mobile-overlay').addEventListener('click', closeMobile);
@@ -2299,7 +2327,6 @@
   setInterval(checkReminders,30000);
   render();
   appReady=true;
-  if (account && state.settings.onboardingComplete === true) $('#open-onboarding').hidden = true;
   const previewOnboarding = !account && new URLSearchParams(window.location?.search || '').get('onboarding') === '1';
   if ((previewOnboarding || state.settings.onboardingComplete === false) && !safeStore.issues.length && !storageFailure) openOnboarding();
   checkReminders();

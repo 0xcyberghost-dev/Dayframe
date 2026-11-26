@@ -263,17 +263,54 @@
 @media(max-width:510px){.ritual-actions{gap:5px}.ritual-action{flex:1 1 auto;min-width:80px}.ritual-item{align-items:start}.ritual-note{line-height:1.65}}
 
 /* F3: availability controls live in Preferences rather than on Daily Compass. */
-.compass-availability{padding:15px 16px;border:1px solid var(--border, #e5e7f1);border-radius:13px;background:#fafaff;margin:14px 0;color:#243050}
-.compass-availability strong{display:block;font-size:14px;margin-bottom:5px}
-.compass-availability p{font-size:12px;line-height:1.55;color:#57627c;margin:5px 0 12px}
-.compass-availability button{font-size:12px;min-height:36px}
-.availability-preferences{padding:15px;border:1px solid #dedff1;border-radius:12px;background:#f9f9ff}
-.availability-preferences>strong{display:block;margin-bottom:5px}
-.availability-preferences>p,.availability-preferences>small{font-size:12px;color:#66708b;line-height:1.55}
-.availability-preference-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
-.availability-preference-row label{min-width:0}
-.availability-preference-row input{max-width:100%;width:100%;box-sizing:border-box}
-@media(max-width:390px){.availability-preference-row{grid-template-columns:1fr 1fr;gap:8px}}
+
+.availability-preferences, .compass-availability {
+  border: 1px solid #d8d0f4;
+  border-radius: 12px;
+  background: #f1ecff;
+  color: #37286b;
+}
+.availability-summary {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: .5rem .75rem;
+  align-items: center;
+  padding: .55rem .65rem;
+}
+summary.availability-summary { cursor: pointer; list-style: none; }
+summary.availability-summary::-webkit-details-marker { display: none; }
+summary.availability-summary:focus-visible, #email-sample-choices summary:focus-visible {
+  outline: 3px solid #a9a6ff; outline-offset: 2px; border-radius: 8px;
+}
+.availability-summary > span:not(.availability-edit) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.availability-edit {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 36px;
+  border: 1px solid #c8b9ef; border-radius: 8px; background: #e7dcff;
+  padding: .3rem .65rem; font-weight: 750; color: inherit;
+}
+.availability-edit:hover { background: #dfd0ff; }
+.availability-close, .availability-preferences[open] .availability-open { display: none; }
+.availability-preferences[open] .availability-close { display: inline; }
+.availability-hint { font-size: 12px; color: #57627c; margin: 5px 0 0; }
+.availability-preference-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; padding: 0 .65rem .65rem; }
+.compass-availability { margin: 12px 0; }
+@media (max-width: 500px) {
+  .availability-summary { grid-template-columns: minmax(0,1fr) auto; }
+  .availability-summary > strong { grid-column: 1; grid-row: 1; }
+  .availability-summary > span:not(.availability-edit) { grid-column: 1; grid-row: 2; }
+  .availability-summary > .availability-edit { grid-column: 2; grid-row: 1 / span 2; }
+}
+.reminder-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.reminder-switch {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border: 0;
+  padding: .2rem .35rem; background: transparent; color: #3d3854; font-weight: 750;
+}
+.reminder-track { position: relative; width: 40px; height: 24px; border-radius: 20px; background: #77718a; }
+.reminder-track::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+.reminder-switch[aria-checked="true"] .reminder-track { background: #5b56df; }
+.reminder-switch[aria-checked="true"] .reminder-track::after { transform: translateX(16px); }
+#email-sample-choices summary { width: fit-content; cursor: pointer; color: #5143a4; font-weight: 700; }
+
 
 /* F4 — priority-first Focus Studio (mobile-friendly, no duplicate task records) */
 .focus-priority-picker { margin: 18px 0 16px; }

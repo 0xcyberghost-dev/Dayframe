@@ -19,7 +19,7 @@ The first saved onboarding task persists across sign-out and sign-in while the e
 
 ## Review Email to Dayframe
 
-In the local account preview, open **Your workspace → Edit preferences → Connected accounts → Try Email to Dayframe**. Load **Presentation and slides** to review an event and a separate task. Each opens the regular planner form. The slides carry a deadline note and start with no scheduled work time.
+In the local account preview, open **Your workspace → Edit preferences → Connected accounts → Try Email to Dayframe**. **Presentation and slides** opens immediately with an event and a separate task. Choose **Try another sample** for other examples. Each opens the regular planner form. The slides carry a deadline note and start with no scheduled work time.
 
 The pilot accepts only the bundled fictional messages. Its inbox and accepted planner items live in the signed-in page's in-memory workspace. Refresh or sign-out clears the pilot session. Normal task and event saves do not write through to Firestore. Real forwarding needs durable, account-scoped suggestion and planner writes before it can be enabled.
 

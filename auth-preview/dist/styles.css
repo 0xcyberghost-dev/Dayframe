@@ -68,7 +68,6 @@
 .compass-hours input{display:block;max-width:125px;width:100%;border:1px solid #d9dcef;border-radius:8px;padding:8px;background:#fff;color:var(--ink);margin-top:4px}
 .compass-hours small,.compass-muted{color:var(--muted-2);font-size:11px;line-height:1.5}
 .compass-hours small{flex-basis:100%}
-.compass-preview{margin-top:12px;width:100%;min-height:42px}
 .compass-proposal{margin-top:19px;border-top:1px solid var(--line);padding-top:15px}
 .compass-proposal h3{font:800 15px 'Manrope',sans-serif;margin:0 0 8px}
 .compass-proposal h3 span{font:700 10px 'DM Sans',sans-serif;background:#f3f1ff;color:var(--violet);border-radius:8px;padding:4px 8px;margin-left:6px}

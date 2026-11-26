@@ -353,6 +353,12 @@
     const draft=compassDraft,date=state.selectedDate;
     if (!draft || draft.date!==date || draft.error || draft.unplaced.length ||
       ![...draft.sessions,...(draft.pinned||[])].length) return toast('Review a complete plan before saving it.');
+    if (date === today() && draft.sessions.some(session => session.start < currentMinute())) {
+      compassDraft = null;
+      render();
+      document.querySelector('.compass-proposal:not(.compass-saved)')?.scrollIntoView({ block: 'nearest' });
+      return toast('A suggested time has passed. Review the updated plan before saving.');
+    }
     const current=approvedCompassPlan(date);
     const original=state.plans.map(p=>({...p,sessions:p.sessions.map(x=>({...x})),priorityTaskIds:[...p.priorityTaskIds]}));
     const item={date,priorityTaskIds:[...compassChosen],sourceHash:compassSourceHash(date),
@@ -383,6 +389,10 @@
     lastPlanUndo={date,previous:original};
     compassDraft=null;render();toast('Saved day plan removed. Your tasks and events were not changed.');
   }
+  function currentMinute() {
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  }
   function suggestCompassDay(date, tasks = state.tasks, selectedIds = priorityIdsForDate(date)) {
     const clock = value => DayframeCompass.toMin(value);
     const usualFrom = state.settings.availableFrom || '09:00';
@@ -392,9 +402,7 @@
       return {date,error:'Set valid usual available hours in Preferences.',sessions:[],pinned:[],unplaced:[],selectedMinutes:0,availableMinutes:0,overloadMinutes:0};
     }
     if (date === today()) {
-      const now = new Date();
-      const nearestFive = Math.ceil((now.getHours()*60 + now.getMinutes())/5)*5;
-      from = Math.max(from,nearestFive);
+      from = Math.max(from, Math.ceil(currentMinute() / 5) * 5);
     }
     // A short or elapsed window should explain the issue, not show a confusing error.
     if (from + 15 > until) return {date,error:'Your usual available hours have ended for this day. Change them in Preferences or choose another day.',sessions:[],pinned:[],unplaced:[],selectedMinutes:0,availableMinutes:0,overloadMinutes:0};
@@ -554,7 +562,7 @@
       <div class="compass-grid"><div>${candidateCards}</div><div><h3>Already committed</h3>
       ${externalCommitments.length ? externalCommitments.slice(0,5).map(c=>`<div class="compass-fixed"><strong>${esc(c.title)}</strong><small>${formatMinuteTime(c.start)}–${formatMinuteTime(c.end)} · ${esc(c.kind==='timetable'?'Timetable':c.kind==='event'?'Event':'Scheduled task')}</small></div>`).join('') : '<p class="compass-muted">No calendar events or timetable periods recorded for this day.</p>'}
       ${scheduledTaskCount?`<p class="compass-muted">${scheduledTaskCount} task${scheduledTaskCount===1?' is':'s are'} already scheduled and protected.</p>`:''}
-      ${availabilityInfo}<button class="outline-button compass-preview" data-compass-preview="yes" ${actualTasks.length?'':'disabled'}>Refresh suggestions ↻</button>${actualTasks.length?'':'<p class="compass-muted">Choose a priority to get suggested times.</p>'}</div></div>${savedPanel}${proposed}
+      ${availabilityInfo}${actualTasks.length?'':'<p class="compass-muted">Choose a priority to get suggested times.</p>'}</div></div>${savedPanel}${proposed}
     </section>`;
   }
   function renderToday() {
@@ -1961,8 +1969,8 @@
     if (t.dataset.compassSettings) { openSettings(true); return; }
     if (t.dataset.compassEdit) { const task=state.tasks.find(item=>item.id===t.dataset.compassEdit); if(task && task.time) openTask(task.id);return;}
     if (t.dataset.compassHide) { compassDirectionVisible=false;render();return; }
-    if (t.dataset.compassPreview || t.dataset.compassAdjust) {
-      if(t.dataset.compassAdjust && compassChosen.size>1) {
+    if (t.dataset.compassAdjust) {
+      if (compassChosen.size > 1) {
         const tasks=[...compassChosen].map(id=>state.tasks.find(task=>task.id===id)).filter(Boolean);
         const least=tasks.slice().sort((a,b)=>(priorityRank[b.priority]??1)-(priorityRank[a.priority]??1))[0];
         if(least){

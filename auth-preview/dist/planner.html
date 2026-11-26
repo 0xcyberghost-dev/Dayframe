@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f6f7f8" />
   <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
   <title>Dayframe — My Day</title>
-  <link rel="stylesheet" href="./styles.css?v=2.4.9" />
+  <link rel="stylesheet" href="./styles.css?v=2.4.10" />
 </head>
 <body>
   <div id="workspace-startup" class="workspace-startup workspace-opening">
@@ -106,7 +106,7 @@
           <p>Would you like to use the existing task or deliberately create another?</p>
           <div class="quickstart-duplicate-actions"><button class="quiet-button" type="button" id="use-existing-quickstart">Use existing task</button><button class="outline-button" type="button" id="create-another-quickstart">Create another</button></div>
         </div>
-        <div class="task-priority-option"><label for="task-make-priority"><input type="checkbox" name="makePriority" id="task-make-priority" /> <span>Make this one of my priorities for this date</span></label><small id="task-priority-hint">Optional. This highlights the task in Daily Compass; it does not mark it complete or schedule it.</small></div>
+        <div class="task-priority-option"><label for="task-make-priority"><input type="checkbox" name="makePriority" id="task-make-priority" aria-describedby="task-priority-hint" /> <span>Make this task a priority</span></label><small id="task-priority-hint" hidden></small></div>
         <p class="email-save-status" role="alert" id="email-task-save-status"></p>
         <div class="modal-actions"><button class="quiet-button" type="button" id="cancel-task">Cancel</button><button class="primary-button" type="submit">Save task <svg><use href="#i-arrow"/></svg></button></div>
       </form>

@@ -216,15 +216,19 @@
   const formatMinuteTime = minutes => formatTime(minsToTime(minutes % 1440));
   function getGreeting() { const hour = new Date().getHours(); return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'; }
   function progress(tasks, date) { const done = tasks.filter(t => isDone(t, date)).length; return { done, total: tasks.length, percent: tasks.length ? Math.round(done / tasks.length * 100) : 0 }; }
+  function isHighImportance(task) {
+    return task?.priority === 'high';
+  }
   function taskRow(t, date, showPriority = false, showDailyStatus = false) {
     const done = isDone(t, date);
     const cat = categories[t.category] || { name: 'No area', color: 'uncategorized' };
     const selected = selectedTaskIds.has(t.id);
+    const isPriority = showPriority && priorityIdsForDate(date).includes(t.id);
     return `<div class="task-row ${done ? 'done' : ''} ${selectingTasks && selected ? 'task-selected' : ''}">
       ${selectingTasks ? `<button class="task-check selecting ${selected ? 'complete' : ''}" data-select-task="${esc(t.id)}" aria-label="${selected ? 'Deselect' : 'Select'} ${esc(t.title)} for deletion" aria-pressed="${selected}">${selected ? ico('check-circle') : ''}</button>` : `<button class="task-check ${done ? 'complete' : ''}" data-toggle="${esc(t.id)}" data-date="${date}" aria-label="${done ? 'Mark incomplete' : 'Mark complete'}: ${esc(t.title)}" aria-pressed="${done}">${done ? ico('check-circle') : ''}</button>`}
-      <div class="task-copy" title="${esc(t.notes || t.title)}"><span class="task-title">${esc(t.title)}</span><div class="task-meta"><span class="category-tag ${esc(cat.color)}">${esc(cat.name)}</span><span>${hours(Number(t.duration) || 30)}</span>${t.repeat === 'daily' || t.repeat === 'weekly' ? `<span class="meta-dot"></span><span>${t.repeat === 'weekly' ? 'Weekly' : 'Daily'}</span>` : ''}${showDailyStatus ? `<span class="meta-dot"></span><span class="listing-task-status">${done ? 'Completed' : 'Not completed'}</span>` : ''}<span class="meta-dot"></span><span class="priority-indicator ${esc(t.priority)}">${esc(t.priority)}</span></div></div>
+      <div class="task-copy" title="${esc(t.notes || t.title)}"><span class="task-title">${esc(t.title)}</span><div class="task-meta"><span class="category-tag ${esc(cat.color)}">${esc(cat.name)}</span><span>${hours(Number(t.duration) || 30)}</span>${t.repeat === 'daily' || t.repeat === 'weekly' ? `<span class="meta-dot"></span><span>${t.repeat === 'weekly' ? 'Weekly' : 'Daily'}</span>` : ''}${showDailyStatus ? `<span class="meta-dot"></span><span class="listing-task-status">${done ? 'Completed' : 'Undone'}</span>` : ''}<span class="meta-dot"></span><span class="priority-indicator ${esc(t.priority)}">${esc(t.priority)}</span></div></div>
       <span class="task-time">${formatTime(t.time)}</span>
-      ${showPriority && !selectingTasks && !done ? `<button type="button" class="task-priority-button ${priorityIdsForDate(date).includes(t.id)?'is-priority':''}" data-agenda-priority="${esc(t.id)}" data-agenda-date="${date}" aria-pressed="${priorityIdsForDate(date).includes(t.id)}" aria-label="${priorityIdsForDate(date).includes(t.id)?'Remove from':'Make'} priority: ${esc(t.title)}">${priorityIdsForDate(date).includes(t.id)?'★ Priority':'☆ Make priority'}</button>` : ''}
+      ${showPriority && !selectingTasks && !done && (isPriority || isHighImportance(t)) ? `<button type="button" class="task-priority-button ${isPriority?'is-priority':''}" data-agenda-priority="${esc(t.id)}" data-agenda-date="${date}" aria-pressed="${isPriority}" aria-label="${isPriority?'Remove from':'Make'} priority: ${esc(t.title)}">${isPriority?'★ Priority':'☆ Make priority'}</button>` : ''}
       <button class="edit-task" data-edit="${esc(t.id)}" aria-label="Edit ${esc(t.title)}">${ico('edit')}</button>
     </div>`;
   }
@@ -284,10 +288,10 @@
       </section>
       <section class="card right-card rituals-card"><h2>Daily Rituals ${ico('check-circle')}</h2><p class="card-subtitle">Tasks you repeat every day, like a walk or a workout.</p><button type="button" class="primary-button ritual-add-button" data-add-ritual="1">+ Create daily ritual</button><div class="routine-list">${routines.length ? routines.map(t => {
         const done=isDone(t,date), selected=priorityIdsForDate(date).includes(t.id), cap=priorityIdsForDate(date).length>=3;
-        return `<div class="routine-item ritual-item"><span class="routine-icon ${t.category === 'learning' ? 'gold' : ''}">${ico(t.category === 'learning' ? 'book' : 'check-circle')}</span><div class="routine-item-copy"><strong>${esc(t.title)}</strong><span>${hours(Number(t.duration))} · Repeats every day · ${done?'Done for this day':'Not done for this day'}</span>
+        return `<div class="routine-item ritual-item"><span class="routine-icon ${t.category === 'learning' ? 'gold' : ''}">${ico(t.category === 'learning' ? 'book' : 'check-circle')}</span><div class="routine-item-copy"><strong>${esc(t.title)}</strong><span>${hours(Number(t.duration))} · Repeats every day · ${done?'Done for this day':'Undone'}</span>
         <div class="ritual-actions">${!done && date===today()?`<button type="button" class="ritual-action" data-ritual-start="${esc(t.id)}">Start</button>`:''}
         <button type="button" class="ritual-action" data-ritual-done="${esc(t.id)}" data-ritual-date="${date}">${done?'Undo done':'Mark done'}</button>
-        ${!done?`<button type="button" class="ritual-action ${selected?'is-priority':''}" data-ritual-priority="${esc(t.id)}" data-ritual-date="${date}" aria-pressed="${selected}" ${!selected&&cap?'disabled title="Three priorities already chosen"':''}>${selected?'★ Priority':'☆ Make priority'}</button>`:''}</div></div></div>`;
+        ${!done && (selected || isHighImportance(t))?`<button type="button" class="ritual-action ${selected?'is-priority':''}" data-ritual-priority="${esc(t.id)}" data-ritual-date="${date}" aria-pressed="${selected}" ${!selected&&cap?'disabled title="Three priorities already chosen"':''}>${selected?'★ Priority':'☆ Make priority'}</button>`:''}</div></div></div>`;
       }).join('') : ''}</div>${ritualsForDay.length>routines.length?`<p class="ritual-note">See all ${ritualsForDay.length} rituals in your agenda.</p>`:''}</section>
       <section class="card right-card templates-card"><h2>Quick-start activities</h2><p class="card-subtitle">Suggestions only. Review the details before adding a task.</p>${[
         ['learning', 'Language practice', '20 min · Daily habit', 'book', 'orange'],
@@ -325,6 +329,11 @@
     return true;
   }
   function persistPriorityIds(date, taskIds) {
+    const current = priorityIdsForDate(date);
+    if (taskIds.some(id => !current.includes(id) && !isHighImportance(state.tasks.find(task => task.id === id)))) {
+      toast('Set the task’s importance to High first.');
+      return false;
+    }
     const ids=[...new Set(taskIds)].filter(id=>state.tasks.some(t=>t.id===id && occurs(t,date))).slice(0,3);
     const remaining=state.priorities.filter(row=>row.date!==date);
     if (remaining.length>=730) {toast('The saved priority limit has been reached for this browser.');return false;}
@@ -401,7 +410,7 @@
     }
     return [...totals].filter(([id,count])=>count>=2 && !priorityIdsForDate(date).includes(id))
       .map(([id,count])=>({task:state.tasks.find(task=>task.id===id),count}))
-      .filter(({task})=>task&&occurs(task,date)&&!isDone(task,date))
+      .filter(({task})=>isHighImportance(task)&&occurs(task,date)&&!isDone(task,date))
       .sort((a,b)=>b.count-a.count).slice(0,3);
   }
   function renderFrequentPrioritySuggestions(date, rows = frequentPrioritySuggestions(date)) {
@@ -444,13 +453,13 @@
     const savedIds=priorityIdsForDate(date);
     const selectedTasks=savedIds.map(id=>state.tasks.find(t=>t.id===id))
       .filter(t=>t && occurs(t,date));
-    const candidates=dailyTasks(date,false).filter(t=>!isDone(t,date));
+    const candidates = dailyTasks(date, false).filter(t => !isDone(t, date) && (savedIds.includes(t.id) || isHighImportance(t)));
     const cards=selectedTasks.map((t,index)=>{
       const done=isDone(t,date);
       const when=t.time ? `Scheduled ${formatTime(t.time)}` : 'Not scheduled';
       return `<article class="compass-priority-card ${done?'done':''}">
         <div class="compass-priority-top"><span class="compass-priority-number">${index+1}</span>
-          <div><strong>${esc(t.title)}</strong><small>${Number(t.duration)} minutes · ${when} · ${done?'Completed':'Not completed'}</small></div></div>
+          <div><strong>${esc(t.title)}</strong><small>${Number(t.duration)} minutes · ${when} · ${done?'Completed':'Undone'}</small></div></div>
         <div class="compass-priority-actions">
           ${!done && date===today() ? `<button class="primary-button" data-compass-focus="${esc(t.id)}">Start focus →</button>` : ''}
           ${!done && !t.time ? '<button class="outline-button" data-compass-find="1">See suggested time</button>' : ''}
@@ -469,14 +478,13 @@
       const suggestions = frequentPrioritySuggestions(date);
       const suggestionIds = new Set(suggestions.map(({task}) => task.id));
       const otherCandidates = candidates.filter(task => !savedIds.includes(task.id) && !suggestionIds.has(task.id)).slice(0, space);
-      const quick=otherCandidates.length ? `<div class="compass-quick-priorities">
-        <div class="compass-quick-heading"><h3>Quick picks from your agenda</h3></div>
-        <p class="compass-muted">Choose an unfinished task to add it to your priorities.</p>
-        <div class="compass-quick-list">${otherCandidates.map(t=>`<label class="compass-choice compass-quick-choice">
-          <input type="checkbox" data-compass-choice="${esc(t.id)}">
-          <span><strong>${esc(t.title)}</strong><small>${t.time?formatTime(t.time):'Anytime'} · ${esc(categories[t.category]?.name || 'Personal')}</small></span>
-        </label>`).join('')}</div>
-        ${candidates.length>otherCandidates.length+suggestions.length?'<p class="compass-muted">Choose priorities to view all unfinished activities.</p>':''}
+      const quick = otherCandidates.length ? `<div class="compass-quick-priorities">
+        <div class="compass-quick-heading"><h3>Quick Picks</h3></div>
+        <div class="compass-quick-list">${otherCandidates.map(task => `<div class="compass-quick-choice">
+          <div><strong>${esc(task.title)}</strong><small>${formatTime(task.time)} · ${esc(categories[task.category]?.name || 'No area')}</small></div>
+          <span class="priority-indicator high">High</span>
+          <button type="button" class="quick-pick-star" data-quick-priority="${esc(task.id)}" aria-label="Make priority: ${esc(task.title)}" title="Make priority"><span aria-hidden="true">☆</span></button>
+        </div>`).join('')}</div>
       </div>` : '';
       return `<section class="card compass-card" aria-label="Daily Compass">${basic}${prioritySection}${renderFrequentPrioritySuggestions(date, suggestions)}${collapsedSummary}${quick}</section>`;
     }
@@ -492,17 +500,17 @@
     const directionText=directionNext ? directionNext.time
       ? `${directionNext.title} is scheduled for ${formatTime(directionNext.time)}. Open Focus Studio when you're ready.`
       : `${directionNext.title} needs ${Number(directionNext.duration)} minutes. Want Dayframe to find an available time?`
-      : selectedTasks.length ? 'Your selected priorities are complete. Other unfinished activities can stay in your agenda.' : '';
+      : selectedTasks.length ? 'Your selected priorities are complete.' : '';
     const direction = compassDirectionVisible && directionText ? `<div class="compass-direction"><div><small>DAILY DIRECTION · OPTIONAL</small>
       <p>${esc(directionText)}</p></div><button class="linkbtn" data-compass-hide="yes">Hide</button></div>` : '';
     const availabilityInfo = `<div class="availability-summary compass-availability">
       <strong>Available hours</strong><span>${availableHoursLabel(state.settings.availableFrom, state.settings.availableUntil)}</span>
       <button type="button" class="availability-edit" data-compass-settings="1" aria-label="Edit available hours">Edit</button>
     </div>`;
-    const candidateCards = candidates.length ? `<fieldset class="compass-choices"><legend>Unfinished tasks for this day</legend><p class="compass-muted">Choose up to three to add to your priorities.</p>
+    const candidateCards = candidates.length ? `<fieldset class="compass-choices"><legend>Eligible tasks</legend><p class="compass-muted">Choose up to three to add to your priorities.</p>
       ${candidates.map(t=>`<label class="compass-choice"><input type="checkbox" data-compass-choice="${esc(t.id)}" ${compassChosen.has(t.id)?'checked':''}>
       <span><strong>${esc(t.title)}</strong><small>${Number.isInteger(Number(t.duration))&&Number(t.duration)>0?`${Number(t.duration)} minutes`:'Duration not confirmed'} · ${t.time?'Scheduled '+formatTime(t.time):'Flexible'} · ${esc(categories[t.category]?.name || 'Personal')} · ${esc(t.priority||'medium')} priority</small></span></label>`).join('')}
-      </fieldset>` : `<p class="compass-muted">No unfinished tasks for this day. Add a task to get started.</p>`;
+      </fieldset>` : `<p class="compass-muted">No eligible tasks. Set a task’s importance to High to add it.</p>`;
 
     const savedPanel = approved ? `<section class="compass-proposal compass-saved" aria-label="Saved day plan">
       <h3>Saved day plan <span>${approvedFresh?'Approved':'Review needed'}</span></h3>
@@ -596,7 +604,7 @@
         if (kind === 'event') return `<div class="calendar-upcoming-row"><span class="upcoming-mark event"></span><div class="calendar-upcoming-copy"><strong>${esc(item.title)}</strong><small>Event · ${formatTime(item.time)}</small></div><button class="outline-button" data-edit-event="${esc(item.id)}" aria-label="Edit event ${esc(item.title)}">View</button></div>`;
         const done = isDone(item, group.date);
         const recurring = item.repeat !== 'none' ? ` · ${esc(item.repeat)} routine, next occurrence` : '';
-        return `<div class="calendar-upcoming-row"><span class="upcoming-mark task"></span><div class="calendar-upcoming-copy"><strong>${esc(item.title)}</strong><small>${item.time ? `Scheduled task · ${formatTime(item.time)}` : 'To-do due · Anytime'}${recurring} · ${done ? 'Completed' : 'Not completed'}</small></div><button class="outline-button" data-edit="${esc(item.id)}" aria-label="Edit task ${esc(item.title)}">View</button></div>`;
+        return `<div class="calendar-upcoming-row"><span class="upcoming-mark task"></span><div class="calendar-upcoming-copy"><strong>${esc(item.title)}</strong><small>${item.time ? `Scheduled task · ${formatTime(item.time)}` : 'To-do due · Anytime'}${recurring} · ${done ? 'Completed' : 'Undone'}</small></div><button class="outline-button" data-edit="${esc(item.id)}" aria-label="Edit task ${esc(item.title)}">View</button></div>`;
       }).join('');
     };
     return `<section class="calendar-upcoming" aria-label="Upcoming activities over the next 14 days">
@@ -841,7 +849,7 @@
     return `<section class="page-intro"><div class="eyebrow">DEEP WORK, MADE SIMPLE</div><h1>Focus studio</h1><p>One thing at a time. Choose a task, set a timer, and give it your attention.</p></section><div class="focus-layout"><section class="timer-panel" data-focus-state="${focusMode === 'break' ? 'break' : sessionOutcome ? 'complete' : state.focus.running ? 'active' : 'ready'}"><div class="eyebrow">${focusMode==='break'?'TIME TO REST':'YOUR FOCUS SPACE'}</div><div class="focus-task-hero" aria-live="polite"><span>${focusMode==='break'?'TAKING A BREAK':state.focus.running?'CURRENTLY FOCUSING ON':focusSessionLocked()?'YOUR PAUSED SESSION':'READY TO FOCUS ON'}</span><strong>${focusMode==='break'?'Rest and recharge':esc(activeTask?.title || 'Open focus session')}</strong></div><div class="timer-ring" id="timer-ring"><div class="timer-ring-inner"><div id="timer-display" class="timer-display">25:00</div><div id="timer-state" class="timer-state">Ready to begin</div></div></div><div class="timer-presets">${focusMode==='break'?'':[15,20,25,30,45,60].map(m => `<button class="timer-preset ${state.focus.duration === m * 60 ? 'selected' : ''}" data-timer-preset="${m}" ${focusLocked ? 'disabled' : ''}>${m} min</button>`).join('')}</div><form id="custom-focus-form" class="custom-focus-form"><label for="custom-focus-minutes">Custom focus time</label><div><div class="focus-minute-picker"><input id="custom-focus-minutes" type="number" min="5" max="240" step="1" inputmode="numeric" value="${Math.round(state.focus.duration/60)}" ${focusLocked?'disabled':''} aria-describedby="custom-focus-hint"/><div class="focus-minute-steppers">
       <button type="button" data-focus-step="-1" aria-label="Decrease focus time" title="Subtract 1 minute" ${focusLocked?'disabled':''}><span aria-hidden="true">▴</span></button>
       <button type="button" data-focus-step="1" aria-label="Increase focus time" title="Add 1 minute" ${focusLocked?'disabled':''}><span aria-hidden="true">▾</span></button>
-      </div></div><span>minutes</span><button type="submit" class="outline-button" ${focusLocked?'disabled':''}>Set duration</button></div><small id="custom-focus-hint">5–240 minutes. Reset a paused session to change its duration.</small></form><div class="timer-actions"><button class="primary-button" id="timer-toggle" ${sessionOutcome?'disabled':''}>${ico(state.focus.running ? 'pause' : 'play')} ${state.focus.running ? 'Pause' : focusMode==='break'?'Start break':'Start focus'}</button><button class="outline-button" id="timer-reset" ${sessionOutcome?'disabled':''}>Reset</button></div><p class="compact-info">${focusMode==='break'?'Breaks are not counted as focused work.':'Sessions log after the full timer finishes. Keep this tab open while focusing.'}</p>${renderSessionOutcome()}${renderPriorityHandoff()}${focusMode==='break'&&!sessionOutcome?'<button class="outline-button focus-skip-break" data-session-action="skip">Skip break and return to focus</button>':''}</section><aside class="card timer-context"><h3>Choose what to focus on</h3><p>Select a priority below, or choose any other unfinished activity. Your timer will not start automatically.</p>${focusPriorityPicker}<details class="focus-other-tasks" ${!priorityTasks.length?'open':''}><summary>Choose another task</summary><label for="focus-task">Other unfinished tasks</label><select id="focus-task" ${focusLocked?'disabled':''}><option value="">An open work session</option>${(()=>{const active=dailyTasks(date,false).filter(t=>!isDone(t,date)); const priorityIds=priorityIdsForDate(date); const picked=priorityIds.map(id=>active.find(t=>t.id===id)).filter(Boolean); const others=active.filter(t=>!priorityIds.includes(t.id)); const opts=rows=>rows.map(t=>`<option value="${esc(t.id)}" ${state.focus.linkedTaskId===t.id?'selected':''}>${esc(t.title)}</option>`).join(''); return (picked.length?`<optgroup label="Your priorities">${opts(picked)}</optgroup>`:'')+(others.length?`<optgroup label="Other unfinished tasks">${opts(others)}</optgroup>`:'');})()}</select><p class="compact-info">Selecting a task does not mark it complete or change your daily priorities.</p></details><div class="group-header"><h2>Today's focus</h2><span>${hours(todayMinutes)} logged · ${todaySessions.length} ${todaySessions.length===1?'session':'sessions'}</span></div><p class="compact-info">Only completed work sessions from today count here.</p><div class="group-header"><h2>Recent sessions</h2><span>Latest 5</span></div><div class="session-list">${recent.length ? recent.map(s => `<div class="session-item"><span>${esc(s.date)} · ${esc(s.label || 'Focus session')}</span><strong>${hours(s.minutes)}</strong></div>`).join('') : '<p class="compact-info">Your completed sessions will appear here.</p>'}</div></aside></div>`;
+      </div></div><span>minutes</span><button type="submit" class="outline-button" ${focusLocked?'disabled':''}>Set duration</button></div><small id="custom-focus-hint">5–240 minutes. Reset a paused session to change its duration.</small></form><div class="timer-actions"><button class="primary-button" id="timer-toggle" ${sessionOutcome?'disabled':''}>${ico(state.focus.running ? 'pause' : 'play')} ${state.focus.running ? 'Pause' : focusMode==='break'?'Start break':'Start focus'}</button><button class="outline-button" id="timer-reset" ${sessionOutcome?'disabled':''}>Reset</button></div><p class="compact-info">${focusMode==='break'?'Breaks are not counted as focused work.':'Sessions log after the full timer finishes. Keep this tab open while focusing.'}</p>${renderSessionOutcome()}${renderPriorityHandoff()}${focusMode==='break'&&!sessionOutcome?'<button class="outline-button focus-skip-break" data-session-action="skip">Skip break and return to focus</button>':''}</section><aside class="card timer-context"><h3>Choose what to focus on</h3><p>Select a priority below, or choose any other unfinished activity. Your timer will not start automatically.</p>${focusPriorityPicker}<details class="focus-other-tasks" ${!priorityTasks.length?'open':''}><summary>Choose another task</summary><label for="focus-task">Other undone tasks</label><select id="focus-task" ${focusLocked?'disabled':''}><option value="">An open work session</option>${(()=>{const active=dailyTasks(date,false).filter(t=>!isDone(t,date)); const priorityIds=priorityIdsForDate(date); const picked=priorityIds.map(id=>active.find(t=>t.id===id)).filter(Boolean); const others=active.filter(t=>!priorityIds.includes(t.id)); const opts=rows=>rows.map(t=>`<option value="${esc(t.id)}" ${state.focus.linkedTaskId===t.id?'selected':''}>${esc(t.title)}</option>`).join(''); return (picked.length?`<optgroup label="Your priorities">${opts(picked)}</optgroup>`:'')+(others.length?`<optgroup label="Other undone tasks">${opts(others)}</optgroup>`:'');})()}</select><p class="compact-info">Selecting a task does not mark it complete or change your daily priorities.</p></details><div class="group-header"><h2>Today's focus</h2><span>${hours(todayMinutes)} logged · ${todaySessions.length} ${todaySessions.length===1?'session':'sessions'}</span></div><p class="compact-info">Only completed work sessions from today count here.</p><div class="group-header"><h2>Recent sessions</h2><span>Latest 5</span></div><div class="session-list">${recent.length ? recent.map(s => `<div class="session-item"><span>${esc(s.date)} · ${esc(s.label || 'Focus session')}</span><strong>${hours(s.minutes)}</strong></div>`).join('') : '<p class="compact-info">Your completed sessions will appear here.</p>'}</div></aside></div>`;
   }
   function renderResources() {
     const hasCyberInterest = state.tasks.some(t => t.category === 'cyber' || /cybersecurity|penetration test|web security/i.test(t.title));
@@ -1384,14 +1392,8 @@
     form.elements.repeat.value = t?.repeat || preset?.repeat || 'none';
     form.elements.reminder.value = t?.reminder ?? preset?.reminder ?? -1;
     form.elements.notes.value = t?.notes || preset?.notes || '';
-    const priorityDate=form.elements.dueDate.value;
-    const priorityIds=priorityIdsForDate(priorityDate);
-    const priorityChoice=form.elements.makePriority;
-    priorityChoice.checked=!!(t && priorityIds.includes(t.id));
-    priorityChoice.disabled=!priorityChoice.checked && priorityIds.length>=3;
-    $('#task-priority-hint').textContent=priorityChoice.disabled
-      ? 'Three priorities are already chosen for this date. Remove one in Daily Compass to make room.'
-      : 'Optional. This highlights the task in Daily Compass; it does not mark it complete or schedule it.';
+    form.elements.makePriority.checked = !!t && priorityIdsForDate(form.elements.dueDate.value).includes(t.id);
+    updateTaskPriorityChoice();
     $('#modal-title').textContent = t ? 'Edit your task' : (preset?.ritual ? 'Create a daily ritual' : 'Create a task');
     $('#modal-backdrop').hidden = false; document.body.style.overflow = 'hidden';
     setTimeout(() => form.elements.title.focus(), 30);
@@ -1408,15 +1410,16 @@
     returnToEmailReview('task');
   }
   function updateTaskPriorityChoice() {
-    const form=$('#task-form'),date=form.elements.dueDate.value,id=form.elements.id.value;
-    const ids=priorityIdsForDate(date);
-    const checkbox=form.elements.makePriority;
-    const already=!!id && ids.includes(id);
-    if (!already && checkbox.checked && ids.length>=3) checkbox.checked=false;
-    checkbox.disabled=!already && ids.length>=3;
-    $('#task-priority-hint').textContent=checkbox.disabled
-      ? 'Three priorities are already chosen for this date. Remove one in Daily Compass to make room.'
-      : 'Optional. This highlights the task in Daily Compass; it does not mark it complete or schedule it.';
+    const form = $('#task-form');
+    const ids = priorityIdsForDate(form.elements.dueDate.value);
+    const checkbox = form.elements.makePriority;
+    const already = ids.includes(form.elements.id.value);
+    const isHigh = form.elements.priority.value === 'high';
+    checkbox.disabled = !already && (!isHigh || ids.length >= 3);
+    if (checkbox.disabled) checkbox.checked = false;
+    const hint = $('#task-priority-hint');
+    hint.textContent = checkbox.disabled ? (isHigh ? 'Three priorities already chosen for this date.' : 'Available for High importance tasks.') : '';
+    hint.hidden = !hint.textContent;
   }
   function updateTaskAreaField() {
     const form = $('#task-form');
@@ -1427,6 +1430,7 @@
   }
   $('#task-category').addEventListener('change', updateTaskAreaField);
   $('#task-form').elements.dueDate.addEventListener('change', updateTaskPriorityChoice);
+  $('#task-form').elements.priority.addEventListener('change', updateTaskPriorityChoice);
   function availableHoursLabel(from = '09:00', until = '18:00') {
     return `${formatTime(from)}–${formatTime(until)}`;
   }
@@ -1891,7 +1895,7 @@
       const ids=priorityIdsForDate(date),selected=ids.includes(task.id);
       if(!selected&&ids.length>=3)return toast('Three priorities are already chosen. Remove one to make room.');
       if(persistPriorityIds(date,selected?ids.filter(id=>id!==task.id):[...ids,task.id])){
-        render();toast(selected?'Removed from Daily Compass. Ritual remains unfinished.':'Ritual added to Daily Compass. It is not marked done.');
+        render();toast(selected?'Priority removed.':'Priority added.');
       }return;
     }
     if (t.dataset.agendaPriority) {
@@ -1902,7 +1906,7 @@
       const selected=ids.includes(item.id);
       if (!selected && ids.length>=3)return toast('Three priorities are already chosen. Remove one to make room.');
       if (persistPriorityIds(date,selected ? ids.filter(id=>id!==item.id) : [...ids,item.id])){
-        render();toast(selected ? 'Removed from Daily Compass. Task remains unchanged.' : 'Added to Daily Compass. Task remains unfinished.');
+        render();toast(selected ? 'Priority removed.' : 'Priority added.');
       }
       return;
     }
@@ -1931,12 +1935,17 @@
         'Remove plan', removeCompassPlan);return;
     }
     if (t.dataset.compassOpen) { compassOpen=t.dataset.compassOpen==='yes';compassDraft=null;render();return; }
-    if(t.dataset.suggestPriority){
-      const id=t.dataset.suggestPriority,date=state.selectedDate,task=state.tasks.find(x=>x.id===id);
+    if (t.dataset.suggestPriority || t.dataset.quickPriority) {
+      const id = t.dataset.suggestPriority || t.dataset.quickPriority, date = state.selectedDate, task = state.tasks.find(x => x.id === id);
       const ids=priorityIdsForDate(date);
       if(!task||!occurs(task,date)||isDone(task,date)||ids.includes(id))return;
       if(ids.length>=3)return toast('Choose up to three priorities. Remove one first.');
-      if(persistPriorityIds(date,[...ids,id])){compassDraft=null;render();toast('Priority added. The task is unchanged.');}
+      if (persistPriorityIds(date, [...ids, id])) {
+        compassDraft = null;
+        render();
+        toast('Priority added.');
+        document.querySelector(`[data-priority-remove="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+      }
       return;
     }
     if (t.dataset.priorityRemove) {
@@ -1945,7 +1954,7 @@
         render();toast('Priority removed. Your task remains in the agenda.');
         const next=[...document.querySelectorAll('[data-compass-choice]')]
           .find(input=>input.dataset.compassChoice===t.dataset.priorityRemove);
-        (next || document.querySelector('[data-compass-open]'))?.focus({preventScroll:true});
+        (next || document.querySelector(`[data-quick-priority="${CSS.escape(t.dataset.priorityRemove)}"]`) || document.querySelector('[data-compass-open]'))?.focus({preventScroll:true});
       }
       return;
     }
@@ -2029,7 +2038,10 @@
         if(next.size>=3){e.target.checked=false;toast('Choose up to three priorities.');return;}
         next.add(id);
       } else next.delete(id);
-      if(!persistPriorityIds(state.selectedDate,[...next]))return;
+      if (!persistPriorityIds(state.selectedDate, [...next])) {
+        e.target.checked = priorityIdsForDate(state.selectedDate).includes(id);
+        return;
+      }
       compassDraft=null;render();
       toast(e.target.checked ? 'Priority saved. Start working or find time when ready.' : 'Priority removed. The task is unchanged.');
       // Replacing the UI must not strand keyboard users at the start of the page.
@@ -2122,13 +2134,20 @@
     const category = f.category.value === '+' ? existingArea || defaultArea || `area-${uid()}` : f.category.value;
     const values = { title: title.slice(0, 120), category, priority: f.priority.value, dueDate: date, time: f.time.value, duration: Math.max(5, Math.min(240, Number(f.duration.value) || 30)), repeat: f.repeat.value, reminder:Number(f.reminder.value), notes: f.notes.value.trim().slice(0, 500) };
     const taskId=old?.id || uid();
-    const requestedPriority=f.makePriority.checked;
+    const requestedPriority = f.makePriority.checked && !f.makePriority.disabled;
     const priorityDate=date;
     const destinationIds=priorityIdsForDate(priorityDate);
     const wasPriorityForDate=destinationIds.includes(taskId);
-    if(requestedPriority && !wasPriorityForDate && destinationIds.length>=3) {
+    if (requestedPriority && !wasPriorityForDate && !isHighImportance(values)) {
+      updateTaskPriorityChoice();
+      return toast('Set the task’s importance to High first.');
+    }
+    if (requestedPriority && !wasPriorityForDate && destinationIds.length >= 3) {
       toast('You already have three priorities for this date. Remove one before adding another.');
       updateTaskPriorityChoice();return;
+    }
+    if (requestedPriority && !wasPriorityForDate && !state.priorities.some(row => row.date === priorityDate) && state.priorities.length >= 730) {
+      return toast('The saved priority limit has been reached for this browser.');
     }
     // When editing a task date, keep its priority record consistent with the task occurrence.
     // Updating the task and priority records together prevents half-saved relationships.

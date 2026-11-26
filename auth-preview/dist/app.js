@@ -1276,7 +1276,6 @@
 
   if (emailInbox) {
     $('#email-pilot-config').hidden = false;
-    $('#connected-accounts-planned').hidden = true;
     $('#email-sample').innerHTML = DayframeEmailPilot.samples.map(sample =>
       `<option value="${esc(sample.id)}">${esc(sample.subject)}</option>`).join('');
     $('#email-pilot-setup').addEventListener('click', () => {

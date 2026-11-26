@@ -106,7 +106,6 @@
           <div class="quickstart-duplicate-actions"><button class="quiet-button" type="button" id="use-existing-quickstart">Use existing task</button><button class="outline-button" type="button" id="create-another-quickstart">Create another</button></div>
         </div>
         <div class="task-priority-option"><label for="task-make-priority"><input type="checkbox" name="makePriority" id="task-make-priority" aria-describedby="task-priority-hint" /> <span>Make this task a priority</span></label><small id="task-priority-hint" hidden></small></div>
-        <p class="email-save-status" role="alert" id="email-task-save-status"></p>
         <div class="modal-actions"><button class="quiet-button" type="button" id="cancel-task">Cancel</button><button class="primary-button" type="submit">Save task <svg><use href="#i-arrow"/></svg></button></div>
       </form>
     </div>
@@ -127,10 +126,8 @@
               </div>
             </fieldset></div>
         <div class="form-grid"><label>Duration (minutes)<input name="duration" type="number" min="5" max="720" step="5" value="60" required /></label><label>Remind me<select name="reminder"><option value="-1">No reminder</option><option value="0">At start</option><option value="10" selected>10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label></div>
-        <label id="email-time-confirm" hidden><input name="confirmedTimeZone" type="checkbox" disabled /> <span id="email-time-confirm-label"></span></label>
         <label for="event-category">Area <span class="muted">(optional)</span></label><select id="event-category" name="category"></select>
         <label>Location or video link <span class="muted">(optional)</span><input name="location" maxlength="180" placeholder="Place, room, or meeting link" /></label>
-        <p class="email-save-status" role="alert" id="email-event-save-status"></p>
         <div class="modal-actions"><button type="button" class="quiet-button" id="cancel-event">Cancel</button><button type="submit" class="primary-button">Save event</button></div>
       </form>
     </div>
@@ -196,11 +193,6 @@
         </div>
         <p id="reminder-status" role="status">While Dayframe is open.</p>
       </div>
-      <div class="data-section" id="email-pilot-config" hidden>
-        <h3>Connected accounts</h3>
-        <p>Try Email to Dayframe with fictional messages in this session.</p>
-        <button type="button" class="outline-button" id="email-pilot-setup">Try Email to Dayframe</button>
-      </div>
     </div>
   </div>
   <div id="confirmation-backdrop" class="modal-backdrop" hidden>
@@ -220,23 +212,9 @@
       <div class="resource-modal-footer"><span>Websites open in a new tab so you can compare them.</span><a id="resource-more-link" class="resource-more-link" href="https://www.google.com/" target="_blank" rel="noopener noreferrer">Search more websites <svg><use href="#i-external"/></svg></a><button type="button" id="resource-done" class="quiet-button">Done</button></div>
     </div>
   </div>
-  <dialog id="email-review" aria-labelledby="email-review-title">
-    <div class="modal-head">
-      <h2 id="email-review-title" tabindex="-1">Email to Dayframe</h2>
-      <button class="quiet-button" id="close-email-review" type="button">Close</button>
-    </div>
-    <p class="compact-info">Sample messages only. Suggestions and saved sample items are available for this page session.</p>
-    <details id="email-sample-choices"><summary>Try another sample</summary><form id="email-sample-form">
-      <label for="email-sample">Sample email</label>
-      <div class="email-sample-controls"><select id="email-sample" name="sample"></select><button type="submit" class="outline-button">Load sample</button></div>
-    </form></details>
-    <p id="email-review-status" role="status"></p>
-    <div id="email-review-messages"></div>
-  </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="./data-safety.js" defer></script>
   <script src="./compass-planner.js" defer></script>
-  <script src="./email-pilot.js" defer></script>
   </div>
   <script type="module" src="./generated/workspace.js"></script>
 </body>

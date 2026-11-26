@@ -74,7 +74,6 @@ async function openWorkspace() {
   ]);
   window.dayframeAccount = {
     storage: prepareLocalWorkspace(user, profile.data(), areas, tasks, days),
-    sampleEmailPilot: !hosted,
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
     signOut: () => signOut(auth),
     async saveFirstPlan(plan) {

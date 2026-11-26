@@ -278,7 +278,7 @@
 }
 summary.availability-summary { cursor: pointer; list-style: none; }
 summary.availability-summary::-webkit-details-marker { display: none; }
-summary.availability-summary:focus-visible, #email-sample-choices summary:focus-visible {
+summary.availability-summary:focus-visible {
   outline: 3px solid #a9a6ff; outline-offset: 2px; border-radius: 8px;
 }
 .availability-summary > span:not(.availability-edit) { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -308,7 +308,6 @@ summary.availability-summary:focus-visible, #email-sample-choices summary:focus-
 .reminder-track::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
 .reminder-switch[aria-checked="true"] .reminder-track { background: #5b56df; }
 .reminder-switch[aria-checked="true"] .reminder-track::after { transform: translateX(16px); }
-#email-sample-choices summary { width: fit-content; cursor: pointer; color: #5143a4; font-weight: 700; }
 
 
 /* F4 — priority-first Focus Studio (mobile-friendly, no duplicate task records) */
@@ -619,39 +618,3 @@ summary.availability-summary:focus-visible, #email-sample-choices summary:focus-
 .area-idea-panel summary { width: fit-content; font-weight: 700; cursor: pointer; }
 .area-idea-panel summary:focus-visible { outline: 3px solid #a9a6ff; outline-offset: 3px; }
 .area-idea-panel[open] summary { margin-bottom: .75rem; }
-
-.email-review-trigger { margin: 0 0 1rem; min-height: 44px; }
-#email-review {
-  width: min(100% - 1.5rem, 38rem);
-  max-height: calc(100dvh - 1.5rem);
-  padding: clamp(14px, 4vw, 26px);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  color: var(--ink);
-  background: #fff;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-#email-review::backdrop { background: #1d183984; }
-#email-review-title:focus { outline: none; }
-#email-review h2, #email-review h3 { margin: 0; }
-#email-sample-form, .email-message { margin-top: 1rem; }
-#email-sample-form label, .email-suggestion label { display: block; font-weight: 700; }
-.email-sample-controls, .email-suggestion-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
-.email-sample-controls select { flex: 1; min-width: 0; }
-#email-review select, #email-review input {
-  font: inherit; color: inherit; background: #fff; border: 1px solid #bdb7d8; border-radius: 8px;
-  min-height: 44px; padding: .45rem .6rem;
-}
-.email-suggestion { padding: .8rem; margin-top: .6rem; border: 1px solid var(--line); border-radius: 10px; }
-.email-suggestion label + label { margin-top: .6rem; }
-.email-suggestion label :is(input, select) { display: block; width: 100%; }
-.email-suggestion blockquote { margin: .65rem 0; padding: .45rem .65rem; border-left: 3px solid #8c81df; background: #f5f3fb; overflow-wrap: anywhere; }
-.email-kind { color: #5346a5; font-weight: 800; margin: 0 0 .35rem; }
-#email-review button { min-height: 44px; }
-#email-review-status:empty, .email-save-status:empty, #email-time-confirm[hidden] { display: none; }
-.email-save-status { color: #a42b3a; }
-#email-time-confirm input { width: auto; }
-@media (max-width: 780px) {
-  .content-grid .email-review-trigger { order: 3; justify-content: center; }
-}

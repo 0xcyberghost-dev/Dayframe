@@ -17,12 +17,6 @@ Open [the local preview](http://127.0.0.1:8780). Click **Start planning your day
 
 The first saved onboarding task persists across sign-out and sign-in while the emulators are running. Other planner changes are session-only in this slice. The preview keeps its workspace in memory and does not read or migrate the planner stored by earlier local builds.
 
-## Review Email to Dayframe
-
-In the local account preview, open **Your workspace → Edit preferences → Connected accounts → Try Email to Dayframe**. **Presentation and slides** opens immediately with an event and a separate task. Choose **Try another sample** for other examples. Each opens the regular planner form. The slides carry a deadline note and start with no scheduled work time.
-
-The pilot accepts only the bundled fictional messages. Its inbox and accepted planner items live in the signed-in page's in-memory workspace. Refresh or sign-out clears the pilot session. Normal task and event saves do not write through to Firestore. Real forwarding needs durable, account-scoped suggestion and planner writes before it can be enabled.
-
 ## Review founder access
 
 Create and verify a separate demo account. With the preview still running, open another terminal in this folder. On Windows PowerShell, run:

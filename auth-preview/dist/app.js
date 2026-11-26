@@ -571,7 +571,6 @@
     const focusMins = state.focusLog.filter(s => s.date === date).reduce((n, s) => n + s.minutes, 0);
     const selectedIsToday = date === today();
     return `<div class="content-grid"><div class="main-column"><section class="welcome"><div class="eyebrow">YOUR DAILY COMMAND CENTER</div><div class="welcome-row"><div><h1>${selectedIsToday ? `${getGreeting()}${state.settings.name ? `, ${esc(state.settings.name)}` : ''} <span aria-hidden="true">✳</span>` : dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric' })}</h1></div><button class="date-jump" data-pick-date="1">${ico('calendar')} ${dateLabel(date, { month: 'short', day: 'numeric', year: 'numeric' })}</button></div><input id="date-picker-inline" class="date-input" type="date" value="${date}" aria-label="Jump to date" />${weekStrip()}</section>${quickCapturePanel()}
-      ${emailInbox?.pendingCount() ? '<button type="button" class="outline-button email-review-trigger" id="email-review-trigger">Review email suggestions</button>' : ''}
       <div class="stats-grid">${statCard('Tasks completed', `${p.done}<small> / ${p.total}</small>`, 'For the selected day', 'check-circle', 'lilac')}${statCard('Time planned', `${hours(planned)}`, 'Tasks and commitments', 'clock', 'peach')}${statCard('Focus logged', `${hours(focusMins)}`, 'Finished focus sessions', 'sparkles', 'mint')}</div>
       ${renderDailyCompass(date)}
       <div class="section-heading"><div><h2>${selectedIsToday ? "Today's agenda" : 'Daily agenda'}</h2><span>${tasks.length} activities ${state.search ? ' · Search results' : ''}</span></div><div class="section-tools">${selectionAction()}<button class="outline-button" data-auto-plan="1" title="Preview times for one-time unscheduled tasks">${ico('sparkles')} Auto-arrange</button>${lastArrangeUndo ? `<button class="outline-button" data-undo-arrange="1">Undo arrangement</button>` : ''}<button class="subtle-button" data-add="1">+ Add task</button></div></div>${selectionToolbar()}${taskList(tasks, date, 'No tasks for this day yet.', true)}
@@ -1199,152 +1198,6 @@
     renderOnboarding();
   });
 
-  const emailReview = $('#email-review');
-  const emailInbox = account?.sampleEmailPilot ? DayframeEmailPilot.createInbox() : null;
-  let emailDraft = null;
-
-  function renderEmailReview(status = '') {
-    $('#email-review-status').textContent = status;
-    $('#email-review-messages').innerHTML = emailInbox.messages().map(message => {
-      const outcome = message.failed ? 'Processing failed. This sample could not be read.' :
-        message.suggestions.length ? '' : 'Nothing actionable found.';
-      return `<section class="email-message"><h3>${esc(message.subject)}</h3>${outcome ? `<p>${outcome}</p>` : ''}
-        ${message.suggestions.map(renderEmailSuggestion).join('')}</section>`;
-    }).join('');
-  }
-
-  function matchingEmailEvents(suggestion) {
-    return state.events.filter(event => event.title.trim().toLowerCase() === suggestion.title.trim().toLowerCase());
-  }
-
-  function renderEmailSuggestion(item) {
-    const label = { task: 'Task', event: 'Event', reschedule: 'Reschedule', cancel: 'Cancellation' }[item.kind];
-    if (item.status !== 'pending') return `<p><strong>${esc(item.savedTitle || item.title)}</strong> · ${esc(item.status)}</p>`;
-    const date = item.date ? dateLabel(item.date) : 'Choose a date';
-    const time = item.time ? formatTime(item.time) : 'Choose a time';
-    const when = item.kind === 'task' ? `Deadline · ${date}${item.time ? ` by ${time}` : ''}` :
-      item.kind === 'cancel' ? '' : `${date} · ${time}${item.explicitLocalTime ? ' · Local time' : ' · Confirm time zone'}`;
-    const change = item.kind === 'reschedule' || item.kind === 'cancel';
-    const matches = change ? matchingEmailEvents(item) : [];
-    const existing = !change ? '' : matches.length ?
-      `<label>Existing Calendar event<select name="existing" required>
-        ${matches.length > 1 ? '<option value="">Choose an event</option>' : ''}
-        ${matches.map(event => `<option value="${esc(event.id)}">${esc(event.title)} · ${esc(dateLabel(event.date))} · ${formatTime(event.time)}</option>`).join('')}
-      </select></label>` : '<p>No matching Calendar event. This suggestion is still available to review.</p>';
-    return `<form class="email-suggestion" data-email-item="${esc(item.key)}">
-      <p class="email-kind">${label}</p>
-      <label>Title<input name="title" maxlength="120" value="${esc(item.title)}" required ${item.kind === 'cancel' ? 'readonly' : ''}></label>
-      ${when ? `<p>${esc(when)}</p>` : ''}
-      ${existing}
-      <blockquote>${esc(item.source)}</blockquote>
-      <div class="email-suggestion-actions">
-        ${!change || matches.length ? `<button type="submit" class="primary-button">${item.kind === 'cancel' ? 'Remove this event' : 'Review details'}</button>` : ''}
-        <button type="button" class="quiet-button" data-email-dismiss="${esc(item.key)}">Dismiss</button>
-      </div></form>`;
-  }
-
-  function loadEmailSample(id) {
-    const before = emailInbox.pendingCount();
-    const result = emailInbox.receive(id, today());
-    if (result === 'duplicate') return 'This sample is already in your review history.';
-    render();
-    const count = emailInbox.pendingCount() - before;
-    return count ? `${count} suggestion${count === 1 ? '' : 's'} found.` : 'Sample received.';
-  }
-
-  function openEmailReview(status = '') {
-    if (!emailInbox) return;
-    renderEmailReview(status);
-    if (!emailReview.open) emailReview.showModal();
-    $('#email-review-title').focus();
-  }
-
-  function closeEmailReview() {
-    emailReview.close();
-    ($('#email-review-trigger') || $('#view-content')).focus({ preventScroll: true });
-  }
-
-  function pendingEmailSuggestion(key) {
-    return emailInbox?.messages().flatMap(message => message.suggestions)
-      .find(item => item.key === key && item.status === 'pending');
-  }
-
-  function returnToEmailReview(type) {
-    if (emailDraft?.type !== type) return;
-    const item = emailDraft.item;
-    emailDraft = null;
-    openEmailReview(item.status === 'pending' ? 'Suggestion still needs review.' : item.status + '.');
-  }
-
-  function markEmailSaved(type, title) {
-    if (emailDraft?.type !== type) return;
-    emailDraft.item.status = 'Saved';
-    emailDraft.item.savedTitle = title;
-  }
-
-  if (emailInbox) {
-    $('#email-pilot-config').hidden = false;
-    $('#email-sample').innerHTML = DayframeEmailPilot.samples.map(sample =>
-      `<option value="${esc(sample.id)}">${esc(sample.subject)}</option>`).join('');
-    $('#email-pilot-setup').addEventListener('click', () => {
-      closeSettings();
-      closeMobile();
-      const status = emailInbox.messages().length ? '' : loadEmailSample('presentation');
-      openEmailReview(status);
-    });
-    $('#close-email-review').addEventListener('click', closeEmailReview);
-    emailReview.addEventListener('cancel', event => { event.preventDefault(); closeEmailReview(); });
-    $('#email-sample-form').addEventListener('submit', event => {
-      event.preventDefault();
-      const status = loadEmailSample(event.currentTarget.elements.sample.value);
-      $('#email-sample-choices').open = false;
-      openEmailReview(status);
-    });
-    emailReview.addEventListener('click', event => {
-      const dismiss = event.target.closest('[data-email-dismiss]');
-      if (!dismiss) return;
-      const item = pendingEmailSuggestion(dismiss.dataset.emailDismiss);
-      if (!item) return;
-      item.status = 'Dismissed';
-      render();
-      openEmailReview('Suggestion dismissed.');
-    });
-    emailReview.addEventListener('submit', event => {
-      const form = event.target.closest('[data-email-item]');
-      if (!form) return;
-      event.preventDefault();
-      const item = pendingEmailSuggestion(form.dataset.emailItem);
-      const title = form.elements.title.value.trim();
-      if (!item || !title) return;
-      const match = form.elements.existing && matchingEmailEvents(item).find(entry => entry.id === form.elements.existing.value);
-      if (form.elements.existing && !match) {
-        openEmailReview('That event is no longer available. Review the suggestion again.');
-        return;
-      }
-      if (item.kind === 'cancel') {
-        if (!match || !removeCalendarEvent(match.id)) {
-          openEmailReview('Could not remove the event. The suggestion is still available.');
-          return;
-        }
-        item.status = 'Event removed';
-        render();
-        openEmailReview('Event removed from Calendar.');
-        return;
-      }
-      emailReview.close();
-      if (item.kind === 'task') {
-        emailDraft = { type: 'task', item };
-        openTask('', {
-          title, dueDate: item.date, time: '',
-          notes: item.time ? `Deadline: due by ${formatTime(item.time)}.` : ''
-        });
-      } else {
-        emailDraft = { type: 'event', item };
-        openEvent(match?.id || '', { title, date: item.date, time: item.time, confirmZone: !item.explicitLocalTime });
-      }
-    });
-  }
-
   const clockFields = new Map();
   const clockOptions = count => Array.from({length:count}, (_, index) => index);
   for (const group of document.querySelectorAll('[data-clock-field]')) {
@@ -1383,7 +1236,6 @@
     const duplicatePanel=$('#quickstart-duplicate');if(duplicatePanel)duplicatePanel.hidden=true;
     const t = state.tasks.find(t => t.id === id);
     const form = $('#task-form'); form.reset();
-    $('#email-task-save-status').textContent = '';
     form.elements.category.innerHTML = renderAreaOptions() + '<option value="+">Add an area…</option>';
     $('#task-area-suggestions').innerHTML = Object.entries(defaultAreas)
       .filter(([key]) => !categories[key]).map(([, area]) => `<option value="${esc(area.name)}"></option>`).join('');
@@ -1414,7 +1266,6 @@
   function closeTask() {
     $('#modal-backdrop').hidden = true;
     document.body.style.overflow = '';
-    returnToEmailReview('task');
   }
   function updateTaskPriorityChoice() {
     const form = $('#task-form');
@@ -1499,24 +1350,15 @@
     updateQuickStartDuplicate();
     $('#modal-title').textContent='Review suggested task';
   }
-  function openEvent(id = '', preset = null) {
+  function openEvent(id = '') {
     const e = state.events.find(e => e.id === id), f = $('#event-form'); f.reset();
-    $('#email-event-save-status').textContent = '';
     f.elements.id.value = e?.id || '';
-    f.elements.title.value = preset?.title ?? e?.title ?? '';
-    const confirmZone = preset?.confirmZone === true;
-    $('#email-time-confirm').hidden = !confirmZone;
-    f.elements.confirmedTimeZone.disabled = !confirmZone;
-    f.elements.confirmedTimeZone.required = confirmZone;
-    if (confirmZone) {
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      $('#email-time-confirm-label').textContent = `I checked this date and time in ${zone || 'my local time zone'}.`;
-    }
+    f.elements.title.value = e?.title ?? '';
     f.elements.category.innerHTML = renderAreaOptions();
     const requestedArea = e ? e.category ?? '' : state.view === 'area' ? state.activeArea : '';
     f.elements.category.value = categories[requestedArea] ? requestedArea : '';
-    f.elements.date.value = preset?.date ?? e?.date ?? state.selectedDate;
-    setClockField(f.elements.time, preset?.time ?? e?.time ?? '10:00');
+    f.elements.date.value = e?.date ?? state.selectedDate;
+    setClockField(f.elements.time, e?.time ?? '10:00');
     f.elements.duration.value = e?.duration || 60;
     f.elements.reminder.value = e?.reminder ?? 10;
     f.elements.location.value = e?.location || '';
@@ -1527,13 +1369,12 @@
       const btn = document.createElement('button'); btn.id = 'delete-event'; btn.type = 'button'; btn.className = 'quiet-button'; btn.style.marginRight = 'auto'; btn.innerHTML = `${ico('trash')} Delete`;
       $('#event-form .modal-actions').prepend(btn);
     }
-    if ($('#delete-event')) $('#delete-event').hidden = !e || !!preset;
+    if ($('#delete-event')) $('#delete-event').hidden = !e;
     setTimeout(() => f.elements.title.focus(), 30);
   }
   function closeEvent() {
     $('#event-backdrop').hidden = true;
     document.body.style.overflow = '';
-    returnToEmailReview('event');
   }
 
   function removeCalendarEvent(id) {
@@ -1859,7 +1700,6 @@
       });
       return;
     }
-    if (t.id === 'email-review-trigger') { openEmailReview(); return; }
     if (t.dataset.resource) { openResourceChoices(resourceCatalog.find(r => r.id === t.dataset.resource)); return; }
     if (t.dataset.topicChoice !== undefined) { const topic = state.resourceTopics?.[Number(t.dataset.topicChoice)]; if (topic) openTopicChoices(topic); return; }
     if (t.dataset.openSettings) { openSettings(); return; }
@@ -2171,11 +2011,7 @@
     else state.tasks.push({id:taskId,...values,completed:false,completedDates:[]});
     if (requestedPriority && !wasPriorityForDate) setPriorityIdsInMemory(priorityDate,[...destinationIds,taskId]);
     if (!requestedPriority && wasPriorityForDate) setPriorityIdsInMemory(priorityDate,destinationIds.filter(item=>item!==taskId));
-    if (!save()) {
-      if (emailDraft?.type === 'task') $('#email-task-save-status').textContent = 'Could not save this task. Your email suggestion is still available.';
-      return;
-    }
-    markEmailSaved('task', values.title);
+    if (!save()) return;
     compassChosen.clear();for(const key of priorityIdsForDate(state.selectedDate))compassChosen.add(key);
     closeTask(); render(); toast(requestedPriority ? 'Task saved and added to Daily Compass.' : (old ? 'Task updated.' : 'New task added.'));
   });
@@ -2193,17 +2029,12 @@
     if ($('#event-backdrop').hidden) return;
     const f=e.currentTarget.elements, title=f.title.value.trim(), date=f.date.value;
     if (!title || !date || !DayframeDataSafety.validTime(f.time.value)) return;
-    if (f.confirmedTimeZone.required && !f.confirmedTimeZone.checked) return;
     const category = categories[f.category.value] ? f.category.value : '';
     const values={title:title.slice(0,120),category,date,time:f.time.value,duration:Math.max(5,Math.min(720,Number(f.duration.value)||60)),reminder:Number(f.reminder.value),location:f.location.value.trim().slice(0,180)};
     const old=state.events.find(ev=>ev.id===f.id.value);
     if(old) Object.assign(old,values); else state.events.push({id:uid(),...values});
     state.selectedDate=date; state.calendarMonth=date.slice(0,7);
-    if (!save()) {
-      if (emailDraft?.type === 'event') $('#email-event-save-status').textContent = 'Could not save this event. Your email suggestion is still available.';
-      return;
-    }
-    markEmailSaved('event', values.title);
+    if (!save()) return;
     closeEvent(); render(); toast(old?'Event updated.':'Event added to your calendar.');
   });
   $('#event-form').addEventListener('click', e=>{
@@ -2339,7 +2170,7 @@
   $('#mobile-menu').addEventListener('click', () => { $('#sidebar').classList.toggle('open'); $('#mobile-overlay').hidden = !$('#sidebar').classList.contains('open'); });
   $('#mobile-overlay').addEventListener('click', closeMobile);
   document.addEventListener('keydown', (e) => {
-    if (!onboardingScreen.hidden || emailReview.open) return;
+    if (!onboardingScreen.hidden) return;
     if (e.key === 'Escape') {
       if (!$('#confirmation-backdrop').hidden) closeConfirmation();
       else if (!$('#resource-backdrop').hidden) closeResourceChoices();

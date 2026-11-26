@@ -14,7 +14,7 @@ const staticRoot = join(__dirname, 'dist');
 const assets = new Set([
   '/', '/index.html', '/login.html', '/signup.html', '/planner.html', '/admin',
   '/landing.css', '/landing.js', '/styles.css', '/app.js', '/data-safety.js',
-  '/compass-planner.js', '/email-pilot.js', '/dm-sans-latin-700-normal.woff2', '/dm-sans-OFL.txt',
+  '/compass-planner.js', '/dm-sans-latin-700-normal.woff2', '/dm-sans-OFL.txt',
   '/generated/account.js', '/generated/workspace.js', '/generated/founder.js', '/admin.css'
 ]);
 const types = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',

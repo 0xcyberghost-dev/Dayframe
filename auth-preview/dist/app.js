@@ -925,7 +925,7 @@
     const count = state.tasks.length, completed = state.tasks.filter(t => t.completed || (t.completedDates || []).length).length;
     const upcomingEvents = [...state.events].filter(e=>e.date>=today()).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).slice(0,3);
     return `<section class="page-intro"><div class="eyebrow">YOUR PERSONAL CORNER</div><h1>Your workspace</h1><p>One place to see the things you are organizing in Dayframe.</p></section>
-      <div class="workspace-hero card"><div class="workspace-avatar">${esc((state.settings.name || 'Y').charAt(0).toUpperCase())}</div><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2>${state.settings.name ? `${esc(state.settings.name)}'s space` : 'Your space'}</h2><p>Customize your routine, keep track of your activities, and make it yours.</p></div><div class="workspace-actions"><button class="outline-button" data-open-settings="1">${ico('settings')} Edit preferences</button>${account ? '<button class="outline-button sign-out-button" id="account-sign-out" type="button">Sign out</button>' : ''}</div></div>
+      <div class="workspace-hero card"><div class="workspace-avatar">${esc((state.settings.name || 'Y').charAt(0).toUpperCase())}</div><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2>${state.settings.name ? `${esc(state.settings.name)}'s space` : 'Your space'}</h2><p>Customize your routine, keep track of your activities, and make it yours.</p></div><div class="workspace-actions"><button class="outline-button" data-open-settings="1">${ico('settings')} Open settings</button>${account ? '<button class="outline-button sign-out-button" id="account-sign-out" data-sign-out type="button">Sign out</button>' : ''}</div></div>
       <div class="workspace-overview"><div class="card workspace-stat"><span>My tasks</span><strong>${count}</strong><button data-view="all">View all ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Tasks with progress</span><strong>${completed}</strong><button data-view="today">Open My day ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Calendar events</span><strong>${state.events.length}</strong><button data-view="calendar">View calendar ${ico('arrow')}</button></div></div>
       <div class="workspace-panels"><section class="card workspace-panel"><div class="section-heading"><h2>My areas</h2><button class="subtle-button" data-open-area="1">+ Add area</button></div><p>These are your categories. You decide what belongs in your planner.</p><div class="workspace-area-list">${Object.entries(categories).map(([id,c])=>`<button data-category="${esc(id)}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span>${ico('chevron')}</button>`).join('')}</div></section><section class="card workspace-panel"><div class="section-heading"><h2>Upcoming events</h2><button class="subtle-button" data-view="calendar">Calendar</button></div>${upcomingEvents.length ? upcomingEvents.map(e=>`<div class="workspace-event"><span>${dateLabel(e.date,{month:'short',day:'numeric'})}</span><strong>${esc(e.title)}</strong><small>${formatTime(e.time)}</small></div>`).join('') : '<p>No upcoming events yet. Add your next appointment in Calendar.</p>'}</section></div>`;
   }
@@ -1349,20 +1349,26 @@
   }
   function openSettings(editHours = false) {
     if (state.view !== 'settings') {
-      const { name, clock, availableFrom, availableUntil } = $('#settings-form').elements;
-      name.value = state.settings.name;
+      const { clock, availableFrom, availableUntil } = $('#settings-form').elements;
+      $('#settings-name-form').elements.name.value = state.settings.name;
       clock.value = state.settings.clock;
       setClockField(availableFrom, state.settings.availableFrom);
       setClockField(availableUntil, state.settings.availableUntil);
       updateAvailableHoursLabel();
-      $('#settings-save-status').textContent = account?.preferencesUnavailable
+      const unavailable = Boolean(account?.preferencesUnavailable);
+      $('#settings-name-status').textContent = '';
+      $('#settings-save-status').textContent = unavailable
         ? 'Account settings could not load. Defaults are shown. Reload before editing.'
         : '';
-      $('#settings-form').querySelector('[type="submit"]').disabled = Boolean(account?.preferencesUnavailable);
+      for (const button of document.querySelectorAll('#settings-name-form [type="submit"], #settings-form [type="submit"]')) {
+        button.disabled = unavailable || plannerSavePending;
+      }
       $('#settings-timezone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Browser local time';
       $('#settings-identity').hidden = !account?.email;
       $('#settings-email').textContent = account?.email || '';
       $('#settings-reset').hidden = !account?.canResetPassword;
+      $('#settings-google-password').hidden = !account?.usesGoogle || account.canResetPassword;
+      $('#settings-sign-out').hidden = !account?.signOut;
       $('#settings-feedback').hidden = !account?.sendFeedback;
       $('#settings-privacy').hidden = !account?.savePreferences;
       setView('settings');
@@ -1753,7 +1759,7 @@
   }
   document.addEventListener('click', (event) => {
     const t = event.target.closest('button, a[data-template]'); if (!t) return;
-    if (t.id === 'account-sign-out' && account) {
+    if (t.hasAttribute('data-sign-out') && account) {
       t.disabled = true;
       account.signOut().catch(() => {
         t.disabled = false;
@@ -2220,14 +2226,40 @@
     for (const field of [availableFrom, availableUntil]) clockFields.get(field)(field.value, event.target.value);
     updateAvailableHoursLabel();
   });
-  $('#settings-form').addEventListener('submit', async event => {
+  async function saveSettingsSection(localSettings, accountSettings, status, successMessage) {
+    if (plannerSavePending || account?.preferencesUnavailable) return;
+    const buttons = [...document.querySelectorAll('#settings-name-form [type="submit"], #settings-form [type="submit"]')];
+    const navigation = [$('#sidebar'), $('.topbar')];
+    plannerSavePending = true;
+    navigation.forEach(element => { element.inert = true; });
+    buttons.forEach(button => { button.disabled = true; });
+    status.textContent = 'Saving…';
+    try {
+      await account?.savePreferences?.(accountSettings);
+      Object.assign(state.settings, localSettings);
+      if (!save()) throw new Error('Could not update the planner view');
+      render();
+      status.textContent = successMessage;
+    } catch {
+      status.textContent = 'Could not save. Try again.';
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+      navigation.forEach(element => { element.inert = false; });
+      plannerSavePending = false;
+    }
+  }
+
+  $('#settings-name-form').addEventListener('submit', event => {
     event.preventDefault();
-    const form = event.currentTarget;
-    const f = form.elements;
-    const button = form.querySelector('[type="submit"]');
-    if (button.disabled) return;
-    const from = DayframeCompass.toMin(f.availableFrom.value);
-    const until = DayframeCompass.toMin(f.availableUntil.value);
+    const settings = { name: event.currentTarget.elements.name.value.trim() };
+    void saveSettingsSection(settings, settings, $('#settings-name-status'), 'Display name saved.');
+  });
+
+  $('#settings-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const { availableFrom, availableUntil, clock } = event.currentTarget.elements;
+    const from = DayframeCompass.toMin(availableFrom.value);
+    const until = DayframeCompass.toMin(availableUntil.value);
     const status = $('#settings-save-status');
     if (from === null || until === null || until - from < 15 || until - from > 900) {
       status.textContent = 'Available hours must span 15 minutes to 15 hours.';
@@ -2235,27 +2267,9 @@
       $('#available-from-hour').focus();
       return;
     }
-    const settings = { name: f.name.value.trim(), clock: f.clock.value,
-      availableFrom: f.availableFrom.value, availableUntil: f.availableUntil.value };
-    const navigation = [$('#sidebar'), $('.topbar')];
-    plannerSavePending = true;
-    navigation.forEach(element => { element.inert = true; });
-    button.disabled = true;
-    status.textContent = 'Saving…';
-    try {
-      await account?.savePreferences?.({ name: settings.name, clock: settings.clock,
-        availableFromMinutes: from, availableUntilMinutes: until });
-      Object.assign(state.settings, settings);
-      if (!save()) throw new Error('Could not update the planner view');
-      render();
-      status.textContent = 'Settings saved.';
-    } catch {
-      status.textContent = 'Could not save settings. Try again.';
-    } finally {
-      button.disabled = false;
-      navigation.forEach(element => { element.inert = false; });
-      plannerSavePending = false;
-    }
+    const settings = { clock: clock.value, availableFrom: availableFrom.value, availableUntil: availableUntil.value };
+    void saveSettingsSection(settings, { clock: settings.clock,
+      availableFromMinutes: from, availableUntilMinutes: until }, status, 'Planning preferences saved.');
   });
 
   $('#settings-reset').addEventListener('click', async event => {

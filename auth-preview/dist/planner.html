@@ -7,7 +7,7 @@
   <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
   <title>Dayframe — My Day</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-  <link rel="stylesheet" href="./styles.css?v=2.4.11" />
+  <link rel="stylesheet" href="./styles.css?v=2.4.12" />
 </head>
 <body>
   <div id="workspace-startup" class="workspace-startup workspace-opening">
@@ -60,6 +60,7 @@
         <button class="nav-item" data-view="all"><svg><use href="#i-check-circle"/></svg><span>Tasks &amp; events</span></button>
         <button class="nav-item" data-view="timetable"><svg><use href="#i-calendar"/></svg><span>Weekly schedule</span></button>
         <button class="nav-item" data-view="focus"><svg><use href="#i-clock"/></svg><span>Focus studio</span></button>
+        <button class="nav-item" data-view="workspace"><svg><use href="#i-grid"/></svg><span>Your workspace</span></button>
       </nav>
       <div class="sidebar-divider"></div>
       <div class="sidebar-section-label with-action">MY AREAS <button id="add-area" class="area-add" aria-label="Add a custom area">+</button></div>
@@ -78,16 +79,23 @@
       <main id="view-content" class="view-content" tabindex="-1"></main>
       <main id="settings-page" class="view-content settings-page" aria-labelledby="settings-title" hidden>
         <section class="page-intro"><h1 id="settings-title" tabindex="-1">Settings</h1></section>
-        <form id="settings-form" class="task-form">
-          <section class="card settings-section" aria-labelledby="settings-account">
-            <h2 id="settings-account">Account</h2>
-            <div id="settings-identity" class="settings-row" hidden>
-              <div><strong id="settings-email"></strong><small>Email verified</small></div>
-              <button id="settings-reset" class="outline-button" type="button" hidden>Reset password</button>
-            </div>
-            <p id="settings-reset-status" role="status"></p>
+        <section class="card settings-section" aria-labelledby="settings-account">
+          <h2 id="settings-account">Account</h2>
+          <div id="settings-identity" class="settings-row" hidden>
+            <div><strong id="settings-email"></strong><small>Email verified</small></div>
+          </div>
+          <form id="settings-name-form" class="task-form">
             <label>Display name<input name="name" maxlength="40" placeholder="What should we call you?" /></label>
-          </section>
+            <div class="settings-actions"><p id="settings-name-status" role="status"></p><button class="primary-button" type="submit">Save name</button></div>
+          </form>
+          <div class="settings-row settings-account-actions">
+            <button id="settings-reset" class="outline-button" type="button" hidden>Reset password</button>
+            <a id="settings-google-password" class="outline-button" href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer" hidden>Manage password in Google</a>
+            <button id="settings-sign-out" class="outline-button sign-out-button" data-sign-out type="button" hidden>Sign out</button>
+          </div>
+          <p id="settings-reset-status" role="status"></p>
+        </section>
+        <form id="settings-form" class="task-form">
           <section class="card settings-section" aria-labelledby="settings-planning">
             <h2 id="settings-planning">Planning</h2>
             <div>
@@ -128,7 +136,7 @@
               </select>
             </div>
             <div class="settings-row"><strong>Local time zone</strong><span id="settings-timezone"></span></div>
-            <div class="settings-actions"><p id="settings-save-status" role="status"></p><button class="primary-button" type="submit">Save settings</button></div>
+            <div class="settings-actions"><p id="settings-save-status" role="status"></p><button class="primary-button" type="submit">Save planning preferences</button></div>
           </section>
         </form>
         <section class="card settings-section" aria-labelledby="reminders-label">

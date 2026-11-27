@@ -634,3 +634,18 @@ summary.availability-summary:focus-visible {
 .settings-section [role="status"]:empty { display: none; }
 .ampm-fields.clock-24h { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .settings-btn[aria-current="page"] { color: #564dd1; background: #eeebfc; }
+#settings-title { width: fit-content; }
+#settings-title:focus-visible { outline: 2px solid #8d80ea; outline-offset: 4px; border-radius: 4px; }
+#settings-name-form label { color: #303953; font-size: .875rem; }
+#settings-name-form input { border-color: #aaa2dd; background: #fcfbff; }
+.settings-account-actions { justify-content: flex-start; }
+.settings-account-actions .sign-out-button { margin-inline-start: auto; }
+.workspace-hero {
+  color: #fff;
+  border-color: transparent;
+  background:
+    radial-gradient(circle at 92% -35%, transparent 0 105px, #abaaff20 106px 139px, transparent 140px),
+    linear-gradient(115deg, #272e49, #3e4575);
+}
+.workspace-hero .eyebrow, .workspace-hero p { color: #dedfff; }
+.workspace-hero .workspace-avatar { color: #fff; background: #ffffff23; }

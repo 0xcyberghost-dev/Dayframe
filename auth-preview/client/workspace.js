@@ -219,6 +219,7 @@ async function openWorkspace() {
     preferencesUnavailable: preferences === null,
     email: user.email,
     canResetPassword,
+    usesGoogle: user.providerData.some(provider => provider.providerId === 'google.com'),
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
     signOut: () => signOut(auth),
     isLocked: () => workspaceLocked,
@@ -233,8 +234,10 @@ async function openWorkspace() {
       await runTransaction(db, async transaction => {
         requireCurrentUser();
         // Commit online so the form only confirms a saved preference after server acknowledgement.
-        await transaction.get(preferencesRef);
-        transaction.set(preferencesRef, settings);
+        const existing = await transaction.get(preferencesRef);
+        const defaults = { name: (user.displayName || '').trim().slice(0, 40),
+          clock: '12', availableFromMinutes: 540, availableUntilMinutes: 1080 };
+        transaction.set(preferencesRef, { ...(existing.data() ?? defaults), ...settings });
       });
     },
     sendFeedback({ category, message, allowReply }) {

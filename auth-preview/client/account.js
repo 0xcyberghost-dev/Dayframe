@@ -185,7 +185,8 @@ try {
       showUser(auth.currentUser, googleError(error));
     }
   } else {
-    showUser(user);
+    const expired = !user && !creating && !founder && new URLSearchParams(location.search).get('session') === 'idle';
+    showUser(user, expired ? 'You were signed out after 30 minutes of inactivity.' : '');
   }
 } catch {
   status.textContent = 'Could not connect to Dayframe. Reload the page and try again.';

@@ -17,6 +17,8 @@ Open [the local preview](http://127.0.0.1:8780). Click **Start planning your day
 
 Tasks, task completion, calendar events, and areas persist across reload and sign-out while the emulators are running. Daily Compass selections, weekly schedule entries, focus history, and planner preferences remain session-only. The preview does not import data stored by earlier local builds.
 
+An idle workspace signs out after 30 minutes without interaction. Saved records reload at sign-in. Sign out before leaving a shared device. A running focus timer or an unsaved form does not extend the inactivity window.
+
 ## Review founder access
 
 Create and verify a separate demo account. With the preview still running, open another terminal in this folder. On Windows PowerShell, run:

@@ -1711,7 +1711,7 @@
 
   const seenReminders = new Set();
   function checkReminders() {
-    if (plannerSavePending || !remindersEnabled()) return;
+    if (account?.isLocked?.() || plannerSavePending || !remindersEnabled()) return;
     const now = Date.now(), day = today(), tomorrow = addDays(day, 1);
     const possible = [
       ...dailyTasks(day, false).filter(t => t.time && Number(t.reminder) >= 0 && !isDone(t, day)).map(t => ({...t, date:day, key:`task-${t.id}-${day}`})),

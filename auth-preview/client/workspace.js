@@ -9,6 +9,95 @@ const retry = document.querySelector('#workspace-retry');
 const workspace = document.querySelector('#account-workspace');
 const onboarding = document.querySelector('#onboarding-screen');
 const startupSignOut = document.querySelector('#workspace-sign-out');
+const idleTimeout = 30 * 60 * 1000;
+let workspaceLocked = false;
+
+function protectIdleWorkspace(user) {
+  const key = `dayframe.workspaceActivity.${user.uid}`;
+  let lastActivity = Date.now();
+  let timer;
+  try {
+    const previous = Number(sessionStorage.getItem(key));
+    if (previous > 0 && previous <= lastActivity) lastActivity = previous;
+  } catch { /* The current tab can still track inactivity in memory. */ }
+
+  function rememberActivity() {
+    try { sessionStorage.setItem(key, String(lastActivity)); }
+    catch { /* In-memory inactivity tracking remains active. */ }
+  }
+
+  function forgetActivity() {
+    clearTimeout(timer);
+    try { sessionStorage.removeItem(key); }
+    catch { /* Session storage is unavailable. */ }
+  }
+
+  async function leaveWorkspace() {
+    startupSignOut.disabled = true;
+    try {
+      await signOut(auth);
+      forgetActivity();
+      location.replace(workspaceLocked ? '/login.html?session=idle' : '/login.html');
+    } catch {
+      startupSignOut.disabled = false;
+      status.textContent = workspaceLocked
+        ? 'Workspace locked. Choose Sign out to end this session.'
+        : 'Could not sign out. Try again.';
+      startupSignOut.focus();
+    }
+  }
+
+  function checkActivity() {
+    clearTimeout(timer);
+    if (workspaceLocked) return;
+    const remaining = idleTimeout - (Date.now() - lastActivity);
+    if (remaining > 0) {
+      timer = setTimeout(checkActivity, remaining);
+      return;
+    }
+    workspaceLocked = true;
+    workspace.style.display = onboarding.style.display = 'none';
+    workspace.hidden = onboarding.hidden = true;
+    workspace.inert = onboarding.inert = true;
+    startup.hidden = false;
+    loader.hidden = retry.hidden = true;
+    startupSignOut.hidden = false;
+    status.textContent = 'Signing you out after inactivity…';
+    void leaveWorkspace();
+  }
+
+  function recordActivity(event) {
+    if (!event.isTrusted || document.hidden || !startup.hidden) return;
+    checkActivity();
+    if (workspaceLocked) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    lastActivity = Date.now();
+    rememberActivity();
+  }
+
+  onAuthStateChanged(auth, current => {
+    if (current?.uid === user.uid) return;
+    forgetActivity();
+    if (!workspaceLocked) location.replace('/login.html');
+  });
+  startupSignOut.addEventListener('click', leaveWorkspace);
+  for (const event of ['pointerdown', 'keydown', 'click', 'scroll', 'input']) {
+    document.addEventListener(event, recordActivity, true);
+  }
+  document.addEventListener('visibilitychange', checkActivity);
+  window.addEventListener('focus', checkActivity);
+  window.addEventListener('pagehide', event => {
+    if (event.persisted) workspace.hidden = onboarding.hidden = true;
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) location.reload();
+  });
+  rememberActivity();
+  checkActivity();
+}
 
 function prepareLocalWorkspace(user, profile, areas, tasks, events, days) {
   const records = new Map();
@@ -73,17 +162,8 @@ async function openWorkspace() {
     location.replace('/login.html');
     return;
   }
-  onAuthStateChanged(auth, current => {
-    if (current?.uid !== user.uid) location.replace('/login.html');
-  });
-  startupSignOut.addEventListener('click', async () => {
-    startupSignOut.disabled = true;
-    try { await signOut(auth); }
-    catch {
-      startupSignOut.disabled = false;
-      status.textContent = 'Could not sign out. Try again.';
-    }
-  });
+  protectIdleWorkspace(user);
+  if (workspaceLocked) return;
   if (hosted) {
     const membership = await getDocFromServer(doc(db, 'betaMembers', user.uid));
     if (membership.data()?.enabled !== true) {
@@ -108,10 +188,12 @@ async function openWorkspace() {
   ]);
   const savedDocuments = new Map(Object.entries({ areas, tasks, events }).flatMap(([name, snapshot]) =>
     snapshot.docs.map(record => [`${name}/${record.id}`, record.data()])));
+  if (workspaceLocked || auth.currentUser?.uid !== user.uid) return;
   window.dayframeAccount = {
     storage: prepareLocalWorkspace(user, profile.data(), areas, tasks, events, days),
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
     signOut: () => signOut(auth),
+    isLocked: () => workspaceLocked,
     async savePlannerChanges(before, after) {
       if (auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
       const previous = plannerDocuments(before);
@@ -159,6 +241,7 @@ async function openWorkspace() {
   };
 
   await import('/app.js');
+  if (workspaceLocked || auth.currentUser?.uid !== user.uid) return;
   loader.hidden = true;
   startup.hidden = true;
   if (onboarding.hidden) workspace.hidden = false;
@@ -166,9 +249,11 @@ async function openWorkspace() {
 
 try { await openWorkspace(); }
 catch {
-  onboarding.hidden = true;
-  startup.hidden = false;
-  loader.hidden = true;
-  retry.hidden = false;
-  status.textContent = 'Could not load your account workspace. Reload this page and try again.';
+  if (!workspaceLocked) {
+    onboarding.hidden = true;
+    startup.hidden = false;
+    loader.hidden = true;
+    retry.hidden = false;
+    status.textContent = 'Could not load your account workspace. Reload this page and try again.';
+  }
 }

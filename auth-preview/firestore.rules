@@ -49,6 +49,30 @@ service cloud.firestore {
         && data.onboardingComplete is bool;
     }
 
+    function validSettings(data) {
+      let fields = ['name', 'clock', 'availableFromMinutes', 'availableUntilMinutes'];
+      let from = data.availableFromMinutes;
+      let until = data.availableUntilMinutes;
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && optionalText(data.name, 40)
+        && data.clock in ['12', '24']
+        && from is int && until is int && from >= 0 && until < 1440
+        && until - from >= 15 && until - from <= 900;
+    }
+
+    match /betaFeedback/{feedbackId} {
+      allow get: if isFounder();
+      allow list: if isFounder() && request.query.limit <= 30;
+      allow create: if request.resource.data.keys().hasAll(['uid', 'category', 'message', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'category', 'message', 'createdAt', 'replyEmail'])
+        && ownsWorkspace(request.resource.data.uid)
+        && request.resource.data.category in ['problem', 'suggestion', 'other']
+        && validText(request.resource.data.message, 1500)
+        && request.resource.data.createdAt == request.time
+        && (!('replyEmail' in request.resource.data)
+          || request.resource.data.replyEmail == request.auth.token.email);
+    }
+
     function validArea(data) {
       return data.keys().hasAll(['name', 'color'])
         && data.keys().hasOnly(['name', 'color', 'goal'])
@@ -129,6 +153,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if ownsWorkspace(uid);
       allow create, update: if ownsWorkspace(uid) && validProfile(request.resource.data);
+
+      match /preferences/settings {
+        allow get: if ownsWorkspace(uid);
+        allow create, update: if ownsWorkspace(uid) && validSettings(request.resource.data);
+      }
 
       match /areas/{areaId} {
         allow get, list: if ownsWorkspace(uid);

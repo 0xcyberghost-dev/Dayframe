@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { test, before, after } = require('node:test');
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
-const { doc, collection, deleteDoc, getDoc, getDocs, setDoc, writeBatch } = require('firebase/firestore');
+const { doc, collection, deleteDoc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, writeBatch } = require('firebase/firestore');
 
 const date = '2026-11-23';
 const area = { name: 'University', color: 'purple' };
@@ -126,6 +126,42 @@ test('planner changes accept normal fields and deny access from a second verifie
   await assertSucceeds(deleteDoc(eventRef));
   assert.equal((await getDoc(taskRef)).exists(), false);
   assert.equal((await getDoc(eventRef)).exists(), false);
+});
+
+test('settings are validated and scoped to one account and feedback can only be read by the founder', async () => {
+  const email = 'bob@example.test';
+  const member = env.authenticatedContext('bob', { email_verified: true, email }).firestore();
+  const other = env.authenticatedContext('alice', { email_verified: true }).firestore();
+  const founder = env.authenticatedContext('feedback-founder', {
+    email_verified: true, email: 'owner@example.test', firebase: { sign_in_provider: 'google.com' }
+  }).firestore();
+  const settingsPath = 'users/bob/preferences/settings';
+  const settings = { name: 'Sam', clock: '24', availableFromMinutes: 0, availableUntilMinutes: 900 };
+  await assertSucceeds(setDoc(doc(member, settingsPath), settings));
+  assert.deepEqual((await assertSucceeds(getDoc(doc(member, settingsPath)))).data(), settings);
+  await assertFails(getDoc(doc(other, settingsPath)));
+  await assertFails(setDoc(doc(other, settingsPath), settings));
+  for (const patch of [{ clock: '23' }, { availableUntilMinutes: 901 }, { availableUntilMinutes: 5 }, { isAdmin: true }]) {
+    await assertFails(setDoc(doc(member, settingsPath), { ...settings, ...patch }));
+  }
+
+  const feedback = { uid: 'bob', category: 'suggestion', message: 'Show a lighter calendar grid.', createdAt: serverTimestamp() };
+  const feedbackRef = doc(member, 'betaFeedback/report');
+  await assertSucceeds(setDoc(feedbackRef, feedback));
+  await assertSucceeds(setDoc(doc(member, 'betaFeedback/with-reply'), { ...feedback, replyEmail: email }));
+  await assertFails(setDoc(feedbackRef, feedback));
+  await assertFails(setDoc(doc(member, 'betaFeedback/bad-address'), { ...feedback, replyEmail: 'someone@example.test' }));
+  await assertFails(setDoc(doc(member, 'betaFeedback/bad-account'), { ...feedback, uid: 'alice' }));
+  await assertFails(getDoc(feedbackRef));
+  await assertFails(getDoc(doc(other, feedbackRef.path)));
+  await assertFails(getDocs(query(collection(member, 'betaFeedback'), limit(30))));
+  await env.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), 'founderAccess/owner'), {
+    uid: 'feedback-founder', email: 'owner@example.test'
+  }));
+  await assertFails(getDocs(collection(founder, 'betaFeedback')));
+  const inbox = await assertSucceeds(getDocs(query(collection(founder, 'betaFeedback'), orderBy('createdAt', 'desc'), limit(30))));
+  assert.equal(inbox.size, 2);
+  assert.equal(inbox.docs.find(item => item.id === 'report').data().replyEmail, undefined);
 });
 
 test('revoking membership denies further workspace requests', async () => {

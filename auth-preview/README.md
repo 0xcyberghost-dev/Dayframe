@@ -67,6 +67,12 @@ A Google sign-in still uses the beta membership check. If Firebase reports that 
 
 The dashboard reads aggregate metrics from `founderOverview/summary` when a trusted process supplies them. Workspace users cannot read or write this document, and clients cannot change the owner assignment.
 
+### Workspace settings and beta feedback
+
+Deploy the Firestore rules before Hosting for this update. Settings saves display name, available hours, and the 12/24-hour display preference in the signed-in account. Older accounts start with the existing defaults. Browser reminders keep their device-specific setting. Accounts with an email-and-password sign-in method can send themselves a reset link in Settings.
+
+Approved beta members can submit feedback in Settings. The founder's hosted dashboard shows the latest 30 submissions. The form includes the account email only when the sender opts into a reply. The founder rule controls reading the inbox.
+
 ### Refresh founder metrics
 
 From a trusted shell, authenticate with Application Default Credentials for a service account authorized on `dayframe-dev`. It needs Firebase Authentication user-list access and Firestore read/write access. For local use without downloading a key, authorize your Google account to impersonate that service account and run `gcloud auth application-default login --impersonate-service-account SERVICE_ACCOUNT_EMAIL`. Then run `npm run metrics:refresh` from this folder. Firebase CLI Hosting login is separate. Keep administrator credentials outside the repository and Hosting build.

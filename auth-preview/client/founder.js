@@ -1,5 +1,5 @@
 import { signOut } from 'firebase/auth';
-import { doc, getDocFromServer } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocsFromServer, limit, orderBy, query } from 'firebase/firestore';
 import { accountRequest, auth, db, hosted, startAuth } from './firebase-client.js';
 
 const status = document.querySelector('#founder-status');
@@ -8,6 +8,39 @@ const leave = document.querySelector('#founder-sign-out');
 
 const description = document.querySelector('#founder-description');
 const overview = document.querySelector('#founder-overview');
+
+async function showFeedback() {
+  const inbox = document.querySelector('#founder-feedback');
+  const feedbackStatus = document.querySelector('#founder-feedback-status');
+  inbox.hidden = false;
+  feedbackStatus.textContent = 'Loading feedback…';
+  try {
+    const reports = await getDocsFromServer(query(collection(db, 'betaFeedback'), orderBy('createdAt', 'desc'), limit(30)));
+    feedbackStatus.textContent = reports.empty ? 'No feedback yet.' : '';
+    const types = { problem: 'Problem report', suggestion: 'Suggestion', other: 'Other feedback' };
+    const items = reports.docs.map(report => {
+      const data = report.data();
+      const card = document.createElement('article');
+      card.className = 'chart-card';
+      const heading = document.createElement('h3');
+      heading.textContent = types[data.category] || 'Feedback';
+      const message = document.createElement('p');
+      message.textContent = data.message;
+      message.style.whiteSpace = 'pre-wrap';
+      message.style.overflowWrap = 'anywhere';
+      card.append(heading, message);
+      if (data.replyEmail) {
+        const contact = document.createElement('p');
+        contact.textContent = `Reply to ${data.replyEmail}`;
+        card.append(contact);
+      }
+      return card;
+    });
+    document.querySelector('#founder-feedback-items').replaceChildren(...items);
+  } catch {
+    feedbackStatus.textContent = 'Could not load feedback. Reload to try again.';
+  }
+}
 
 function showHostedOverview(snapshot) {
   const summary = snapshot.data();
@@ -67,6 +100,7 @@ try {
     try {
       const snapshot = await getDocFromServer(doc(db, 'founderOverview', 'summary'));
       showHostedOverview(snapshot);
+      await showFeedback();
     } catch (error) {
       status.textContent = error.code === 'permission-denied'
         ? 'This account does not have founder access. Sign out and use your founder Google account.'

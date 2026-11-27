@@ -242,9 +242,10 @@
       return (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1);
     });
   }
-  function formatTime(time) {
+  function formatTime(time, clock = state.settings.clock) {
     if (!time) return 'Anytime';
     if (!DayframeDataSafety.validTime(time)) return 'Unscheduled';
+    if (clock === '24') return time;
     const [h, m] = time.split(':').map(Number);
     return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
   }
@@ -964,8 +965,13 @@
     </div>`;
   }
   function render() {
-    const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'Tasks & events', timetable: 'Weekly schedule', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', area:categories[state.activeArea]?.name || 'My area' };
-    $('#view-content').innerHTML = recoveryBanner() + ({ today: renderToday, calendar: renderCalendar, upcoming: renderUpcoming, all: renderAll, timetable: renderTimetable, focus: renderFocus, resources: renderResources, workspace: renderWorkspace, area:renderAreaDashboard }[state.view] || renderToday)();
+    const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'Tasks & events', timetable: 'Weekly schedule', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', settings: 'Settings', area:categories[state.activeArea]?.name || 'My area' };
+    const showingSettings = state.view === 'settings';
+    $('#settings-page').hidden = !showingSettings;
+    $('#view-content').hidden = showingSettings;
+    if (showingSettings) $('#settings-btn').setAttribute('aria-current', 'page');
+    else $('#settings-btn').removeAttribute('aria-current');
+    if (!showingSettings) $('#view-content').innerHTML = recoveryBanner() + ({ today: renderToday, calendar: renderCalendar, upcoming: renderUpcoming, all: renderAll, timetable: renderTimetable, focus: renderFocus, resources: renderResources, workspace: renderWorkspace, area:renderAreaDashboard }[state.view] || renderToday)();
     $('#breadcrumb-current').textContent = titles[state.view];
     // Other views have their own in-page actions.
     $('#add-task-top').style.display = state.view === 'today' ? '' : 'none';
@@ -990,7 +996,6 @@
 
   function openOnboarding() {
     onboarding = { step: 1, areas: [], area: '', areaName: '', title: '', duration: 25, repeat: false, draftId: uid() };
-    closeSettings();
     workspaceSurface.hidden = true;
     onboardingScreen.hidden = false;
     renderOnboarding();
@@ -1240,24 +1245,33 @@
     const [hour, minute, meridiem] = group.querySelectorAll('select');
     const anytime = group.hasAttribute('data-optional') ? '<option value="">Anytime</option>' :
       hour.required ? '<option value="">Choose hour</option>' : '';
-    hour.innerHTML = anytime + clockOptions(12).map(index => `<option>${index + 1}</option>`).join('');
     minute.innerHTML = clockOptions(60).map(index => `<option value="${index}">${String(index).padStart(2, '0')}</option>`).join('');
-    const setTime = time => {
+    let clock;
+    const setTime = (time, format = state.settings.clock) => {
+      if (clock !== format) {
+        clock = format;
+        const is24 = clock === '24';
+        hour.innerHTML = anytime + clockOptions(is24 ? 24 : 12).map(index =>
+          is24 ? `<option value="${index}">${String(index).padStart(2, '0')}</option>` : `<option>${index + 1}</option>`).join('');
+        meridiem.hidden = is24;
+        meridiem.parentElement.classList.toggle('clock-24h', is24);
+      }
       value.value = time;
       const [hours, minutes] = time ? time.split(':').map(Number) : [0, 0];
-      hour.value = time ? String(hours % 12 || 12) : '';
+      hour.value = time ? String(clock === '24' ? hours : hours % 12 || 12) : '';
       minute.value = String(minutes);
       meridiem.value = hours >= 12 ? 'PM' : 'AM';
-      minute.disabled = meridiem.disabled = !time;
+      minute.disabled = !time;
+      meridiem.disabled = !time || clock === '24';
     };
     clockFields.set(value, setTime);
     group.addEventListener('change', () => {
       if (!hour.value) {
-        setTime('');
+        setTime('', clock);
         return;
       }
-      const hours = Number(hour.value) % 12 + (meridiem.value === 'PM' ? 12 : 0);
-      setTime(minsToTime(hours * 60 + Number(minute.value)));
+      const hours = clock === '24' ? Number(hour.value) : Number(hour.value) % 12 + (meridiem.value === 'PM' ? 12 : 0);
+      setTime(minsToTime(hours * 60 + Number(minute.value)), clock);
     });
   }
   function setClockField(field, time) {
@@ -1326,27 +1340,35 @@
   $('#task-category').addEventListener('change', updateTaskAreaField);
   $('#task-form').elements.dueDate.addEventListener('change', updateTaskPriorityChoice);
   $('#task-form').elements.priority.addEventListener('change', updateTaskPriorityChoice);
-  function availableHoursLabel(from = '09:00', until = '18:00') {
-    return `${formatTime(from)}–${formatTime(until)}`;
+  function availableHoursLabel(from = '09:00', until = '18:00', clock) {
+    return `${formatTime(from, clock)}–${formatTime(until, clock)}`;
   }
   function updateAvailableHoursLabel() {
-    const form = $('#settings-form');
-    $('#available-hours-range').textContent = availableHoursLabel(form.elements.availableFrom.value, form.elements.availableUntil.value);
+    const { availableFrom, availableUntil, clock } = $('#settings-form').elements;
+    $('#available-hours-range').textContent = availableHoursLabel(availableFrom.value, availableUntil.value, clock.value);
   }
   function openSettings(editHours = false) {
-    closeMobile();
-    const form = $('#settings-form');
-    form.elements.name.value = state.settings.name;
-    setClockField(form.elements.availableFrom, state.settings.availableFrom || '09:00');
-    setClockField(form.elements.availableUntil, state.settings.availableUntil || '18:00');
-    updateAvailableHoursLabel();
-    $('#available-hours-editor').open = editHours === true;
-    $('#settings-timezone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Browser local time';
+    if (state.view !== 'settings') {
+      const { name, clock, availableFrom, availableUntil } = $('#settings-form').elements;
+      name.value = state.settings.name;
+      clock.value = state.settings.clock;
+      setClockField(availableFrom, state.settings.availableFrom);
+      setClockField(availableUntil, state.settings.availableUntil);
+      updateAvailableHoursLabel();
+      $('#settings-save-status').textContent = '';
+      $('#settings-timezone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Browser local time';
+      $('#settings-identity').hidden = !account?.email;
+      $('#settings-email').textContent = account?.email || '';
+      $('#settings-reset').hidden = !account?.canResetPassword;
+      $('#settings-feedback').hidden = !account?.sendFeedback;
+      $('#settings-privacy').hidden = !account?.savePreferences;
+      setView('settings');
+    } else closeMobile();
     updateReminderSwitch();
-    $('#settings-backdrop').hidden = false; document.body.style.overflow = 'hidden';
+    $('#available-hours-editor').open = editHours === true;
     if (editHours === true) $('#available-from-hour').focus();
+    else $('#settings-title').focus();
   }
-  function closeSettings() { $('#settings-backdrop').hidden = true; document.body.style.overflow = ''; }
   async function toggleTask(id, date) {
     const t = state.tasks.find(t => t.id === id); if (!t) return;
     if (t.repeat === 'daily' || t.repeat === 'weekly') {
@@ -1489,7 +1511,7 @@
     $('#confirm-cancel').textContent = 'Keep it';
     $('#confirm-proceed').className = 'danger-button';
     $('#confirmation-backdrop .confirm-symbol').hidden = false;
-    const anotherModalOpen = ['#modal-backdrop','#event-backdrop','#area-backdrop','#settings-backdrop','#timetable-backdrop'].some(selector => !$(selector).hidden);
+    const anotherModalOpen = ['#modal-backdrop','#event-backdrop','#area-backdrop','#timetable-backdrop'].some(selector => !$(selector).hidden);
     document.body.style.overflow = anotherModalOpen ? 'hidden' : '';
   }
   function nextWeekday(dayIndex) { let date = today(); for (let i=0;i<7;i++) { if (parseDate(date).getDay() === dayIndex) return date; date=addDays(date,1); } return today(); }
@@ -1599,7 +1621,7 @@
       proposal.push({id:task.id, title:task.title,time:minsToTime(slot)});
       intervals.push([slot,slot+length]); cursor=slot+length+15;
     }
-    if (!proposal.length) return toast('No open slots between 9 AM and 9 PM without crossing commitments.');
+    if (!proposal.length) return toast(`No open slots between ${formatTime('09:00')} and ${formatTime('21:00')} without crossing commitments.`);
     const preview=proposal.slice(0,5).map(p=>`${formatTime(p.time)} · ${p.title}`).join(' • ');
     requestConfirmation('Review suggested times',
       `${proposal.length} one-time task${proposal.length===1?'':'s'} will be scheduled around existing tasks, calendar events and timetable periods. Recurring tasks will not change. ${preview}${proposal.length>5?' …':''}. You can undo immediately afterward.`,
@@ -1684,9 +1706,10 @@
     const toggle = $('#enable-reminders');
     toggle.setAttribute('aria-checked', String(enabled));
     toggle.disabled = permission === 'unavailable' || permission === 'denied';
+    $('#reminder-bell').setAttribute('href', enabled ? '#i-bell' : '#i-bell-off');
     $('#reminder-switch-text').textContent = enabled ? 'On' : 'Off';
     $('#reminder-status').textContent = message || ({
-      denied: 'Blocked in browser.',
+      denied: 'Blocked by browser.',
       unavailable: 'Unavailable in this browser.'
     }[permission] || 'While Dayframe is open.');
   }
@@ -2187,26 +2210,97 @@
   $('#close-area').addEventListener('click',closeArea);
   $('#cancel-area').addEventListener('click',closeArea);
   $('#area-backdrop').addEventListener('click',e=>{if(e.target===e.currentTarget)closeArea();});
-  $('#settings-btn').addEventListener('click', openSettings);
-  $('#close-settings').addEventListener('click', closeSettings);
-  $('#cancel-settings').addEventListener('click', closeSettings);
-  $('#settings-backdrop').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeSettings(); });
+  $('#settings-btn').addEventListener('click', () => openSettings());
   $('#available-hours-editor').addEventListener('change', updateAvailableHoursLabel);
-  $('#settings-form').addEventListener('submit', (e) => {
-    e.preventDefault();const f=e.currentTarget.elements;
-    const from=DayframeCompass.toMin(f.availableFrom.value),until=DayframeCompass.toMin(f.availableUntil.value);
-    if (from === null || until === null || until-from < 15 || until-from > 900) {
+  $('#settings-clock').addEventListener('change', event => {
+    const { availableFrom, availableUntil } = event.target.form.elements;
+    for (const field of [availableFrom, availableUntil]) clockFields.get(field)(field.value, event.target.value);
+    updateAvailableHoursLabel();
+  });
+  $('#settings-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const f = form.elements;
+    const button = form.querySelector('[type="submit"]');
+    if (button.disabled) return;
+    const from = DayframeCompass.toMin(f.availableFrom.value);
+    const until = DayframeCompass.toMin(f.availableUntil.value);
+    const status = $('#settings-save-status');
+    if (from === null || until === null || until - from < 15 || until - from > 900) {
+      status.textContent = 'Available hours must span 15 minutes to 15 hours.';
       $('#available-hours-editor').open = true;
       $('#available-from-hour').focus();
-      return toast('Available hours must span 15 minutes to 15 hours.');
+      return;
     }
-    state.settings.name=f.name.value.trim().slice(0,40);
-    state.settings.availableFrom=f.availableFrom.value;
-    state.settings.availableUntil=f.availableUntil.value;
-    if(!save())return;
-    closeSettings();render();toast('Preferences saved. Suggested times updated.');
+    const settings = { name: f.name.value.trim(), clock: f.clock.value,
+      availableFrom: f.availableFrom.value, availableUntil: f.availableUntil.value };
+    const navigation = [$('#sidebar'), $('.topbar')];
+    plannerSavePending = true;
+    navigation.forEach(element => { element.inert = true; });
+    button.disabled = true;
+    status.textContent = 'Saving…';
+    try {
+      await account?.savePreferences?.({ name: settings.name, clock: settings.clock,
+        availableFromMinutes: from, availableUntilMinutes: until });
+      Object.assign(state.settings, settings);
+      if (!save()) throw new Error('Could not update the planner view');
+      render();
+      status.textContent = 'Settings saved.';
+    } catch {
+      status.textContent = 'Could not save settings. Try again.';
+    } finally {
+      button.disabled = false;
+      navigation.forEach(element => { element.inert = false; });
+      plannerSavePending = false;
+    }
+  });
+
+  $('#settings-reset').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const status = $('#settings-reset-status');
+    button.disabled = true;
+    try {
+      await account.resetPassword();
+      status.textContent = 'Reset link sent. Check your inbox.';
+    } catch (error) {
+      status.textContent = error.code === 'auth/too-many-requests'
+        ? 'Too many requests. Wait a moment and try again.' : 'Could not send the reset link. Try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('#feedback-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('[type="submit"]');
+    if (!account?.sendFeedback || button.disabled) return;
+    const f = form.elements;
+    const message = f.message.value.trim();
+    const status = $('#settings-feedback-status');
+    if (!message) {
+      status.textContent = 'Enter a message before sending.';
+      f.message.focus();
+      return;
+    }
+    const feedback = { message, category: f.category.value, allowReply: f.allowReply.checked };
+    button.disabled = true;
+    status.textContent = 'Sending…';
+    try {
+      await account.sendFeedback(feedback);
+      if (f.message.value.trim() === message && f.category.value === feedback.category
+        && f.allowReply.checked === feedback.allowReply) form.reset();
+      status.textContent = 'Feedback sent. Thank you.';
+    } catch {
+      status.textContent = 'Could not send feedback. Try again.';
+    } finally {
+      button.disabled = false;
+    }
   });
   $('#enable-reminders').addEventListener('click', toggleBrowserReminders);
+  window.addEventListener('focus', () => {
+    if (state.view === 'settings' && !$('#enable-reminders').matches(':focus')) updateReminderSwitch();
+  });
   $('#global-search').addEventListener('input', (e) => { state.search = e.target.value.trim(); if (state.search && state.view !== 'all') state.view = 'all'; render(); });
   $('#mobile-menu').addEventListener('click', () => { $('#sidebar').classList.toggle('open'); $('#mobile-overlay').hidden = !$('#sidebar').classList.contains('open'); });
   $('#mobile-overlay').addEventListener('click', closeMobile);
@@ -2215,10 +2309,10 @@
     if (e.key === 'Escape') {
       if (!$('#confirmation-backdrop').hidden) closeConfirmation();
       else if (!$('#resource-backdrop').hidden) closeResourceChoices();
-      else { closeTask(); closeSettings(); closeEvent(); closePeriod(); closeArea(); closeMobile(); }
+      else { closeTask(); closeEvent(); closePeriod(); closeArea(); closeMobile(); }
     }
     const isEditing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
-    const noModal=['#modal-backdrop','#settings-backdrop','#event-backdrop','#timetable-backdrop','#area-backdrop','#confirmation-backdrop','#resource-backdrop'].every(s=>$(s).hidden);
+    const noModal=['#modal-backdrop','#event-backdrop','#timetable-backdrop','#area-backdrop','#confirmation-backdrop','#resource-backdrop'].every(s=>$(s).hidden);
     if (e.key === '/' && !isEditing && noModal) { e.preventDefault(); $('#global-search').focus(); }
     if (e.key.toLowerCase() === 'n' && !isEditing && noModal) { e.preventDefault(); openTask(); }
   });

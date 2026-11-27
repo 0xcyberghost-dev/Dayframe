@@ -1,5 +1,5 @@
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, collection, getDocFromServer, getDocsFromServer, runTransaction } from 'firebase/firestore';
+import { onAuthStateChanged, sendPasswordResetEmail, signOut } from 'firebase/auth';
+import { addDoc, doc, collection, getDocFromServer, getDocsFromServer, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db, startAuth, accountRequest, hosted } from './firebase-client.js';
 
 const startup = document.querySelector('#workspace-startup');
@@ -99,7 +99,11 @@ function protectIdleWorkspace(user) {
   checkActivity();
 }
 
-function prepareLocalWorkspace(user, profile, areas, tasks, events, days) {
+function clockTime(minutes) {
+  return [Math.floor(minutes / 60), minutes % 60].map(part => String(part).padStart(2, '0')).join(':');
+}
+
+function prepareLocalWorkspace(user, profile, preferences, areas, tasks, events, days) {
   const records = new Map();
   const storage = {
     getItem: key => records.get(key) ?? null,
@@ -107,7 +111,16 @@ function prepareLocalWorkspace(user, profile, areas, tasks, events, days) {
     removeItem: key => records.delete(key)
   };
   const write = (key, value) => storage.setItem(key, JSON.stringify(value));
-  write('dayframe.settings.v1', { name: (user.displayName || '').trim().slice(0, 40), onboardingComplete: profile?.onboardingComplete === true });
+  const settings = {
+    name: preferences?.name ?? (user.displayName || '').trim().slice(0, 40),
+    onboardingComplete: profile?.onboardingComplete === true
+  };
+  if (preferences) {
+    settings.clock = preferences.clock;
+    settings.availableFrom = clockTime(preferences.availableFromMinutes);
+    settings.availableUntil = clockTime(preferences.availableUntilMinutes);
+  }
+  write('dayframe.settings.v1', settings);
   write('dayframe.generalized.v2', '1');
   const savedAreas = Object.fromEntries(areas.docs.map(area => {
     const data = area.data();
@@ -179,8 +192,10 @@ async function openWorkspace() {
   }
 
   const profileRef = doc(db, 'users', user.uid);
-  const [profile, areas, tasks, events, days] = await Promise.all([
+  const preferencesRef = doc(profileRef, 'preferences', 'settings');
+  const [profile, preferences, areas, tasks, events, days] = await Promise.all([
     getDocFromServer(profileRef),
+    getDocFromServer(preferencesRef),
     getDocsFromServer(collection(profileRef, 'areas')),
     getDocsFromServer(collection(profileRef, 'tasks')),
     getDocsFromServer(collection(profileRef, 'events')),
@@ -189,11 +204,39 @@ async function openWorkspace() {
   const savedDocuments = new Map(Object.entries({ areas, tasks, events }).flatMap(([name, snapshot]) =>
     snapshot.docs.map(record => [`${name}/${record.id}`, record.data()])));
   if (workspaceLocked || auth.currentUser?.uid !== user.uid) return;
+  const canResetPassword = user.providerData.some(provider => provider.providerId === 'password');
+  function requireCurrentUser() {
+    if (workspaceLocked || auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
+    return auth.currentUser;
+  }
   window.dayframeAccount = {
-    storage: prepareLocalWorkspace(user, profile.data(), areas, tasks, events, days),
+    storage: prepareLocalWorkspace(user, profile.data(), preferences.data(), areas, tasks, events, days),
+    email: user.email,
+    canResetPassword,
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
     signOut: () => signOut(auth),
     isLocked: () => workspaceLocked,
+    resetPassword() {
+      const current = requireCurrentUser();
+      if (!canResetPassword || !current.email) throw new Error('Account does not use a password');
+      return sendPasswordResetEmail(auth, current.email);
+    },
+    async savePreferences(settings) {
+      requireCurrentUser();
+      await runTransaction(db, async transaction => {
+        requireCurrentUser();
+        // Commit online so the form only confirms a saved preference after server acknowledgement.
+        await transaction.get(preferencesRef);
+        transaction.set(preferencesRef, settings);
+      });
+    },
+    sendFeedback({ category, message, allowReply }) {
+      const current = requireCurrentUser();
+      return addDoc(collection(db, 'betaFeedback'), {
+        uid: current.uid, category, message, createdAt: serverTimestamp(),
+        ...(allowReply && current.email ? { replyEmail: current.email } : {})
+      });
+    },
     async savePlannerChanges(before, after) {
       if (auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
       const previous = plannerDocuments(before);

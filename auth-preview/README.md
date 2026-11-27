@@ -15,7 +15,7 @@ Wait for the install to finish successfully before starting the preview.
 
 Open [the local preview](http://127.0.0.1:8780). Click **Start planning your day**, create a demo account, and follow the verification link printed in the preview terminal. A display name is optional and may match another account's. The preview password policy requires 12–128 characters, a capital letter, a number, and a supported symbol such as !, @, or #. Back in Dayframe, click **I verified my email**. In the standalone three-screen guide, choose one or more areas, then save a first task for one area. My Day opens after you save or skip. Sign out and sign back in to find the same task and areas in My Day.
 
-The first saved onboarding task persists across sign-out and sign-in while the emulators are running. Other planner changes are session-only in this slice. The preview keeps its workspace in memory and does not read or migrate the planner stored by earlier local builds.
+Tasks, task completion, calendar events, and areas persist across reload and sign-out while the emulators are running. Daily Compass selections, weekly schedule entries, focus history, and planner preferences remain session-only. The preview does not import data stored by earlier local builds.
 
 ## Review founder access
 
@@ -48,7 +48,7 @@ The Hosting build uses the public Firebase Web SDK directly. The local emulator 
 3. Create or confirm the Firestore database. In its Rules tab, compare the active rules to `firestore.rules` in this directory. For a new database, or after reviewing any existing rules, use `npm run deploy:rules` to activate the verified-email and invite restrictions. This command replaces the active Firestore rules.
 4. Run `npm run hosting:login` to authorize the Firebase CLI and then `npm run deploy:hosting`. Open the Hosting URL printed by Firebase. This command deploys Hosting files only.
 
-Visitors can view the landing page and create accounts. A verified account enters the workspace only when a project administrator adds the document `betaMembers/<Authentication UID>` with the Boolean field `enabled: true`. The user can select **Try again** after approval. Test sign-up, the real verification email, the invite screen, and saving a first task before sharing the URL more widely. The areas selected during onboarding and the first task sync to Firestore. Other planner changes remain session-only. The local sample dashboard stays in the emulator. The hosted founder dashboard is available at `/admin` and reads a Firestore document protected by the founder rule.
+Visitors can view the landing page and create accounts. A verified account enters the workspace only when a project administrator adds the document `betaMembers/<Authentication UID>` with the Boolean field `enabled: true`. The user can select **Try again** after approval. Test sign-up, the real verification email, the invite screen, and task and event persistence before sharing the URL more widely. Apply the updated rules before deploying the planner build. The local sample dashboard stays in the emulator. The hosted founder dashboard is available at `/admin` and reads a Firestore document protected by the founder rule.
 
 ### Google sign-in on the Firebase URL
 

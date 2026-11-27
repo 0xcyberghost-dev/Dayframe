@@ -87,6 +87,7 @@
   let migrationPending = false;
   let lastArrangeUndo = null;
   let lastCommitted = null;
+  let plannerSavePending = false;
   let rawRecoveryExported = false;
   // Daily Compass V2: opt-in, read-only session preview. No migrations or writes.
   let compassOpen = false, compassDirectionVisible = true, compassDraft = null;
@@ -99,6 +100,7 @@
   }
   function restoreSnapshot(snapshot) {
     if (!snapshot) return;
+    snapshot = structuredClone(snapshot);
     for (const key of ['tasks','settings','focusLog','events','timetable','plans','priorities']) state[key]=snapshot[key];
     for (const key of Object.keys(categories)) delete categories[key];
     Object.assign(categories,snapshot.areas);
@@ -117,6 +119,38 @@
       toast('Your changes were NOT saved. Existing saved data was preserved; check browser storage.');
     }
     return false;
+  }
+  async function savePlannerChanges() {
+    const previous = lastCommitted;
+    if (!save()) return false;
+    if (!account) return true;
+
+    // The account store is an in-memory projection. Keep it hidden from edits
+    // and restore it if the server rejects the staged change.
+    const workspace = $('#account-workspace');
+    const controls = [...workspace.children].filter(element => element instanceof HTMLElement && element.id !== 'toast' && !element.inert);
+    const previousFocus = document.activeElement;
+    plannerSavePending = true;
+    controls.forEach(element => { element.inert = true; });
+    toast('Saving to your account…', 0);
+    try {
+      await account.savePlannerChanges(previous, lastCommitted);
+      $('#toast').classList.remove('show');
+      $('#toast').textContent = '';
+      return true;
+    } catch (error) {
+      restoreSnapshot(previous);
+      save();
+      render();
+      toast(error?.code === 'dayframe/conflict'
+        ? 'This item changed in another tab or device. Reload to see the latest version.'
+        : 'Could not save to your account. Check your connection and try again.', 8000);
+      return false;
+    } finally {
+      controls.forEach(element => { element.inert = false; });
+      plannerSavePending = false;
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    }
   }
   function recoveryBanner() {
     if (!safeStore.issues.length && !storageFailure && !safeStore.conflict) return '';
@@ -193,10 +227,11 @@
   let focusMode = 'work';
   const BREAK_SECONDS = 5 * 60;
 
-  function toast(message) {
+  function toast(message, duration = 3100) {
     if (storageFailure) message = 'Your changes were NOT saved. Existing data was preserved. Check storage and export a recovery copy.';
     const el = $('#toast'); el.textContent = message; el.classList.add('show');
-    clearTimeout(toastHandle); toastHandle = setTimeout(() => el.classList.remove('show'), 3100);
+    clearTimeout(toastHandle);
+    if (duration) toastHandle = setTimeout(() => el.classList.remove('show'), duration);
   }
   function isDone(task, date) { return task.repeat === 'daily' || task.repeat === 'weekly' ? (task.completedDates || []).includes(date) : !!task.completed; }
   function occurs(task, date) { return task.repeat === 'daily' ? task.dueDate <= date : task.repeat === 'weekly' ? task.dueDate <= date && parseDate(task.dueDate).getDay() === parseDate(date).getDay() : task.dueDate === date; }
@@ -785,7 +820,7 @@
       <p class="compact-info">No focus session starts automatically.</p>
     </section>`;
   }
-  function sessionAction(action) {
+  async function sessionAction(action) {
     if (action==='skip' && focusMode==='break' && !sessionOutcome) {
       clearInterval(timerHandle);state.focus.running=false;focusMode='work';sessionOutcome=null;state.focus.remaining=state.focus.duration;render();return;
     }
@@ -795,7 +830,7 @@
       if (!t || isDone(t,sessionOutcome.date)) { sessionOutcome=null;render();return; }
       if (t.repeat==='daily'||t.repeat==='weekly') t.completedDates=[...new Set([...(t.completedDates||[]),sessionOutcome.date])].sort();
       else t.completed=true;
-      if (!save()) return; // save() rolls back on failure.
+      if (!await savePlannerChanges()) return;
       const completedDate=sessionOutcome.date;
       sessionOutcome=null;focusMode='work';state.focus.remaining=state.focus.duration;
       priorityHandoff=getPriorityHandoff(completedDate,t.id);
@@ -1236,6 +1271,8 @@
     const duplicatePanel=$('#quickstart-duplicate');if(duplicatePanel)duplicatePanel.hidden=true;
     const t = state.tasks.find(t => t.id === id);
     const form = $('#task-form'); form.reset();
+    form.dataset.newRecordId = t ? '' : uid();
+    form.dataset.newAreaId = '';
     form.elements.category.innerHTML = renderAreaOptions() + '<option value="+">Add an area…</option>';
     $('#task-area-suggestions').innerHTML = Object.entries(defaultAreas)
       .filter(([key]) => !categories[key]).map(([, area]) => `<option value="${esc(area.name)}"></option>`).join('');
@@ -1310,13 +1347,13 @@
     if (editHours === true) $('#available-from-hour').focus();
   }
   function closeSettings() { $('#settings-backdrop').hidden = true; document.body.style.overflow = ''; }
-  function toggleTask(id, date) {
+  async function toggleTask(id, date) {
     const t = state.tasks.find(t => t.id === id); if (!t) return;
     if (t.repeat === 'daily' || t.repeat === 'weekly') {
       const dates = new Set(t.completedDates || []); dates.has(date) ? dates.delete(date) : dates.add(date);
       t.completedDates = [...dates].sort();
     } else t.completed = !t.completed;
-    save(); render();
+    if (await savePlannerChanges()) render();
   }
   // Quick-start never writes a task. It only opens the ordinary creation form
   // with suggested values, preserving the F1 make-priority choice.
@@ -1352,6 +1389,7 @@
   }
   function openEvent(id = '') {
     const e = state.events.find(e => e.id === id), f = $('#event-form'); f.reset();
+    f.dataset.newRecordId = e ? '' : uid();
     f.elements.id.value = e?.id || '';
     f.elements.title.value = e?.title ?? '';
     f.elements.category.innerHTML = renderAreaOptions();
@@ -1377,11 +1415,6 @@
     document.body.style.overflow = '';
   }
 
-  function removeCalendarEvent(id) {
-    if (!state.events.some(event => event.id === id)) return false;
-    state.events = state.events.filter(event => event.id !== id);
-    return save();
-  }
   function openPeriod(id = '') {
     const period = state.timetable.find(p => p.id === id), form = $('#timetable-form');
     form.reset(); form.elements.id.value = period?.id || '';
@@ -1407,6 +1440,7 @@
   }
   function openArea(id = '') {
     const area=categories[id], form=$('#area-form'); form.reset();
+    form.dataset.newRecordId = area ? '' : `area-${uid()}`;
     form.elements.id.value = area ? id : '';
     form.elements.name.value = area?.name || '';
     form.elements.goal.value = area?.goal || '';
@@ -1422,14 +1456,14 @@
     const area=categories[id]; if(!area)return;
     const others=Object.entries(categories).filter(([key])=>key!==id);
     const items = [...state.tasks, ...state.events].filter(item => item.category === id);
-    requestConfirmation(`Delete ${area.name}?`, items.length ? 'Choose an area for its tasks and events, or keep them with no area.' : 'This area will be removed from your workspace.', 'Delete area',()=>{
+    requestConfirmation(`Delete ${area.name}?`, items.length ? 'Choose an area for its tasks and events, or keep them with no area.' : 'This area will be removed from your workspace.', 'Delete area', async () => {
       const destination=$('#area-move-target').value;
       for (const item of items) item.category = destination;
       if(Object.hasOwn(defaultAreas,id))hiddenAreas.add(id);
       delete categories[id];
+      if (!await savePlannerChanges()) return;
       state.activeArea=categories[destination]?destination:Object.keys(categories)[0];
       state.view='workspace';clearTaskSelection();
-      if (!save()) return;
       closeArea();render();toast(`${area.name} deleted.`);
     });
     $('#area-move-wrap').hidden = !items.length;
@@ -1569,24 +1603,24 @@
     const preview=proposal.slice(0,5).map(p=>`${formatTime(p.time)} · ${p.title}`).join(' • ');
     requestConfirmation('Review suggested times',
       `${proposal.length} one-time task${proposal.length===1?'':'s'} will be scheduled around existing tasks, calendar events and timetable periods. Recurring tasks will not change. ${preview}${proposal.length>5?' …':''}. You can undo immediately afterward.`,
-      'Accept proposed times', () => {
+      'Accept proposed times', async () => {
         const undo=[];
         for (const entry of proposal) {
           const t=state.tasks.find(t=>t.id===entry.id && t.repeat==='none' && !t.time);
           if (t) { undo.push({id:t.id, before:t.time, after:entry.time}); t.time=entry.time; }
         }
         if (!undo.length) return;
-        if (!save()) return;
+        if (!await savePlannerChanges()) return;
         lastArrangeUndo=undo;render();toast(`Scheduled ${undo.length} task${undo.length===1?'':'s'}. Use Undo arrangement to revert.`);
       });
   }
-  function undoArrange() {
+  async function undoArrange() {
     if (!lastArrangeUndo) return;
     for (const entry of lastArrangeUndo) {
       const t=state.tasks.find(t=>t.id===entry.id);
       if (t && t.time===entry.after) t.time=entry.before;
     }
-    if (!save()) return;
+    if (!await savePlannerChanges()) return;
     lastArrangeUndo=null;render();toast('Arrangement undone.');
   }
   function setView(view) {
@@ -1613,6 +1647,7 @@
     state.focus.remaining = Math.max(0, Math.ceil((state.focus.deadline - Date.now()) / 1000));
     updateTimerDisplay();
     if (state.focus.remaining === 0) {
+      if (plannerSavePending) return; // Finish logging after the account save settles.
       state.focus.running = false; clearInterval(timerHandle);
       if (focusMode==='break') {sessionOutcome={type:'break'};render();return;}
       const t=state.tasks.find(x=>x.id===state.focus.linkedTaskId), date=today();
@@ -1676,7 +1711,7 @@
 
   const seenReminders = new Set();
   function checkReminders() {
-    if (!remindersEnabled()) return;
+    if (plannerSavePending || !remindersEnabled()) return;
     const now = Date.now(), day = today(), tomorrow = addDays(day, 1);
     const possible = [
       ...dailyTasks(day, false).filter(t => t.time && Number(t.reminder) >= 0 && !isDone(t, day)).map(t => ({...t, date:day, key:`task-${t.id}-${day}`})),
@@ -1767,10 +1802,11 @@
       const ids = [...selectedTaskIds].filter(id => state.tasks.some(item => item.id === id));
       if (!ids.length) return;
       const label = ids.length === 1 ? state.tasks.find(item => item.id === ids[0]).title : `${ids.length} selected tasks`;
-      requestConfirmation(ids.length === 1 ? 'Delete this task?' : `Delete ${ids.length} tasks?`, `“${label}” will be permanently removed from your planner, including any repeating schedule. This cannot be undone.`, ids.length === 1 ? 'Delete task' : `Delete ${ids.length} tasks`, () => {
+      requestConfirmation(ids.length === 1 ? 'Delete this task?' : `Delete ${ids.length} tasks?`, `“${label}” will be permanently removed from your planner, including any repeating schedule. This cannot be undone.`, ids.length === 1 ? 'Delete task' : `Delete ${ids.length} tasks`, async () => {
         const toDelete = new Set(ids);
         state.tasks = state.tasks.filter(item => !toDelete.has(item.id));
-        clearTaskSelection(); save(); render(); toast(`${ids.length} task${ids.length === 1 ? '' : 's'} deleted.`);
+        if (!await savePlannerChanges()) return;
+        clearTaskSelection(); render(); toast(`${ids.length} task${ids.length === 1 ? '' : 's'} deleted.`);
       }); return;
     }
 
@@ -1961,7 +1997,7 @@
     duplicateQuickStartApproved=true;updateQuickStartDuplicate();
     toast('Creating another matching task is allowed. Review before saving.');
   });
-  $('#task-form').addEventListener('submit', (e) => {
+  $('#task-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if ($('#modal-backdrop').hidden) return;
     const f = e.currentTarget.elements;
@@ -1978,9 +2014,11 @@
       f.newArea.focus();
       return toast('Enter a name for the new area.');
     }
-    const category = f.category.value === '+' ? existingArea || defaultArea || `area-${uid()}` : f.category.value;
+    const form = e.currentTarget;
+    if (f.category.value === '+' && !existingArea && !defaultArea) form.dataset.newAreaId ||= `area-${uid()}`;
+    const category = f.category.value === '+' ? existingArea || defaultArea || form.dataset.newAreaId : f.category.value;
     const values = { title: title.slice(0, 120), category, priority: f.priority.value, dueDate: date, time: f.time.value, duration: Math.max(5, Math.min(240, Number(f.duration.value) || 30)), repeat: f.repeat.value, reminder:Number(f.reminder.value), notes: f.notes.value.trim().slice(0, 500) };
-    const taskId=old?.id || uid();
+    const taskId=old?.id || form.dataset.newRecordId;
     const requestedPriority = f.makePriority.checked && !f.makePriority.disabled;
     const priorityDate=date;
     const destinationIds=priorityIdsForDate(priorityDate);
@@ -2011,20 +2049,21 @@
     else state.tasks.push({id:taskId,...values,completed:false,completedDates:[]});
     if (requestedPriority && !wasPriorityForDate) setPriorityIdsInMemory(priorityDate,[...destinationIds,taskId]);
     if (!requestedPriority && wasPriorityForDate) setPriorityIdsInMemory(priorityDate,destinationIds.filter(item=>item!==taskId));
-    if (!save()) return;
+    if (!await savePlannerChanges()) return;
     compassChosen.clear();for(const key of priorityIdsForDate(state.selectedDate))compassChosen.add(key);
     closeTask(); render(); toast(requestedPriority ? 'Task saved and added to Daily Compass.' : (old ? 'Task updated.' : 'New task added.'));
   });
   $('#task-form').addEventListener('click', (e) => {
     if (e.target.closest('#delete-task')) {
       const id = $('#modal-backdrop').dataset.editId, t = state.tasks.find(t => t.id === id);
-      if (t) requestConfirmation('Delete this task?', `“${t.title}” will be removed from your planner. This cannot be undone.`, 'Delete task', () => {
+      if (t) requestConfirmation('Delete this task?', `“${t.title}” will be removed from your planner. This cannot be undone.`, 'Delete task', async () => {
         state.tasks = state.tasks.filter(item => item.id !== id);
-        save(); closeTask(); render(); toast('Task deleted.');
+        if (!await savePlannerChanges()) return;
+        closeTask(); render(); toast('Task deleted.');
       });
     }
   });
-  $('#event-form').addEventListener('submit', (e) => {
+  $('#event-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if ($('#event-backdrop').hidden) return;
     const f=e.currentTarget.elements, title=f.title.value.trim(), date=f.date.value;
@@ -2032,16 +2071,17 @@
     const category = categories[f.category.value] ? f.category.value : '';
     const values={title:title.slice(0,120),category,date,time:f.time.value,duration:Math.max(5,Math.min(720,Number(f.duration.value)||60)),reminder:Number(f.reminder.value),location:f.location.value.trim().slice(0,180)};
     const old=state.events.find(ev=>ev.id===f.id.value);
-    if(old) Object.assign(old,values); else state.events.push({id:uid(),...values});
+    if(old) Object.assign(old,values); else state.events.push({id:e.currentTarget.dataset.newRecordId,...values});
+    if (!await savePlannerChanges()) return;
     state.selectedDate=date; state.calendarMonth=date.slice(0,7);
-    if (!save()) return;
     closeEvent(); render(); toast(old?'Event updated.':'Event added to your calendar.');
   });
   $('#event-form').addEventListener('click', e=>{
     if(e.target.closest('#delete-event')) {
       const id=$('#event-backdrop').dataset.editId, ev=state.events.find(ev=>ev.id===id);
-      if(ev) requestConfirmation('Delete this event?', `“${ev.title}” will be removed from your calendar. This cannot be undone.`, 'Delete event', () => {
-        if (!removeCalendarEvent(id)) return;
+      if(ev) requestConfirmation('Delete this event?', `“${ev.title}” will be removed from your calendar. This cannot be undone.`, 'Delete event', async () => {
+        state.events = state.events.filter(event => event.id !== id);
+        if (!await savePlannerChanges()) return;
         closeEvent(); render(); toast('Event deleted.');
       });
     }
@@ -2112,14 +2152,15 @@
       save(); closePeriod(); render(); toast('Timetable period removed.');
     });
   });
-  $('#area-form').addEventListener('submit', e=>{
+  $('#area-form').addEventListener('submit', async e=>{
     e.preventDefault(); const f=e.currentTarget.elements,name=f.name.value.trim(),id=f.id.value; if(!name)return;
     if(Object.entries(categories).some(([key,a])=>key!==id&&a.name.toLowerCase()===name.toLowerCase()))return toast('An area with this name already exists.');
-    const key=categories[id]?id:`area-${Math.random().toString(36).slice(2,10)}`;
+    const key=categories[id]?id:e.currentTarget.dataset.newRecordId;
     const existing=!!categories[id];
     categories[key]={name:name.slice(0,32),short:name.slice(0,32),color:f.color.value,goal:f.goal.value.trim().slice(0,240)};
+    if (!await savePlannerChanges()) return;
     state.activeArea=key;state.view='area';clearTaskSelection();
-    save();closeArea();render();toast(existing?'Area updated.':`${name} area created.`);
+    closeArea();render();toast(existing?'Area updated.':`${name} area created.`);
   });
   $('#delete-area').addEventListener('click',()=>requestDeleteArea($('#area-form').elements.id.value));
   $('#add-task-top').addEventListener('click', () => openTask());
@@ -2170,7 +2211,7 @@
   $('#mobile-menu').addEventListener('click', () => { $('#sidebar').classList.toggle('open'); $('#mobile-overlay').hidden = !$('#sidebar').classList.contains('open'); });
   $('#mobile-overlay').addEventListener('click', closeMobile);
   document.addEventListener('keydown', (e) => {
-    if (!onboardingScreen.hidden) return;
+    if (plannerSavePending || !onboardingScreen.hidden) return;
     if (e.key === 'Escape') {
       if (!$('#confirmation-backdrop').hidden) closeConfirmation();
       else if (!$('#resource-backdrop').hidden) closeResourceChoices();

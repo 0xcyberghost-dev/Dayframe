@@ -10,7 +10,7 @@ const workspace = document.querySelector('#account-workspace');
 const onboarding = document.querySelector('#onboarding-screen');
 const startupSignOut = document.querySelector('#workspace-sign-out');
 
-function prepareLocalWorkspace(user, profile, areas, tasks, days) {
+function prepareLocalWorkspace(user, profile, areas, tasks, events, days) {
   const records = new Map();
   const storage = {
     getItem: key => records.get(key) ?? null,
@@ -20,18 +20,51 @@ function prepareLocalWorkspace(user, profile, areas, tasks, days) {
   const write = (key, value) => storage.setItem(key, JSON.stringify(value));
   write('dayframe.settings.v1', { name: (user.displayName || '').trim().slice(0, 40), onboardingComplete: profile?.onboardingComplete === true });
   write('dayframe.generalized.v2', '1');
-  write('dayframe.areas.v2', Object.fromEntries(areas.docs.map(area => {
+  const savedAreas = Object.fromEntries(areas.docs.map(area => {
     const data = area.data();
-    return [area.id, { ...data, short: data.name, goal: '' }];
-  })));
+    return [area.id, { ...data, short: data.name, goal: data.goal ?? '' }];
+  }));
+  const category = areaId => Object.hasOwn(savedAreas, areaId) ? areaId : '';
+  write('dayframe.areas.v2', savedAreas);
   write('dayframe.tasks.v1', tasks.docs.map(task => {
     const data = task.data();
-    return { id: task.id, title: data.title, category: data.areaId, dueDate: data.dueDate,
+    return { id: task.id, title: data.title, category: category(data.areaId), dueDate: data.dueDate,
       duration: data.durationMinutes, repeat: data.repeat, completed: data.completed,
-      time: '', priority: 'medium', notes: '', reminder: -1, completedDates: [] };
+      time: data.time ?? '', priority: data.priority ?? 'medium', notes: data.notes ?? '',
+      reminder: data.reminder ?? -1,
+      completedDates: (data.completedDates ?? []).filter(window.DayframeDataSafety.validDate) };
+  }));
+  write('dayframe.events.v2', events.docs.map(event => {
+    const { title, areaId, date, time, durationMinutes, reminder, location } = event.data();
+    return { id: event.id, title, category: category(areaId), date, time, duration: durationMinutes, reminder, location };
   }));
   write('dayframe.priorities.v1', days.docs.map(day => ({ date: day.id, taskIds: day.data().priorityTaskIds, updatedAt: `${day.id}T00:00:00.000Z` })));
   return storage;
+}
+
+function plannerDocuments({ areas, tasks, events }) {
+  // These are the account records only. Other planner state stays in the session.
+  return new Map([
+    ...Object.entries(areas).map(([id, area]) => [`areas/${id}`, {
+      name: area.name, color: area.color, goal: area.goal ?? ''
+    }]),
+    ...tasks.map(task => [`tasks/${task.id}`, {
+      title: task.title, areaId: task.category, dueDate: task.dueDate, durationMinutes: task.duration,
+      repeat: task.repeat, completed: task.completed, time: task.time, priority: task.priority,
+      notes: task.notes, reminder: task.reminder, completedDates: task.completedDates
+    }]),
+    ...events.map(event => [`events/${event.id}`, {
+      title: event.title, areaId: event.category, date: event.date, time: event.time,
+      durationMinutes: event.duration, reminder: event.reminder, location: event.location
+    }])
+  ]);
+}
+
+function sameDocument(left, right) {
+  if (!left || !right) return left === right;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length &&
+    keys.every(key => JSON.stringify(left[key]) === JSON.stringify(right[key]));
 }
 
 async function openWorkspace() {
@@ -66,33 +99,62 @@ async function openWorkspace() {
   }
 
   const profileRef = doc(db, 'users', user.uid);
-  const [profile, areas, tasks, days] = await Promise.all([
+  const [profile, areas, tasks, events, days] = await Promise.all([
     getDocFromServer(profileRef),
     getDocsFromServer(collection(profileRef, 'areas')),
     getDocsFromServer(collection(profileRef, 'tasks')),
+    getDocsFromServer(collection(profileRef, 'events')),
     getDocsFromServer(collection(profileRef, 'days'))
   ]);
+  const savedDocuments = new Map(Object.entries({ areas, tasks, events }).flatMap(([name, snapshot]) =>
+    snapshot.docs.map(record => [`${name}/${record.id}`, record.data()])));
   window.dayframeAccount = {
-    storage: prepareLocalWorkspace(user, profile.data(), areas, tasks, days),
+    storage: prepareLocalWorkspace(user, profile.data(), areas, tasks, events, days),
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
     signOut: () => signOut(auth),
+    async savePlannerChanges(before, after) {
+      if (auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
+      const previous = plannerDocuments(before);
+      const next = plannerDocuments(after);
+      const changes = [...new Set([...previous.keys(), ...next.keys()])]
+        .filter(path => !sameDocument(previous.get(path), next.get(path)))
+        .map(path => ({ path, ref: doc(profileRef, path), value: next.get(path) }));
+      if (!changes.length) return;
+      await runTransaction(db, async transaction => {
+        const snapshots = await Promise.all(changes.map(change => transaction.get(change.ref)));
+        for (const [index, { path, ref, value }] of changes.entries()) {
+          const server = snapshots[index].data();
+          if (sameDocument(server, value)) continue; // A retry can find an already committed save.
+          if (!sameDocument(server, savedDocuments.get(path))) {
+            throw Object.assign(new Error('Planner records changed elsewhere'), { code: 'dayframe/conflict' });
+          }
+          if (value) transaction.set(ref, value);
+          else transaction.delete(ref);
+        }
+      });
+      for (const { path, value } of changes) {
+        if (value) savedDocuments.set(path, value);
+        else savedDocuments.delete(path);
+      }
+    },
     async saveFirstPlan(plan) {
       if (auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
+      const firstDocuments = new Map();
+      if (plan) {
+        const { areas, areaId, task, date } = plan;
+        for (const area of areas) firstDocuments.set(`areas/${area.id}`, { name: area.name, color: area.color });
+        firstDocuments.set(`tasks/${task.id}`, {
+          title: task.title, areaId, dueDate: date, durationMinutes: task.duration,
+          repeat: task.repeat === 'daily' ? 'daily' : 'none', completed: false
+        });
+      }
       await runTransaction(db, async transaction => {
         const existing = await transaction.get(profileRef);
         if (existing.data()?.onboardingComplete) throw new Error('Onboarding already completed');
-        if (plan) {
-          const { areas, areaId, task, date } = plan;
-          for (const area of areas) {
-            transaction.set(doc(profileRef, 'areas', area.id), { name: area.name, color: area.color });
-          }
-          transaction.set(doc(profileRef, 'tasks', task.id), {
-            title: task.title, areaId, dueDate: date, durationMinutes: task.duration,
-            repeat: task.repeat === 'daily' ? 'daily' : 'none', completed: false
-          });
-          }
+        for (const [path, data] of firstDocuments) transaction.set(doc(profileRef, path), data);
         transaction.set(profileRef, { onboardingComplete: true });
       });
+      for (const [path, data] of firstDocuments) savedDocuments.set(path, data);
     }
   };
 

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { test, before, after } = require('node:test');
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
-const { doc, collection, getDoc, getDocs, setDoc, writeBatch } = require('firebase/firestore');
+const { doc, collection, deleteDoc, getDoc, getDocs, setDoc, writeBatch } = require('firebase/firestore');
 
 const date = '2026-11-23';
 const area = { name: 'University', color: 'purple' };
@@ -82,6 +82,50 @@ test('task data and the dated priority list are checked on write', async () => {
     await assertFails(setDoc(doc(db, path, 'days', date), { priorityTaskIds: ids }));
   }
   await assertFails(setDoc(doc(db, path, 'days/2026-11-24'), { priorityTaskIds: ['essay'] }));
+});
+
+test('planner changes accept normal fields and deny access from a second verified member', async () => {
+  const alice = env.authenticatedContext('alice', { email_verified: true }).firestore();
+  const bob = env.authenticatedContext('bob', { email_verified: true }).firestore();
+  const path = 'users/alice';
+  const areaRef = doc(alice, path, 'areas/projects');
+  const taskRef = doc(alice, path, 'tasks/weekly-review');
+  const eventRef = doc(alice, path, 'events/presentation');
+  const planned = { ...task, title: 'Weekly review', areaId: 'projects', time: '',
+    repeat: 'weekly', priority: 'high', reminder: -1, notes: 'Discuss next steps', completedDates: [] };
+  const event = { title: 'Presentation', areaId: 'projects', date, time: '10:00',
+    durationMinutes: 60, reminder: 10, location: 'Meeting room' };
+  const create = writeBatch(alice);
+  create.set(areaRef, { name: 'Projects', color: 'blue', goal: 'Plan the week' });
+  create.set(taskRef, planned);
+  create.set(eventRef, event);
+  await assertSucceeds(create.commit());
+  const updatedTask = { ...planned, dueDate: '2026-11-24', completedDates: ['2026-11-24'] };
+  await assertSucceeds(setDoc(taskRef, updatedTask));
+  assert.deepEqual((await assertSucceeds(getDoc(taskRef))).data(), updatedTask);
+  await assertSucceeds(setDoc(doc(alice, path, 'tasks/essay'), { ...task, completed: true }));
+  await assertFails(setDoc(eventRef, { ...event, areaId: 'missing' }));
+  await assertFails(setDoc(eventRef, { ...event, time: '' }));
+  await assertFails(setDoc(eventRef, { ...event, owner: 'bob' }));
+  for (const ref of [taskRef, eventRef, areaRef]) {
+    const otherRef = doc(bob, ref.path);
+    await assertFails(getDoc(otherRef));
+    await assertFails(deleteDoc(otherRef));
+    await assertFails(setDoc(otherRef, (await getDoc(ref)).data()));
+    await assertFails(getDocs(collection(bob, ref.parent.path)));
+  }
+  const move = writeBatch(alice);
+  move.set(taskRef, { ...updatedTask, areaId: '' });
+  move.set(eventRef, { ...event, areaId: '', time: '14:30' });
+  move.delete(areaRef);
+  await assertSucceeds(move.commit());
+  assert.equal((await getDoc(eventRef)).data().time, '14:30');
+  assert.equal((await getDoc(taskRef)).data().areaId, '');
+  assert.equal((await getDoc(areaRef)).exists(), false);
+  await assertSucceeds(deleteDoc(taskRef));
+  await assertSucceeds(deleteDoc(eventRef));
+  assert.equal((await getDoc(taskRef)).exists(), false);
+  assert.equal((await getDoc(eventRef)).exists(), false);
 });
 
 test('revoking membership denies further workspace requests', async () => {

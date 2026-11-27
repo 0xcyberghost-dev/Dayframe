@@ -51,22 +51,58 @@ service cloud.firestore {
 
     function validArea(data) {
       return data.keys().hasAll(['name', 'color'])
-        && data.keys().hasOnly(['name', 'color'])
+        && data.keys().hasOnly(['name', 'color', 'goal'])
         && validText(data.name, 32)
-        && data.color in ['orange', 'blue', 'purple', 'green'];
+        && data.color in ['orange', 'blue', 'purple', 'green']
+        && optionalText(data.get('goal', ''), 240);
     }
 
-    function validTask(data, uid) {
+    function optionalText(value, limit) {
+      return value is string && value.size() <= limit;
+    }
+
+    function validTime(value) {
+      return value is string && value.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function validAreaId(areaId) {
+      return areaId == '' || (areaId is string && areaId.matches('^[a-z0-9-]{1,70}$'));
+    }
+
+    function assignedAreaExists(uid, areaId) {
+      return areaId == '' || existsAfter(/databases/$(database)/documents/users/$(uid)/areas/$(areaId));
+    }
+
+    function validTask(data) {
+      let time = data.get('time', '');
+      let dates = data.get('completedDates', []);
       return data.keys().hasAll(['title', 'areaId', 'dueDate', 'durationMinutes', 'repeat', 'completed'])
-        && data.keys().hasOnly(['title', 'areaId', 'dueDate', 'durationMinutes', 'repeat', 'completed'])
+        && data.keys().hasOnly(['title', 'areaId', 'dueDate', 'durationMinutes', 'repeat', 'completed',
+          'time', 'priority', 'notes', 'reminder', 'completedDates'])
         && validText(data.title, 120)
-        && validId(data.areaId)
+        && validAreaId(data.areaId)
         && validDate(data.dueDate)
         && data.durationMinutes is int
         && data.durationMinutes >= 5 && data.durationMinutes <= 240
-        && data.repeat in ['none', 'daily']
+        && data.repeat in ['none', 'daily', 'weekly']
         && data.completed is bool
-        && getAfter(/databases/$(database)/documents/users/$(uid)/areas/$(data.areaId)).data.name is string;
+        && (time == '' || validTime(time))
+        && data.get('priority', 'medium') in ['low', 'medium', 'high']
+        && optionalText(data.get('notes', ''), 500)
+        && data.get('reminder', -1) in [-1, 0, 5, 10, 30]
+        && dates is list && dates.size() <= 3000;
+    }
+
+    function validEvent(data) {
+      let fields = ['title', 'areaId', 'date', 'time', 'durationMinutes', 'reminder', 'location'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && validText(data.title, 120)
+        && validAreaId(data.areaId)
+        && validDate(data.date) && validTime(data.time)
+        && data.durationMinutes is int
+        && data.durationMinutes >= 5 && data.durationMinutes <= 720
+        && data.reminder in [-1, 0, 10, 30, 60, 1440]
+        && optionalText(data.location, 180);
     }
 
     function priorityExists(uid, date, taskId) {
@@ -96,16 +132,28 @@ service cloud.firestore {
 
       match /areas/{areaId} {
         allow get, list: if ownsWorkspace(uid);
-        allow create, update: if ownsWorkspace(uid) && validId(areaId) && validArea(request.resource.data);
+        allow create, update: if ownsWorkspace(uid) && areaId != '' && validAreaId(areaId) && validArea(request.resource.data);
+        allow delete: if ownsWorkspace(uid);
       }
 
       match /tasks/{taskId} {
         allow get, list: if ownsWorkspace(uid);
         allow create: if ownsWorkspace(uid) && validId(taskId)
-          && validTask(request.resource.data, uid) && request.resource.data.completed == false;
-        allow update: if ownsWorkspace(uid) && validTask(request.resource.data, uid)
-          && request.resource.data.dueDate == resource.data.dueDate
-          && request.resource.data.completed == resource.data.completed;
+          && validTask(request.resource.data) && request.resource.data.completed == false
+          && assignedAreaExists(uid, request.resource.data.areaId);
+        allow update: if ownsWorkspace(uid) && validTask(request.resource.data)
+          && (request.resource.data.areaId == resource.data.areaId
+            || assignedAreaExists(uid, request.resource.data.areaId));
+        allow delete: if ownsWorkspace(uid);
+      }
+
+      match /events/{eventId} {
+        allow get, list, delete: if ownsWorkspace(uid);
+        allow create: if ownsWorkspace(uid) && validId(eventId) && validEvent(request.resource.data)
+          && assignedAreaExists(uid, request.resource.data.areaId);
+        allow update: if ownsWorkspace(uid) && validEvent(request.resource.data)
+          && (request.resource.data.areaId == resource.data.areaId
+            || assignedAreaExists(uid, request.resource.data.areaId));
       }
 
       match /days/{date} {

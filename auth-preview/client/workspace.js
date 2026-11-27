@@ -193,9 +193,14 @@ async function openWorkspace() {
 
   const profileRef = doc(db, 'users', user.uid);
   const preferencesRef = doc(profileRef, 'preferences', 'settings');
+  // A failed preferences read must not prevent access to an otherwise healthy workspace.
+  const preferencesRequest = getDocFromServer(preferencesRef).catch(error => {
+    console.warn('Could not load account preferences:', error?.code || 'unknown');
+    return null;
+  });
   const [profile, preferences, areas, tasks, events, days] = await Promise.all([
     getDocFromServer(profileRef),
-    getDocFromServer(preferencesRef),
+    preferencesRequest,
     getDocsFromServer(collection(profileRef, 'areas')),
     getDocsFromServer(collection(profileRef, 'tasks')),
     getDocsFromServer(collection(profileRef, 'events')),
@@ -210,7 +215,8 @@ async function openWorkspace() {
     return auth.currentUser;
   }
   window.dayframeAccount = {
-    storage: prepareLocalWorkspace(user, profile.data(), preferences.data(), areas, tasks, events, days),
+    storage: prepareLocalWorkspace(user, profile.data(), preferences?.data(), areas, tasks, events, days),
+    preferencesUnavailable: preferences === null,
     email: user.email,
     canResetPassword,
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
@@ -223,6 +229,7 @@ async function openWorkspace() {
     },
     async savePreferences(settings) {
       requireCurrentUser();
+      if (!preferences) throw new Error('Account preferences were not loaded');
       await runTransaction(db, async transaction => {
         requireCurrentUser();
         // Commit online so the form only confirms a saved preference after server acknowledgement.
@@ -291,8 +298,9 @@ async function openWorkspace() {
 }
 
 try { await openWorkspace(); }
-catch {
+catch (error) {
   if (!workspaceLocked) {
+    console.warn('Could not open the Dayframe workspace:', error?.code || error?.name || 'unknown');
     onboarding.hidden = true;
     startup.hidden = false;
     loader.hidden = true;

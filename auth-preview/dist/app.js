@@ -1355,7 +1355,10 @@
       setClockField(availableFrom, state.settings.availableFrom);
       setClockField(availableUntil, state.settings.availableUntil);
       updateAvailableHoursLabel();
-      $('#settings-save-status').textContent = '';
+      $('#settings-save-status').textContent = account?.preferencesUnavailable
+        ? 'Account settings could not load. Defaults are shown. Reload before editing.'
+        : '';
+      $('#settings-form').querySelector('[type="submit"]').disabled = Boolean(account?.preferencesUnavailable);
       $('#settings-timezone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Browser local time';
       $('#settings-identity').hidden = !account?.email;
       $('#settings-email').textContent = account?.email || '';

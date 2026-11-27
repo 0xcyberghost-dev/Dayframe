@@ -66,3 +66,11 @@ A Google sign-in still uses the beta membership check. If Firebase reports that 
 4. Open `https://dayframe-dev.web.app/admin` and choose **Continue with Google** with the same account. A different UID, a different email, or signing in with a password is denied. The founder check is separate from the beta invite to My Day.
 
 The dashboard reads aggregate metrics from `founderOverview/summary` when a trusted process supplies them. Workspace users cannot read or write this document, and clients cannot change the owner assignment.
+
+### Refresh founder metrics
+
+From a trusted shell, authenticate with Application Default Credentials for a service account authorized on `dayframe-dev`. It needs Firebase Authentication user-list access and Firestore read/write access. For local use without downloading a key, authorize your Google account to impersonate that service account and run `gcloud auth application-default login --impersonate-service-account SERVICE_ACCOUNT_EMAIL`. Then run `npm run metrics:refresh` from this folder. Firebase CLI Hosting login is separate. Keep administrator credentials outside the repository and Hosting build.
+
+The command replaces the summary with totals for registered accounts, enabled beta invites, recent signups, unique accounts that signed in, and task completions on record. Sign-in windows use Lagos calendar days and count each account once. A sign-in count comes from Firebase Auth's last sign-in time, so it does not measure workspace visits. Task completions count completed one-time tasks and distinct saved dates for recurring tasks. Deleting a task or undoing a completion changes this total. Focus sessions are session-only and are currently excluded.
+
+Refresh when you want a new snapshot. Reloading the admin page reads the latest published snapshot without querying user records from the browser. This does not require a Cloud Functions deployment.

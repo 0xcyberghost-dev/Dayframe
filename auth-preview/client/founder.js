@@ -13,11 +13,23 @@ function showHostedOverview(snapshot) {
   const summary = snapshot.data();
   description.textContent = 'Only your founder account can view this overview.';
   description.hidden = false;
+  const generatedAt = Date.parse(summary?.generatedAt);
+  const refreshed = Number.isFinite(generatedAt)
+    ? new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short', hour12: true
+    }).format(generatedAt)
+    : '';
+  const signInDay = refreshed
+    ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short' }).format(generatedAt)
+    : '';
   const counts = [
+    ['Registered accounts', summary?.registeredAccounts],
     ['Approved beta accounts', summary?.approvedAccounts],
-    ['Active today', summary?.activeToday],
-    ['Tasks completed', summary?.tasksCompleted],
-    ['Focus sessions finished', summary?.focusSessionsFinished]
+    ['Signups · 7 days', summary?.signupsLast7Days],
+    [signInDay ? `Signed in on ${signInDay}` : 'Signed in today', summary?.signedInToday],
+    ['Signed in · 7 days', summary?.signedInLast7Days],
+    ['Signed in · 30 days', summary?.signedInLast30Days],
+    ['Task completions on record', summary?.tasksCompleted]
   ].filter(([, value]) => Number.isSafeInteger(value) && value >= 0);
   if (counts.length === 0) {
     status.textContent = 'Founder access confirmed. Live activity metrics are not connected yet.';
@@ -37,7 +49,11 @@ function showHostedOverview(snapshot) {
     card.append(name, total);
     list.append(card);
   }
-  overview.replaceChildren(list);
+  if (refreshed) {
+    const timestamp = document.createElement('p');
+    timestamp.textContent = `Last refreshed ${refreshed} (WAT)`;
+    overview.replaceChildren(timestamp, list);
+  } else overview.replaceChildren(list);
   status.hidden = true;
 }
 

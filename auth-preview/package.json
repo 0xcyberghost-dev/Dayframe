@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test": "npm run build && node ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only auth,firestore --project demo-dayframe-dev \"node --test firestore.test.cjs test/access.test.cjs test/email-pilot.test.cjs\"",
+    "test": "npm run build && node ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only auth,firestore --project demo-dayframe-dev \"node --test firestore.test.cjs test/*.test.cjs\"",
     "build": "node build.cjs",
     "start": "node server.cjs",
     "preview": "npm run build && node ./node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only auth,firestore --project demo-dayframe-dev \"node server.cjs\"",
     "build:hosting": "node build.cjs --hosting",
     "deploy:hosting": "npm run build:hosting && node ./node_modules/firebase-tools/lib/bin/firebase.js deploy --only hosting --config firebase.hosting.json --project dayframe-dev",
     "hosting:login": "node ./node_modules/firebase-tools/lib/bin/firebase.js login",
+    "metrics:refresh": "node refresh-founder-metrics.cjs",
     "deploy:rules": "node ./node_modules/firebase-tools/lib/bin/firebase.js deploy --only firestore:rules --config firebase.hosting.json --project dayframe-dev"
   },
   "engines": {

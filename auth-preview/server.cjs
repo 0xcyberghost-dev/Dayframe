@@ -14,11 +14,11 @@ const staticRoot = join(__dirname, 'dist');
 const assets = new Set([
   '/', '/index.html', '/login.html', '/signup.html', '/planner.html', '/admin',
   '/landing.css', '/landing.js', '/styles.css', '/app.js', '/data-safety.js',
-  '/compass-planner.js', '/dm-sans-latin-700-normal.woff2', '/dm-sans-OFL.txt',
+  '/compass-planner.js', '/dm-sans-latin-700-normal.woff2', '/dm-sans-OFL.txt', '/favicon.png',
   '/generated/account.js', '/generated/workspace.js', '/generated/founder.js', '/admin.css'
 ]);
 const types = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
-  '.js':'text/javascript; charset=utf-8', '.woff2':'font/woff2', '.txt':'text/plain; charset=utf-8' };
+  '.js':'text/javascript; charset=utf-8', '.woff2':'font/woff2', '.txt':'text/plain; charset=utf-8', '.png':'image/png' };
 
 function send(response, status, body, type = 'text/plain; charset=utf-8', headers = {}) {
   response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store',

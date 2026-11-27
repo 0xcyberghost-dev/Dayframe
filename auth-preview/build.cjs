@@ -50,7 +50,7 @@ function buildForHosting() {
   const files = [
     'index.html', 'login.html', 'signup.html', 'planner.html', 'landing.css', 'landing.js',
     'styles.css', 'app.js', 'data-safety.js', 'compass-planner.js',
-    'dm-sans-latin-700-normal.woff2', 'dm-sans-OFL.txt'
+    'dm-sans-latin-700-normal.woff2', 'dm-sans-OFL.txt', 'favicon.png'
   ];
   const staging = mkdtempSync(join(__dirname, '.firebase-hosting-'));
   try {

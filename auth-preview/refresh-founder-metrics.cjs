@@ -14,36 +14,84 @@ function calendarDay(value) {
   return Number.isFinite(instant) ? Date.parse(`${metricDay.format(instant)}T00:00:00Z`) : NaN;
 }
 
+const dayMs = 86_400_000;
+const lagosOffset = 3_600_000;
+const ranges = [1, 3, 7, 14, 30];
+const dateKey = day => new Date(day).toISOString().slice(0, 10);
+
 async function refreshFounderMetrics(db, auth, now = new Date()) {
   const owner = await db.doc('founderAccess/owner').get();
   if (!owner.exists) throw new Error('Configure founderAccess/owner before publishing metrics.');
 
   const today = calendarDay(now.toISOString());
-  const dayMs = 86_400_000;
-  const counts = {
-    generatedAt: now.toISOString(),
-    registeredAccounts: 0,
-    approvedAccounts: 0,
-    signupsLast7Days: 0,
-    signedInToday: 0,
-    signedInLast7Days: 0,
-    signedInLast30Days: 0,
-    tasksCompleted: 0
-  };
+  const firstDay = today - 29 * dayMs;
+  const days = Array.from({ length: 30 }, (_, index) => ({
+    date: dateKey(firstDay + index * dayMs), signups: 0, registered: 0, visitors: null, actions: null
+  }));
+  const counts = { generatedAt: now.toISOString(), registeredAccounts: 0, approvedAccounts: 0, tasksCompleted: 0 };
+  const joinedByAccount = new Map();
+  let registeredBefore = 0;
   let nextPage;
   do {
     const page = await auth.listUsers(1000, nextPage);
-    for (const { metadata } of page.users) {
+    for (const { uid, metadata } of page.users) {
       counts.registeredAccounts++;
-      const joined = today - calendarDay(metadata.creationTime);
-      if (joined >= 0 && joined < 7 * dayMs) counts.signupsLast7Days++;
-      const sinceSignIn = today - calendarDay(metadata.lastSignInTime);
-      if (sinceSignIn === 0) counts.signedInToday++;
-      if (sinceSignIn >= 0 && sinceSignIn < 7 * dayMs) counts.signedInLast7Days++;
-      if (sinceSignIn >= 0 && sinceSignIn < 30 * dayMs) counts.signedInLast30Days++;
+      const joined = calendarDay(metadata.creationTime);
+      joinedByAccount.set(uid, joined);
+      const index = (joined - firstDay) / dayMs;
+      if (index < 0) registeredBefore++;
+      else if (index >= 0 && index < days.length) days[index].signups++;
     }
     nextPage = page.pageToken;
   } while (nextPage);
+
+  let registered = registeredBefore;
+  for (const day of days) {
+    registered += day.signups;
+    day.registered = registered;
+  }
+
+  const overview = db.doc('founderOverview/summary');
+  const activity = db.collectionGroup('ownerMetricsDays').orderBy('openedAt').endAt(now);
+  const previous = (await overview.get()).data();
+  let activityStartedOn = validCompletionDate(previous?.activityStartedOn) ? previous.activityStartedOn : null;
+  if (!activityStartedOn) {
+    const first = (await activity.select('openedAt').limit(1).get()).docs[0];
+    if (first) activityStartedOn = dateKey(calendarDay(first.data().openedAt.toDate().toISOString()));
+  }
+  const periods = Object.fromEntries(ranges.map(length => [length, { visitors: new Set(), active: new Set() }]));
+  for (const day of days) {
+    if (!activityStartedOn || day.date < activityStartedOn) continue;
+    day.visitors = 0;
+    day.actions = 0;
+  }
+  for await (const entry of activity.startAt(new Date(firstDay - lagosOffset))
+    .select('openedAt', 'prioritiesSaved', 'tasksCompleted', 'focusFinished').stream()) {
+    const account = entry.ref.parent.parent;
+    if (account?.parent.path !== 'users') continue;
+    const data = entry.data();
+    const index = (calendarDay(data.openedAt.toDate().toISOString()) - firstDay) / dayMs;
+    if (!days[index] || days[index].visitors === null) continue;
+    const actions = data.prioritiesSaved + data.tasksCompleted + data.focusFinished;
+    days[index].visitors++;
+    days[index].actions += actions;
+    for (const length of ranges) {
+      if (days.length - index > length) continue;
+      periods[length].visitors.add(account.id);
+      if (actions > 0) periods[length].active.add(account.id);
+    }
+  }
+  const periodTotals = Object.fromEntries(ranges.map(length => {
+    const first = today - (length - 1) * dayMs;
+    const { visitors, active } = periods[length];
+    const newVisitors = [...visitors].filter(uid => joinedByAccount.get(uid) >= first).length;
+    return [length, {
+      uniqueVisitors: visitors.size,
+      newVisitors,
+      earlierVisitors: [...visitors].filter(uid => joinedByAccount.get(uid) < first).length,
+      activeUsers: active.size
+    }];
+  }));
 
   const approvals = await db.collection('betaMembers').where('enabled', '==', true).count().get();
   counts.approvedAccounts = approvals.data().count;
@@ -57,8 +105,9 @@ async function refreshFounderMetrics(db, auth, now = new Date()) {
     } else if (completed === true) counts.tasksCompleted++;
   }
 
-  await db.doc('founderOverview/summary').set(counts);
-  return counts;
+  const summary = { ...counts, activityStartedOn, days, periodTotals };
+  await overview.set(summary);
+  return summary;
 }
 
 function validCompletionDate(date) {

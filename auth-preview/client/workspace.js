@@ -215,6 +215,29 @@ async function openWorkspace() {
     if (workspaceLocked || auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
     return auth.currentUser;
   }
+  let lastRecordedVisit = '';
+  async function recordWorkspaceActivity(kind, count = 1) {
+    const day = String(Math.floor((Date.now() + 3_600_000) / 86_400_000));
+    if (!kind && lastRecordedVisit === day) return;
+    try {
+      requireCurrentUser();
+      const activityRef = doc(profileRef, 'ownerMetricsDays', day);
+      await runTransaction(db, async transaction => {
+        requireCurrentUser();
+        const entry = await transaction.get(activityRef);
+        if (entry.exists() && !kind) return;
+        const data = entry.data() ?? {
+          openedAt: serverTimestamp(), prioritiesSaved: 0, tasksCompleted: 0, focusFinished: 0
+        };
+        if (kind) data[kind] += count;
+        transaction.set(activityRef, data);
+      });
+      lastRecordedVisit = day;
+    } catch (error) {
+      // Analytics must never block a planner save or the workspace.
+      console.warn('Could not record Dayframe activity:', error?.code || 'unknown');
+    }
+  }
   window.dayframeAccount = {
     storage: prepareLocalWorkspace(user, profile.data(), preferences?.data(), areas, tasks, events, days),
     preferencesUnavailable: preferences === null,
@@ -235,6 +258,7 @@ async function openWorkspace() {
       await signOut(auth);
     } : null,
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
+    recordWorkspaceActivity,
     signOut: () => signOut(auth),
     isLocked: () => workspaceLocked,
     resetPassword() {
@@ -269,8 +293,9 @@ async function openWorkspace() {
         .filter(path => !sameDocument(previous.get(path), next.get(path)))
         .map(path => ({ path, ref: doc(profileRef, path), value: next.get(path) }));
       if (!changes.length) return;
-      await runTransaction(db, async transaction => {
+      const completedTask = await runTransaction(db, async transaction => {
         const snapshots = await Promise.all(changes.map(change => transaction.get(change.ref)));
+        let completed = false;
         for (const [index, { path, ref, value }] of changes.entries()) {
           const server = snapshots[index].data();
           if (sameDocument(server, value)) continue; // A retry can find an already committed save.
@@ -279,12 +304,21 @@ async function openWorkspace() {
           }
           if (value) transaction.set(ref, value);
           else transaction.delete(ref);
+          if (path.startsWith('tasks/') && server && value) {
+            if (value.repeat === 'daily' || value.repeat === 'weekly') {
+              completed ||= (value.completedDates ?? []).some(date => !(server.completedDates ?? []).includes(date));
+            } else {
+              completed ||= value.completed === true && server.completed !== true;
+            }
+          }
         }
+        return completed;
       });
       for (const { path, value } of changes) {
         if (value) savedDocuments.set(path, value);
         else savedDocuments.delete(path);
       }
+      if (completedTask) void recordWorkspaceActivity('tasksCompleted');
     },
     async saveFirstPlan(plan) {
       if (auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
@@ -311,7 +345,13 @@ async function openWorkspace() {
   if (workspaceLocked || auth.currentUser?.uid !== user.uid) return;
   loader.hidden = true;
   startup.hidden = true;
-  if (onboarding.hidden) workspace.hidden = false;
+  if (onboarding.hidden) {
+    workspace.hidden = false;
+    if (!document.hidden) void recordWorkspaceActivity();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !workspace.hidden && !workspaceLocked) void recordWorkspaceActivity();
+  });
 }
 
 try { await openWorkspace(); }

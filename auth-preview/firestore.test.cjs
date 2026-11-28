@@ -213,3 +213,29 @@ test('only the configured verified Google identity can read the hosted founder s
     setDoc(doc(context.firestore(), control), { ...profile, uid: 'new-founder-uid' }));
   await assertFails(getDoc(doc(owner, overview)));
 });
+
+test('workspace analytics allow only bounded same-day updates from the verified account', async () => {
+  const day = String(Math.floor((Date.now() + 3_600_000) / 86_400_000));
+  const uid = 'activity-owner';
+  const path = `users/${uid}/ownerMetricsDays/${day}`;
+  const owner = env.authenticatedContext(uid, { email_verified: true }).firestore();
+  const otherUid = 'activity-other';
+  const other = env.authenticatedContext(otherUid, { email_verified: true }).firestore();
+  const unverified = env.authenticatedContext(uid, { email_verified: false }).firestore();
+  await env.withSecurityRulesDisabled(context => Promise.all([uid, otherUid].map(account =>
+    setDoc(doc(context.firestore(), 'betaMembers', account), { enabled: true }))));
+  const visit = { openedAt: serverTimestamp(), prioritiesSaved: 0, tasksCompleted: 0, focusFinished: 0 };
+  await assertFails(getDoc(doc(other, path)));
+  await assertFails(setDoc(doc(other, path), visit));
+  await assertFails(setDoc(doc(unverified, path), visit));
+  await assertFails(setDoc(doc(owner, `users/${uid}/ownerMetricsDays/${Number(day) - 1}`), visit));
+  await assertFails(setDoc(doc(owner, path), { ...visit, title: 'Private task' }));
+  await assertFails(setDoc(doc(owner, path), { ...visit, tasksCompleted: 2 }));
+  await assertSucceeds(setDoc(doc(owner, path), visit));
+  const previous = (await getDoc(doc(owner, path))).data();
+  await assertFails(setDoc(doc(owner, path), visit));
+  await assertFails(setDoc(doc(owner, path), { ...previous, prioritiesSaved: 4 }));
+  await assertSucceeds(setDoc(doc(owner, path), { ...previous, prioritiesSaved: 2 }));
+  await assertFails(getDocs(collection(owner, `users/${uid}/ownerMetricsDays`)));
+  await assertFails(deleteDoc(doc(owner, path)));
+});

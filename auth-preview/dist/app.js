@@ -384,6 +384,8 @@
       for (const id of priorityIdsForDate(date)) compassChosen.add(id);
       return false;
     }
+    const added = ids.filter(id => !current.includes(id)).length;
+    if (added) void account?.recordWorkspaceActivity?.('prioritiesSaved', added);
     compassChosen.clear();
     for(const id of ids)compassChosen.add(id);
     lastPlanUndo=null;
@@ -1008,6 +1010,7 @@
   function finishOnboarding() {
     onboardingScreen.hidden = true;
     workspaceSurface.hidden = false;
+    if (!document.hidden) void account?.recordWorkspaceActivity?.();
   }
 
   function onboardingArea(selected = onboarding.area) {
@@ -1698,6 +1701,7 @@
       const minutes=Math.round(state.focus.duration/60);
       state.focusLog.push({date,minutes,label:t?.title||'Focus session'});
       if (!save()) {state.focus.remaining=state.focus.duration;render();return;}
+      void account?.recordWorkspaceActivity?.('focusFinished');
       sessionOutcome={type:'work',taskId:t?.id||'',date,minutes};
       state.focus.remaining=state.focus.duration;render();
       document.querySelector('.focus-outcome [data-session-action]')?.focus({preventScroll:true});
@@ -2104,6 +2108,7 @@
     if (requestedPriority && !wasPriorityForDate) setPriorityIdsInMemory(priorityDate,[...destinationIds,taskId]);
     if (!requestedPriority && wasPriorityForDate) setPriorityIdsInMemory(priorityDate,destinationIds.filter(item=>item!==taskId));
     if (!await savePlannerChanges()) return;
+    if (requestedPriority && !wasPriorityForDate) void account?.recordWorkspaceActivity?.('prioritiesSaved');
     compassChosen.clear();for(const key of priorityIdsForDate(state.selectedDate))compassChosen.add(key);
     closeTask(); render(); toast(requestedPriority ? 'Task saved and added to Daily Compass.' : (old ? 'Task updated.' : 'New task added.'));
   });

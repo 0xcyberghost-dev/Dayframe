@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Founder overview · Dayframe</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-  <link rel="stylesheet" href="/admin.css?v=2.4.4">
+  <link rel="stylesheet" href="/admin.css?v=2.4.6">
 </head>
 <body>
   <header class="site-header"><div class="header-inner"><a class="brand" href="/">Dayframe</a></div></header>
@@ -17,11 +17,21 @@
     <p id="founder-status" role="status">Checking founder access…</p>
     <p><a id="founder-sign-in" href="/login.html?next=admin" hidden>Sign in to Dayframe</a></p>
     <div id="founder-overview"></div>
-    <section id="founder-feedback" class="trends" aria-labelledby="founder-feedback-title" hidden>
-      <h2 id="founder-feedback-title">Beta feedback</h2>
+    <section id="founder-feedback" class="feedback-panel" aria-labelledby="founder-feedback-title" hidden>
+      <header class="feedback-heading">
+        <h2 id="founder-feedback-title">Needs attention</h2>
+        <button id="open-founder-inbox" class="quiet" type="button" hidden>Open inbox</button>
+      </header>
       <p id="founder-feedback-status" role="status"></p>
       <div id="founder-feedback-items"></div>
     </section>
+    <dialog id="founder-inbox" aria-labelledby="founder-inbox-title">
+      <header class="feedback-heading">
+        <h2 id="founder-inbox-title">Beta feedback</h2>
+        <form method="dialog"><button class="quiet" autofocus>Close</button></form>
+      </header>
+      <div id="founder-inbox-items"></div>
+    </dialog>
   </main>
   <script type="module" src="/generated/founder.js"></script>
 </body>

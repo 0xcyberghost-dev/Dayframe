@@ -38,6 +38,25 @@ service cloud.firestore {
         && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
     }
 
+    function validActivity(data, day) {
+      let fields = ['openedAt', 'prioritiesSaved', 'tasksCompleted', 'focusFinished'];
+      let currentDay = int((request.time.toMillis() + 3600000) / 86400000);
+      return day == string(currentDay)
+        && data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.prioritiesSaved is int && data.prioritiesSaved >= 0 && data.prioritiesSaved <= 1000
+        && data.tasksCompleted is int && data.tasksCompleted >= 0 && data.tasksCompleted <= 1000
+        && data.focusFinished is int && data.focusFinished >= 0 && data.focusFinished <= 1000;
+    }
+
+    function activityIncrement(before, after) {
+      let priorities = after.prioritiesSaved - before.prioritiesSaved;
+      let tasks = after.tasksCompleted - before.tasksCompleted;
+      let focus = after.focusFinished - before.focusFinished;
+      return priorities in [1, 2, 3] && tasks == 0 && focus == 0
+        || priorities == 0 && tasks == 1 && focus == 0
+        || priorities == 0 && tasks == 0 && focus == 1;
+    }
+
     function validText(value, limit) {
       return value is string && value.size() > 0 && value.size() <= limit
         && value.matches('^[\\s\\S]*[^\\s][\\s\\S]*$');
@@ -153,6 +172,18 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if ownsWorkspace(uid);
       allow create, update: if ownsWorkspace(uid) && validProfile(request.resource.data);
+
+      match /ownerMetricsDays/{day} {
+        allow get: if ownsWorkspace(uid);
+        allow create: if ownsWorkspace(uid) && validActivity(request.resource.data, day)
+          && request.resource.data.openedAt == request.time
+          && (request.resource.data.prioritiesSaved == 0 && request.resource.data.tasksCompleted == 0
+            && request.resource.data.focusFinished == 0
+            || activityIncrement({ 'prioritiesSaved': 0, 'tasksCompleted': 0, 'focusFinished': 0 }, request.resource.data));
+        allow update: if ownsWorkspace(uid) && validActivity(request.resource.data, day)
+          && request.resource.data.openedAt == resource.data.openedAt
+          && activityIncrement(resource.data, request.resource.data);
+      }
 
       match /preferences/settings {
         allow get: if ownsWorkspace(uid);

@@ -84,3 +84,11 @@ The dashboard uses Lagos calendar days. User growth is reconstructed from the cr
 Days before the first observed record show as unavailable for visits and actions. A range spanning those days displays totals for the recorded portion. Pending invites and unread feedback are omitted from the beta snapshot until their backing states are available. Needs attention shows recent problem reports. Open inbox shows the latest 30 submissions.
 
 Refresh when you want a new snapshot. Reloading the admin page reads the latest published snapshot without querying user records from the browser. This does not require a Cloud Functions deployment.
+
+### Account deletion
+
+A verified user can delete their own account from Settings. Dayframe checks recent authentication (password or Google), blocks workspace writes, then removes the user's Firestore workspace, feedback, and beta membership before deleting the Firebase Authentication user. The founder account is protected. If the cleanup is interrupted before the sign-in record is removed, the user can confirm again to resume. Users whose membership is disabled can access deletion on the workspace startup screen.
+
+`npm test` exercises cleanup and partial failure with the Auth and Firestore emulators. The HTTPS function can also be run locally after `npm ci --prefix functions` by adding `functions` to the Firebase CLI emulator list.
+
+For a separate approved release, deploy the HTTPS function before deploying Hosting. Firebase Cloud Functions deployment requires the Blaze plan. Create the dedicated runtime service account `account-cleanup@dayframe-dev.iam.gserviceaccount.com` with Firebase Authentication Admin and Cloud Datastore User. The deployer needs permission to act as that service account. Keep the founder metrics identity separate. From this folder, use `npm ci --prefix functions` and `npx firebase deploy --only functions:deleteDayframeAccount --config firebase.hosting.json --project dayframe-dev`, then `npm run deploy:hosting`. The Hosting rewrite sends the same-origin POST to the function. The function independently verifies the Firebase token and derives the account ID from that token.

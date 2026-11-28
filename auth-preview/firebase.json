@@ -3,6 +3,10 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "functions": {
+    "source": "functions",
+    "codebase": "account-cleanup"
+  },
   "emulators": {
     "firestore": {
       "host": "127.0.0.1",

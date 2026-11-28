@@ -8,6 +8,7 @@ const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const { createAuthProxy } = require('./preview-auth.cjs');
 const { renderTrends } = require('./charts.cjs');
+const { createDeleteAccountHandler, deletionPath } = require('./functions/delete-account.cjs');
 
 const projectId = 'demo-dayframe-dev';
 const staticRoot = join(__dirname, 'dist');
@@ -46,6 +47,9 @@ async function verifiedAccount(request, auth) {
 
 function createPreviewServer(auth, db) {
   const authProxy = createAuthProxy(send);
+  const deleteAccount = createDeleteAccountHandler(auth, db, {
+    allowOrigin: (origin, request) => origin === `http://${request.headers.host}`
+  });
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://127.0.0.1');
@@ -70,28 +74,7 @@ function createPreviewServer(auth, db) {
         if (!user.founder) return send(response, 403, 'Founder access required');
         return send(response, 200, renderTrends(url.searchParams.get('days')), 'text/html; charset=utf-8');
       }
-      if (path === '/api/preview/delete-account' && request.method === 'POST') {
-        const user = await verifiedAccount(request, auth);
-        const now = Math.floor(Date.now() / 1000);
-        if (!user || !Number.isInteger(user.authTime) || user.authTime > now + 5 || now - user.authTime > 300) {
-          return send(response, 401, 'Recent verified sign-in required');
-        }
-        const founder = await db.doc('founderAccess/owner').get();
-        if (user.founder || founder.data()?.uid === user.uid) {
-          return send(response, 403, 'Protected founder account');
-        }
-        // Close workspace access before removing data to prevent late writes from another tab.
-        const member = db.collection('betaMembers').doc(user.uid);
-        await member.set({ enabled: false }, { merge: true });
-        await db.recursiveDelete(db.collection('users').doc(user.uid));
-        const feedback = await db.collection('betaFeedback').where('uid', '==', user.uid).get();
-        const writer = db.bulkWriter();
-        const pending = feedback.docs.map(report => writer.delete(report.ref));
-        await Promise.all([writer.close(), ...pending]);
-        await auth.deleteUser(user.uid);
-        await member.delete();
-        return send(response, 204, '');
-      }
+      if (path === deletionPath) return await deleteAccount(request, response);
       if (request.method !== 'GET' || !(assets.has(path) || /^\/generated\/chunk-[A-Z0-9]{8}\.js$/.test(path))) return send(response, 404, 'Not found');
       const file = path === '/' ? 'index.html' : path === '/admin' ? 'admin.html' : path.slice(1);
       const filePath = path === '/admin.css' ? join(__dirname, file) : join(staticRoot, file);

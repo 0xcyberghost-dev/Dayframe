@@ -1435,7 +1435,7 @@
       $('#settings-email').textContent = account?.email || '';
       $('#settings-reset').hidden = !account?.canResetPassword;
       $('#settings-sign-out').hidden = !account?.signOut;
-      $('#settings-delete-row').hidden = !account?.deleteAccount;
+      $('#settings-delete-row').hidden = !account?.canDeleteAccount;
       $('#settings-feedback').hidden = !account?.sendFeedback;
       $('#settings-privacy').hidden = !account?.savePreferences;
       setView('settings');
@@ -2372,45 +2372,6 @@
   });
 
   const deleteDialog = $('#account-delete-dialog');
-  const deleteForm = $('#account-delete-form');
-  const deleteCancel = $('#account-delete-cancel');
-  const deleteStatus = $('#account-delete-status');
-  const deleteSubmit = deleteForm.querySelector('[type="submit"]');
-  $('#settings-delete-account').addEventListener('click', () => {
-    if (!account?.deleteAccount) return;
-    deleteForm.reset();
-    const requiresPassword = account.canResetPassword;
-    deleteForm.elements.password.required = requiresPassword;
-    $('#account-delete-password-row').hidden = !requiresPassword;
-    $('#account-delete-google').hidden = requiresPassword;
-    deleteStatus.textContent = '';
-    deleteDialog.showModal();
-  });
-  deleteCancel.addEventListener('click', () => deleteDialog.close());
-  deleteDialog.addEventListener('cancel', event => {
-    if (deleteSubmit.disabled) event.preventDefault();
-  });
-  deleteDialog.addEventListener('close', () => deleteForm.reset());
-  deleteForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (!account?.deleteAccount || deleteSubmit.disabled) return;
-    const password = deleteForm.elements.password.value;
-    deleteForm.elements.password.value = '';
-    deleteCancel.disabled = deleteSubmit.disabled = deleteForm.elements.password.disabled = true;
-    deleteStatus.textContent = 'Confirming your sign-in…';
-    try {
-      await account.deleteAccount(password);
-      deleteDialog.close();
-    } catch (error) {
-      const code = error?.code || '';
-      deleteStatus.textContent = ['auth/invalid-credential', 'auth/wrong-password'].includes(code)
-        ? 'That password didn’t match. Try again.'
-        : 'Could not finish deleting your account. Try again.';
-    } finally {
-      deleteCancel.disabled = deleteSubmit.disabled = deleteForm.elements.password.disabled = false;
-      if (deleteDialog.open) (account.canResetPassword ? deleteForm.elements.password : deleteSubmit).focus();
-    }
-  });
 
   $('#feedback-form').addEventListener('submit', async event => {
     event.preventDefault();

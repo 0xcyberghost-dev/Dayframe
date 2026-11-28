@@ -1,6 +1,7 @@
-import { EmailAuthProvider, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, sendPasswordResetEmail, signOut } from 'firebase/auth';
+import { onAuthStateChanged, sendPasswordResetEmail, signOut } from 'firebase/auth';
 import { addDoc, doc, collection, getDocFromServer, getDocsFromServer, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db, startAuth, accountRequest, hosted } from './firebase-client.js';
+import { setupAccountDeletion } from './account-deletion.js';
 
 const startup = document.querySelector('#workspace-startup');
 const status = document.querySelector('#workspace-status');
@@ -61,6 +62,7 @@ function protectIdleWorkspace(user) {
     workspace.inert = onboarding.inert = true;
     startup.hidden = false;
     loader.hidden = retry.hidden = true;
+    document.querySelector('#workspace-delete-account').hidden = true;
     startupSignOut.hidden = false;
     status.textContent = 'Signing you out after inactivity…';
     void leaveWorkspace();
@@ -178,16 +180,25 @@ async function openWorkspace() {
   }
   protectIdleWorkspace(user);
   if (workspaceLocked) return;
-  if (hosted) {
-    const membership = await getDocFromServer(doc(db, 'betaMembers', user.uid));
-    if (membership.data()?.enabled !== true) {
+  const canResetPassword = user.providerData.some(provider => provider.providerId === 'password');
+  const canDeleteAccount = canResetPassword || user.providerData.some(provider => provider.providerId === 'google.com');
+  if (canDeleteAccount) setupAccountDeletion(user, canResetPassword, () => workspaceLocked);
+
+  const membership = await getDocFromServer(doc(db, 'betaMembers', user.uid));
+  if (membership.data()?.enabled !== true) {
+    if (hosted || membership.exists()) {
+      const deleting = membership.data()?.deletionPending === true;
+      const deleteButton = document.querySelector('#workspace-delete-account');
       loader.hidden = true;
-      retry.hidden = false;
-      status.textContent = 'Your email is verified. Once your beta invite is approved, choose Try again to open My Day.';
+      retry.hidden = deleting;
+      status.textContent = deleting
+        ? 'Account deletion wasn’t completed. Confirm your sign-in to finish.'
+        : 'Your email is verified. Once your beta invite is approved, choose Try again to open My Day.';
+      deleteButton.hidden = !canDeleteAccount;
+      if (deleting) deleteButton.textContent = 'Finish deleting account';
       startupSignOut.hidden = false;
       return;
     }
-  } else {
     const response = await accountRequest(user, '/api/preview/enroll', { method: 'POST' });
     if (!response.ok) throw new Error('Account enrollment failed');
   }
@@ -210,8 +221,6 @@ async function openWorkspace() {
   const savedDocuments = new Map(Object.entries({ areas, tasks, events }).flatMap(([name, snapshot]) =>
     snapshot.docs.map(record => [`${name}/${record.id}`, record.data()])));
   if (workspaceLocked || auth.currentUser?.uid !== user.uid) return;
-  const canResetPassword = user.providerData.some(provider => provider.providerId === 'password');
-  const usesGoogle = user.providerData.some(provider => provider.providerId === 'google.com');
   function requireCurrentUser() {
     if (workspaceLocked || auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
     return auth.currentUser;
@@ -244,20 +253,7 @@ async function openWorkspace() {
     preferencesUnavailable: preferences === null,
     email: user.email,
     canResetPassword,
-    // Hosting has no trusted deletion endpoint. Enable the flow with the local emulators.
-    deleteAccount: !hosted && (canResetPassword || usesGoogle) ? async password => {
-      const current = requireCurrentUser();
-      if (canResetPassword) {
-        await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, password));
-      } else {
-        await reauthenticateWithPopup(current, new GoogleAuthProvider());
-      }
-      await current.getIdToken(true);
-      const response = await accountRequest(current, '/api/preview/delete-account', { method: 'POST' });
-      if (!response.ok) throw new Error('Account deletion did not complete');
-      try { localStorage.removeItem(`dayframe.browserReminders.${user.uid}`); } catch {}
-      await signOut(auth);
-    } : null,
+    canDeleteAccount,
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
     recordWorkspaceActivity,
     signOut: () => signOut(auth),

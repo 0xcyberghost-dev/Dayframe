@@ -616,6 +616,7 @@
   // Calendar's two presentations share the same stored task and event records.
   // The month grid is the default; the second tab is a chronological briefing.
   let calendarMode = 'month';
+  let listingMode = 'tasks';
   function calendarViewTabs() {
     return `<div class="calendar-view-tabs" role="group" aria-label="Calendar views">
       <button type="button" data-calendar-mode="month" aria-pressed="${calendarMode === 'month'}" class="${calendarMode === 'month' ? 'selected' : ''}">Calendar</button>
@@ -764,29 +765,28 @@
   }
   function renderAll() {
     const search = state.search.toLowerCase();
-    const tasks = state.tasks.filter(task =>
-      `${task.title} ${task.notes || ''} ${categories[task.category]?.name || ''}`.toLowerCase().includes(search)
-    );
-    const events = state.events.filter(event =>
-      `${event.title} ${event.location || ''} ${categories[event.category ?? '']?.name || ''}`.toLowerCase().includes(search)
-    ).sort((a, b) => a.time.localeCompare(b.time));
-    const eventGroups = renderEventDateGroups(events);
+    const showingTasks = listingMode === 'tasks';
+    const items = showingTasks
+      ? state.tasks.filter(task => `${task.title} ${task.notes || ''} ${categories[task.category]?.name || ''}`.toLowerCase().includes(search))
+      : state.events.filter(event => `${event.title} ${event.location || ''} ${categories[event.category ?? '']?.name || ''}`.toLowerCase().includes(search))
+        .sort((a, b) => a.time.localeCompare(b.time));
+    const label = showingTasks ? 'Tasks' : 'Events';
+    const rows = search && items.length === 0
+      ? `<p class="compact-info">No ${listingMode} match your search.</p>`
+      : showingTasks ? renderTaskDateGroups(items) : renderEventDateGroups(items);
     return `<div class="list-page"><section class="page-intro"><h1>Tasks &amp; events</h1>
-      <nav class="listing-jump" aria-label="Jump to a list">
-        <a class="outline-button" href="#listing-tasks">Tasks</a>
-        <a class="outline-button" href="#listing-events">Events</a>
-      </nav></section>
-      <section class="listing-section" aria-labelledby="listing-tasks"><div class="page-header-row">
-        <h2 id="listing-tasks">Tasks <small>${tasks.length}</small></h2>
-        <button class="primary-button" data-add="1">${ico('plus')} Add task</button>
-      </div>
-      <div class="task-manage-row">${selectionAction()}</div>${selectionToolbar()}
-      ${tasks.length || !search ? renderTaskDateGroups(tasks) : '<p class="compact-info">No tasks match your search.</p>'}</section>
-      <section class="listing-section" aria-labelledby="listing-events"><div class="page-header-row">
-        <h2 id="listing-events">Events <small>${events.length}</small></h2>
-        <button class="outline-button" data-add-event="1">${ico('plus')} Add event</button>
-      </div>
-      ${events.length || !search ? eventGroups : '<p class="compact-info">No events match your search.</p>'}</section>
+      <div class="listing-controls">
+        <div class="listing-filter" role="group" aria-label="Filter tasks and events">
+          <button type="button" data-listing-mode="tasks" aria-pressed="${showingTasks}" aria-controls="listing-results">Tasks</button>
+          <button type="button" data-listing-mode="events" aria-pressed="${!showingTasks}" aria-controls="listing-results">Events</button>
+        </div>
+        <button type="button" class="primary-button listing-add" ${showingTasks ? 'data-add="1"' : 'data-add-event="1"'}>${ico('plus')} Add ${showingTasks ? 'task' : 'event'}</button>
+      </div></section>
+      <section id="listing-results" class="listing-section" aria-labelledby="listing-title">
+        <div class="listing-heading"><h2 id="listing-title">${label} <small>${items.length}</small></h2>${showingTasks ? selectionAction() : ''}</div>
+        ${showingTasks ? selectionToolbar() : ''}
+        ${rows}
+      </section>
     </div>`;
   }
   function renderSessionOutcome() {
@@ -1661,6 +1661,7 @@
   }
   function setView(view) {
     clearTaskSelection();
+    if (view === 'all' && state.view !== view) listingMode = 'tasks';
     state.view = view;
     closeMobile(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -1829,6 +1830,16 @@
       if (!selected && ids.length>=3)return toast('Three priorities are already chosen. Remove one to make room.');
       if (persistPriorityIds(date,selected ? ids.filter(id=>id!==item.id) : [...ids,item.id])){
         render();toast(selected ? 'Priority removed.' : 'Priority added.');
+      }
+      return;
+    }
+    if (t.dataset.listingMode) {
+      const mode = t.dataset.listingMode;
+      if (mode !== listingMode) {
+        listingMode = mode;
+        clearTaskSelection();
+        render();
+        $(`[data-listing-mode="${mode}"]`)?.focus({ preventScroll: true });
       }
       return;
     }
@@ -2367,7 +2378,15 @@
   window.addEventListener('focus', () => {
     if (state.view === 'settings' && !$('#enable-reminders').matches(':focus')) updateReminderSwitch();
   });
-  $('#global-search').addEventListener('input', (e) => { state.search = e.target.value.trim(); if (state.search && state.view !== 'all') state.view = 'all'; render(); });
+  $('#global-search').addEventListener('input', (e) => {
+    state.search = e.target.value.trim();
+    if (state.search && state.view !== 'all') {
+      listingMode = 'tasks';
+      clearTaskSelection();
+      state.view = 'all';
+    }
+    render();
+  });
   $('#mobile-menu').addEventListener('click', () => { $('#sidebar').classList.toggle('open'); $('#mobile-overlay').hidden = !$('#sidebar').classList.contains('open'); });
   $('#mobile-overlay').addEventListener('click', closeMobile);
   document.addEventListener('keydown', (e) => {

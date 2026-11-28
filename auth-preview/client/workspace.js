@@ -220,7 +220,6 @@ async function openWorkspace() {
     preferencesUnavailable: preferences === null,
     email: user.email,
     canResetPassword,
-    usesGoogle,
     // Hosting has no trusted deletion endpoint. Enable the flow with the local emulators.
     deleteAccount: !hosted && (canResetPassword || usesGoogle) ? async password => {
       const current = requireCurrentUser();

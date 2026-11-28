@@ -1375,7 +1375,6 @@
       $('#settings-identity').hidden = !account?.email;
       $('#settings-email').textContent = account?.email || '';
       $('#settings-reset').hidden = !account?.canResetPassword;
-      $('#settings-google-password').hidden = !account?.usesGoogle || account.canResetPassword;
       $('#settings-sign-out').hidden = !account?.signOut;
       $('#settings-delete-row').hidden = !account?.deleteAccount;
       $('#settings-feedback').hidden = !account?.sendFeedback;

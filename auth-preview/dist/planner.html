@@ -16,7 +16,7 @@
     </div>
     <p id="workspace-status" role="status">Opening your Dayframe workspace…</p>
     <a id="workspace-retry" class="outline-button" href="/planner.html" hidden>Try again</a>
-    <button id="workspace-delete-account" class="outline-button sign-out-button" type="button" hidden>Delete account</button>
+    <button id="workspace-delete-account" class="outline-button sign-out-button" type="button" hidden>Request account deletion</button>
     <button id="workspace-sign-out" class="quiet-button" type="button" hidden>Sign out</button>
   </div>
   <main id="onboarding-screen" class="onboarding-screen" aria-labelledby="onboarding-title" hidden></main>
@@ -163,7 +163,8 @@
           <h2 id="settings-privacy-title">Privacy &amp; data</h2>
           <p>Tasks, events, areas and account settings sync across devices. Browser reminders are set in each browser.</p>
           <div id="settings-delete-row" hidden>
-            <button id="settings-delete-account" class="outline-button sign-out-button" type="button">Delete account</button>
+            <button id="settings-delete-account" class="outline-button sign-out-button" type="button">Request account deletion</button>
+            <p id="settings-deletion-request-status" role="status"></p>
           </div>
         </section>
       </main>
@@ -275,15 +276,15 @@
   <script src="./compass-planner.js" defer></script>
   </div>
   <dialog id="account-delete-dialog" class="modal small-modal account-delete-dialog" aria-labelledby="account-delete-title" aria-describedby="account-delete-info">
-    <h2 id="account-delete-title">Are you sure you want to delete your Dayframe account?</h2>
-    <p id="account-delete-info">This permanently deletes your account, planner data, saved settings and feedback you sent.</p>
+    <h2 id="account-delete-title">Request deletion of your Dayframe account?</h2>
+    <p id="account-delete-info">We’ll review your request and permanently delete your account, planner data, settings, and feedback. We’ll email you when it’s done.</p>
     <form class="task-form" id="account-delete-form">
       <label id="account-delete-password-row">Current password<input type="password" name="password" autocomplete="current-password" /></label>
       <p id="account-delete-google" hidden>Confirm your Google sign-in to continue.</p>
       <p id="account-delete-status" role="status"></p>
       <div class="modal-actions">
         <button id="account-delete-cancel" class="quiet-button" type="button" autofocus>Cancel</button>
-        <button class="danger-button" type="submit">Delete account</button>
+        <button class="danger-button" type="submit">Send deletion request</button>
       </div>
     </form>
   </dialog>

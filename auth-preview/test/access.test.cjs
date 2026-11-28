@@ -2,11 +2,10 @@
 
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const { createServer } = require('node:http');
 const { after, before, test } = require('node:test');
 const { randomUUID } = require('node:crypto');
 const { createPreviewServer, emulatorServices } = require('../server.cjs');
-const { createDeleteAccountHandler, deletionPath } = require('../functions/delete-account.cjs');
+const { completeDeletion } = require('../account-cleanup.cjs');
 
 let auth, db, server, url;
 const password = 'A long demo password!';
@@ -69,9 +68,10 @@ test('demo enrollment needs a verified identity and preserves a disabled members
   assert.equal((await document.get()).data().enabled, false);
 });
 
-test('preview deletion removes only the signed-in account and its nested records', async () => {
+test('local cleanup requires a request, protects the founder and removes only the target account', async () => {
   const deleting = await auth.createUser({email:email('delete'), password, emailVerified:true});
   const retained = await auth.createUser({email:email('retained'), password, emailVerified:true});
+  const queue = uid => db.doc(`accountDeletionRequests/${uid}`);
   const first = db.doc(`users/${deleting.uid}/tasks/task`);
   const second = db.doc(`users/${retained.uid}/tasks/task`);
   const preferences = db.doc(`users/${deleting.uid}/preferences/settings`);
@@ -84,74 +84,68 @@ test('preview deletion removes only the signed-in account and its nested records
     activity.set({tasksCompleted:1}), membership.set({enabled:true}),
     feedback.set({uid:deleting.uid}), otherFeedback.set({uid:retained.uid})
   ]);
-  const path = deletionPath;
-  assert.equal((await request(path)).status, 405);
-  assert.equal((await request(path, undefined, 'POST')).status, 401);
-  assert.equal((await first.get()).exists, true);
-  const token = await signIn(deleting.email);
+
+  await assert.rejects(completeDeletion(db, auth, deleting.uid, deleting.email), /no pending deletion request/);
+  await queue(deleting.uid).set({email:deleting.email});
+  await assert.rejects(completeDeletion(db, auth, deleting.uid, retained.email), /did not match/);
+  await queue(retained.uid).set({email:retained.email});
   await auth.setCustomUserClaims(retained.uid, {founder:true});
-  assert.equal((await request(path, await signIn(retained.email), 'POST')).status, 403);
-  const result = await request(path, token, 'POST');
-  assert.equal(result.status, 204);
-  assert.equal(result.headers.get('cache-control'), 'no-store');
-  for (const ref of [first, membership, preferences, feedback, activity]) assert.equal((await ref.get()).exists, false);
+  await assert.rejects(completeDeletion(db, auth, retained.uid, retained.email), /founder account is protected/);
+  await queue(retained.uid).delete();
+
+  await completeDeletion(db, auth, deleting.uid, deleting.email);
+  for (const ref of [first, membership, preferences, feedback, activity, queue(deleting.uid)]) {
+    assert.equal((await ref.get()).exists, false);
+  }
   assert.equal((await second.get()).exists, true);
   assert.equal((await otherFeedback.get()).exists, true);
   await assert.rejects(auth.getUser(deleting.uid), {code:'auth/user-not-found'});
-  assert.equal((await request(path, token, 'POST')).status, 401);
   assert.equal((await auth.getUser(retained.uid)).uid, retained.uid);
 });
 
-test('deletion refuses stale sessions and resumes after a partial cleanup', async () => {
+test('local cleanup resumes after data cleanup is interrupted and after the login is already gone', async () => {
   const user = await auth.createUser({email:email('retry-delete'), password, emailVerified:true});
-  const token = await signIn(user.email);
   const membership = db.doc(`betaMembers/${user.uid}`);
+  const queue = db.doc(`accountDeletionRequests/${user.uid}`);
   const workspace = db.doc(`users/${user.uid}/tasks/sample`);
   const feedback = db.collection('betaFeedback').doc();
-  await Promise.all([membership.set({enabled:true}), workspace.set({title:'Sample'}), feedback.set({uid:user.uid})]);
+  await Promise.all([
+    membership.set({enabled:true}), queue.set({email:user.email}),
+    workspace.set({title:'Sample'}), feedback.set({uid:user.uid})
+  ]);
 
-  let failOnce = true;
-  let timeOffset = 600_000;
-  const testDb = new Proxy(db, {
+  const interruptedDb = new Proxy(db, {
     get(target, key) {
       if (key === 'recursiveDelete') return async ref => {
         await target.recursiveDelete(ref);
-        if (failOnce) {
-          failOnce = false;
-          throw new Error('Simulated interruption');
-        }
+        throw new Error('Simulated interruption');
       };
       const value = Reflect.get(target, key, target);
       return typeof value === 'function' ? value.bind(target) : value;
     }
   });
-  const retryServer = createServer(createDeleteAccountHandler(auth, testDb, {
-    allowOrigin: () => false, now: () => Date.now() + timeOffset
-  }));
-  retryServer.listen(0, '127.0.0.1');
-  try {
-    await once(retryServer, 'listening');
-    const path = `http://127.0.0.1:${retryServer.address().port}${deletionPath}`;
-    const post = (headers = {}, body) => fetch(path, {
-      method: 'POST', headers: { Authorization: `Bearer ${token}`, ...headers }, body
-    });
-    assert.equal((await post()).status, 401);
-    timeOffset = 0;
-    assert.equal((await post({Origin:'https://other.example'})).status, 403);
-    assert.equal((await post({}, '{}')).status, 400);
-    assert.equal((await workspace.get()).exists, true);
-    assert.equal((await post()).status, 503);
-    assert.deepEqual((await membership.get()).data(), { enabled: false, deletionPending: true });
-    assert.equal((await workspace.get()).exists, false);
-    assert.equal((await feedback.get()).exists, true);
-    assert.equal((await auth.getUser(user.uid)).uid, user.uid);
-    assert.equal((await post()).status, 204);
-    assert.equal((await membership.get()).exists, false);
-    assert.equal((await feedback.get()).exists, false);
-    await assert.rejects(auth.getUser(user.uid), {code:'auth/user-not-found'});
-  } finally {
-    retryServer.close();
-  }
+  await assert.rejects(completeDeletion(interruptedDb, auth, user.uid, user.email), /Simulated interruption/);
+  assert.deepEqual((await membership.get()).data(), {enabled:false, deletionPending:true});
+  assert.equal((await queue.get()).exists, true);
+  assert.equal((await workspace.get()).exists, false);
+  assert.equal((await auth.getUser(user.uid)).uid, user.uid);
+
+  const interruptedAuth = new Proxy(auth, {
+    get(target, key) {
+      if (key === 'deleteUser') return async uid => {
+        await target.deleteUser(uid);
+        throw new Error('Simulated interruption after login removal');
+      };
+      const value = Reflect.get(target, key, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    }
+  });
+  await assert.rejects(completeDeletion(db, interruptedAuth, user.uid, user.email), /after login removal/);
+  assert.equal((await queue.get()).exists, true);
+  assert.equal((await feedback.get()).exists, false);
+  await completeDeletion(db, auth, user.uid, user.email);
+  assert.equal((await membership.get()).exists, false);
+  assert.equal((await queue.get()).exists, false);
 });
 
 test('preview signup policy and sign-in throttling hold at the server', async () => {

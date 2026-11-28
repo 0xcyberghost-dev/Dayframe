@@ -207,3 +207,5 @@ main { padding-block: 1.8rem 3rem; }
 }
 #founder-inbox::backdrop { background: #20163670; }
 #founder-inbox-items { display: grid; gap: .75rem; margin-top: .75rem; }
+
+#founder-deletion-items .chart-card { overflow-wrap: anywhere; }

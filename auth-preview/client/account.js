@@ -1,6 +1,5 @@
 import { GoogleAuthProvider, getRedirectResult, signInWithRedirect, createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
 import { auth, startAuth, hosted, googleSignInAvailable } from './firebase-client.js';
-import { deletionNoticeKey } from './account-deletion.js';
 import passwordPolicy from './password-policy.cjs';
 
 const entry = document.querySelector('[data-account-mode]');
@@ -187,15 +186,7 @@ try {
     }
   } else {
     const expired = !user && !creating && !founder && new URLSearchParams(location.search).get('session') === 'idle';
-    let deleted = false;
-    if (!user && !creating && !founder) {
-      try {
-        deleted = sessionStorage.getItem(deletionNoticeKey) === '1';
-        sessionStorage.removeItem(deletionNoticeKey);
-      } catch {}
-    }
-    showUser(user, deleted ? 'Your Dayframe account was deleted.'
-      : expired ? 'You were signed out after 30 minutes of inactivity.' : '');
+    showUser(user, expired ? 'You were signed out after 30 minutes of inactivity.' : '');
   }
 } catch {
   status.textContent = 'Could not connect to Dayframe. Reload the page and try again.';

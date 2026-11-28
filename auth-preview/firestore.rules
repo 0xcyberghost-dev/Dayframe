@@ -29,6 +29,26 @@ service cloud.firestore {
       allow get: if isFounder();
     }
 
+    function verifiedAccount(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+
+    match /accountDeletionRequests/{uid} {
+      allow get: if verifiedAccount(uid) || isFounder();
+      allow list: if isFounder() && request.query.limit <= 30;
+      allow create: if verifiedAccount(uid)
+        && (!exists(/databases/$(database)/documents/founderAccess/owner)
+          || get(/databases/$(database)/documents/founderAccess/owner).data.uid != uid)
+        && request.auth.token.auth_time is int
+        && request.auth.token.auth_time * 1000 >= request.time.toMillis() - 300000
+        && request.auth.token.auth_time * 1000 <= request.time.toMillis()
+        && request.resource.data.keys().hasAll(['email', 'requestedAt'])
+        && request.resource.data.keys().hasOnly(['email', 'requestedAt'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.requestedAt == request.time;
+    }
+
     function validId(value) {
       return value is string && value.matches('^[A-Za-z0-9_-]{1,80}$');
     }

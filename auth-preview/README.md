@@ -85,10 +85,18 @@ Days before the first observed record show as unavailable for visits and actions
 
 Refresh when you want a new snapshot. Reloading the admin page reads the latest published snapshot without querying user records from the browser. This does not require a Cloud Functions deployment.
 
-### Account deletion
+### Account deletion requests on Spark
 
-A verified user can delete their own account from Settings. Dayframe checks recent authentication (password or Google), blocks workspace writes, then removes the user's Firestore workspace, feedback, and beta membership before deleting the Firebase Authentication user. The founder account is protected. If the cleanup is interrupted before the sign-in record is removed, the user can confirm again to resume. Users whose membership is disabled can access deletion on the workspace startup screen.
+A verified user opens **Settings → Privacy & data → Request account deletion** and confirms their current password or Google sign-in. A verified user waiting for an invite can also request deletion from the workspace startup screen. Dayframe saves one request per account. The account remains available until cleanup begins.
 
-`npm test` exercises cleanup and partial failure with the Auth and Firestore emulators. The HTTPS function can also be run locally after `npm ci --prefix functions` by adding `functions` to the Firebase CLI emulator list.
+Open **Deletion requests** in the founder dashboard and copy the account ID. The queue is private to the verified founder Google account. Only the oldest 30 pending requests appear at a time. Reload the dashboard after processing requests.
 
-For a separate approved release, deploy the HTTPS function before deploying Hosting. Firebase Cloud Functions deployment requires the Blaze plan. Create the dedicated runtime service account `account-cleanup@dayframe-dev.iam.gserviceaccount.com` with Firebase Authentication Admin and Cloud Datastore User. The deployer needs permission to act as that service account. Keep the founder metrics identity separate. From this folder, use `npm ci --prefix functions` and `npx firebase deploy --only functions:deleteDayframeAccount --config firebase.hosting.json --project dayframe-dev`, then `npm run deploy:hosting`. The Hosting rewrite sends the same-origin POST to the function. The function independently verifies the Firebase token and derives the account ID from that token.
+Run the cleanup tool from this directory using trusted Application Default Credentials with permissions to delete Firebase Authentication users and read, write, and delete Firestore data in `dayframe-dev`. Use a dedicated cleanup identity so the founder metrics process keeps its existing permissions. Hosting deployments and cleanup use separate credentials.
+
+```text
+node account-cleanup.cjs ACCOUNT_ID --live
+```
+
+The tool shows the account email. Enter it exactly to start cleanup. The tool locks the workspace, removes Firestore data and feedback, deletes the sign-in account, then removes access and the request from the queue. If cleanup stops after it starts, rerun the same command. The account stays locked and its request stays visible until cleanup finishes. Send the completion email only after the tool reports success. If a verified email has changed since the request was made, the tool stops for manual review.
+
+For a local rehearsal, use `--emulator` from a shell connected to both Dayframe emulators. `npm test` covers request permissions and cleanup recovery. When releasing, apply Firestore rules before Hosting. This flow requires no Cloud Functions deployment.

@@ -54,6 +54,38 @@ async function showFeedback() {
   }
 }
 
+async function showDeletionRequests() {
+  const panel = document.querySelector('#founder-deletion-requests');
+  const message = document.querySelector('#founder-deletion-status');
+  try {
+    const queue = query(collection(db, 'accountDeletionRequests'), orderBy('requestedAt'), limit(30));
+    const snapshot = await getDocsFromServer(queue);
+    const date = new Intl.DateTimeFormat('en-GB', {
+      timeZone: metricZone, dateStyle: 'medium', timeStyle: 'short', hour12: true
+    });
+    const entries = snapshot.docs.map(entry => {
+      const { email, requestedAt } = entry.data();
+      const card = document.createElement('article');
+      card.className = 'chart-card';
+      const heading = document.createElement('h3');
+      heading.textContent = email;
+      const submitted = document.createElement('p');
+      submitted.textContent = `Requested ${date.format(requestedAt.toDate())} WAT`;
+      const uid = document.createElement('code');
+      uid.textContent = entry.id;
+      card.append(heading, submitted, uid);
+      return card;
+    });
+    document.querySelector('#founder-deletion-items').replaceChildren(...entries);
+    message.textContent = entries.length ? 'Use the account ID with the local cleanup command.' : 'No pending requests.';
+    panel.hidden = false;
+  } catch (error) {
+    if (!hosted && error.code === 'permission-denied') return;
+    message.textContent = 'Could not load deletion requests. Reload to try again.';
+    panel.hidden = false;
+  }
+}
+
 function showHostedOverview(snapshot) {
   const summary = snapshot.data();
   if (!snapshot.exists()) {
@@ -123,7 +155,7 @@ try {
     try {
       const snapshot = await getDocFromServer(doc(db, 'founderOverview', 'summary'));
       showHostedOverview(snapshot);
-      await showFeedback();
+      await Promise.all([showFeedback(), showDeletionRequests()]);
     } catch (error) {
       status.textContent = error.code === 'permission-denied'
         ? 'This account does not have founder access. Sign out and use your founder Google account.'
@@ -137,6 +169,7 @@ try {
       description.textContent = 'Sample data for review';
       description.hidden = false;
       status.hidden = true;
+      await showDeletionRequests();
     } else {
       status.textContent = response.status === 403
         ? 'This account does not have founder access.'

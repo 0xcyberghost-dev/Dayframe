@@ -1,17 +1,30 @@
-import { EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, signOut } from 'firebase/auth';
-import { accountRequest, auth } from './firebase-client.js';
+import { EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup } from 'firebase/auth';
+import { doc, getDocFromServer, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from './firebase-client.js';
 
-export const deletionNoticeKey = 'dayframe.account-deleted';
-
-export function setupAccountDeletion(user, requiresPassword, isWorkspaceLocked) {
+export function setupAccountDeletionRequest(user, requiresPassword, isWorkspaceLocked) {
   const dialog = document.querySelector('#account-delete-dialog');
   const form = document.querySelector('#account-delete-form');
   const cancel = document.querySelector('#account-delete-cancel');
   const status = document.querySelector('#account-delete-status');
   const submit = form.querySelector('[type="submit"]');
   const password = form.elements.password;
+  const requestRef = doc(db, 'accountDeletionRequests', user.uid);
+  const buttons = ['settings-delete-account', 'workspace-delete-account'].map(id => document.getElementById(id));
+  let requested = false;
+
+  function markRequested() {
+    requested = true;
+    for (const button of buttons) {
+      button.disabled = true;
+      button.textContent = 'Deletion requested';
+    }
+    document.querySelector('#settings-deletion-request-status').textContent =
+      'We’ll email you when your account and data have been deleted.';
+  }
+
   const start = () => {
-    if (isWorkspaceLocked() || dialog.open) return;
+    if (requested || isWorkspaceLocked() || dialog.open) return;
     form.reset();
     password.required = requiresPassword;
     document.querySelector('#account-delete-password-row').hidden = !requiresPassword;
@@ -20,9 +33,10 @@ export function setupAccountDeletion(user, requiresPassword, isWorkspaceLocked) 
     dialog.showModal();
   };
 
-  for (const id of ['settings-delete-account', 'workspace-delete-account']) {
-    document.getElementById(id).addEventListener('click', start);
-  }
+  for (const button of buttons) button.addEventListener('click', start);
+  void getDocFromServer(requestRef).then(snapshot => {
+    if (snapshot.exists() && auth.currentUser?.uid === user.uid) markRequested();
+  }).catch(() => { /* The next submission checks for an existing request again. */ });
   cancel.addEventListener('click', () => dialog.close());
   dialog.addEventListener('cancel', event => {
     if (submit.disabled) event.preventDefault();
@@ -43,19 +57,18 @@ export function setupAccountDeletion(user, requiresPassword, isWorkspaceLocked) 
         await reauthenticateWithPopup(user, new GoogleAuthProvider());
       }
       if (isWorkspaceLocked() || auth.currentUser?.uid !== user.uid) return;
-      await user.getIdToken(true);
-      status.textContent = 'Deleting your account…';
-      const response = await accountRequest(user, '/api/account/delete', { method: 'POST' });
-      if (response.status !== 204) {
-        status.textContent = response.status === 403
-          ? 'This account could not be deleted.'
-          : 'Could not finish deleting your account. Try again.';
-        return;
-      }
+      const { claims } = await user.getIdTokenResult(true);
+      if (isWorkspaceLocked() || auth.currentUser?.uid !== user.uid) return;
+      status.textContent = 'Sending your request…';
+      await runTransaction(db, async transaction => {
+        const existing = await transaction.get(requestRef);
+        if (!existing.exists()) {
+          transaction.set(requestRef, { email: claims.email, requestedAt: serverTimestamp() });
+        }
+      });
 
-      try { localStorage.removeItem(`dayframe.browserReminders.${user.uid}`); } catch {}
-      try { sessionStorage.setItem(deletionNoticeKey, '1'); } catch {}
-      try { await signOut(auth); } finally { location.replace('/login.html'); }
+      markRequested();
+      dialog.close();
     } catch (error) {
       if (requiresPassword && ['auth/invalid-credential', 'auth/wrong-password'].includes(error?.code)) {
         status.textContent = 'That password didn’t match. Try again.';
@@ -66,7 +79,7 @@ export function setupAccountDeletion(user, requiresPassword, isWorkspaceLocked) 
       } else if (error?.code === 'auth/popup-blocked') {
         status.textContent = 'Allow pop-ups for Dayframe and try again.';
       } else {
-        status.textContent = 'Could not finish deleting your account. Try again.';
+        status.textContent = 'Could not send your deletion request. Try again.';
       }
     } finally {
       cancel.disabled = submit.disabled = password.disabled = false;

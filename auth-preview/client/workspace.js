@@ -1,7 +1,7 @@
 import { onAuthStateChanged, sendPasswordResetEmail, signOut } from 'firebase/auth';
 import { addDoc, doc, collection, getDocFromServer, getDocsFromServer, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db, startAuth, accountRequest, hosted } from './firebase-client.js';
-import { setupAccountDeletion } from './account-deletion.js';
+import { setupAccountDeletionRequest } from './account-deletion.js';
 
 const startup = document.querySelector('#workspace-startup');
 const status = document.querySelector('#workspace-status');
@@ -63,6 +63,7 @@ function protectIdleWorkspace(user) {
     startup.hidden = false;
     loader.hidden = retry.hidden = true;
     document.querySelector('#workspace-delete-account').hidden = true;
+    document.querySelector('#account-delete-dialog').close();
     startupSignOut.hidden = false;
     status.textContent = 'Signing you out after inactivity…';
     void leaveWorkspace();
@@ -182,7 +183,7 @@ async function openWorkspace() {
   if (workspaceLocked) return;
   const canResetPassword = user.providerData.some(provider => provider.providerId === 'password');
   const canDeleteAccount = canResetPassword || user.providerData.some(provider => provider.providerId === 'google.com');
-  if (canDeleteAccount) setupAccountDeletion(user, canResetPassword, () => workspaceLocked);
+  if (canDeleteAccount) setupAccountDeletionRequest(user, canResetPassword, () => workspaceLocked);
 
   const membership = await getDocFromServer(doc(db, 'betaMembers', user.uid));
   if (membership.data()?.enabled !== true) {
@@ -192,10 +193,9 @@ async function openWorkspace() {
       loader.hidden = true;
       retry.hidden = deleting;
       status.textContent = deleting
-        ? 'Account deletion wasn’t completed. Confirm your sign-in to finish.'
+        ? 'Your account deletion is being processed. We’ll email you when it’s complete.'
         : 'Your email is verified. Once your beta invite is approved, choose Try again to open My Day.';
-      deleteButton.hidden = !canDeleteAccount;
-      if (deleting) deleteButton.textContent = 'Finish deleting account';
+      deleteButton.hidden = !canDeleteAccount || deleting;
       startupSignOut.hidden = false;
       return;
     }

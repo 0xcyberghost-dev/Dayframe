@@ -248,3 +248,44 @@ test('workspace analytics allow only bounded same-day updates from the verified 
   await assertFails(getDocs(collection(owner, `users/${uid}/ownerMetricsDays`)));
   await assertFails(deleteDoc(doc(owner, path)));
 });
+
+test('deletion requests require recent verified ownership and only the founder can list them', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const alice = { email: 'deletion-test@example.test', email_verified: true, auth_time: now };
+  const context = (uid, claims) => env.authenticatedContext(uid, claims).firestore();
+  const user = context('request-owner', alice);
+  const other = context('request-other', alice);
+  const queue = 'accountDeletionRequests';
+  const own = doc(user, queue, 'request-owner');
+  const request = { email: alice.email, requestedAt: serverTimestamp() };
+  const founderEmail = 'requests-founder@example.test';
+  const founder = context('request-founder', {
+    email: founderEmail, email_verified: true, auth_time: now, firebase: { sign_in_provider: 'google.com' }
+  });
+  await env.withSecurityRulesDisabled(ctx =>
+    setDoc(doc(ctx.firestore(), 'founderAccess', 'owner'), { uid: 'request-founder', email: founderEmail }));
+  try {
+    for (const claims of [{email_verified:false}, {auth_time:now - 301}, {auth_time:now + 30}]) {
+      const invalid = context('request-owner', {...alice, ...claims});
+      await assertFails(setDoc(doc(invalid, queue, 'request-owner'), request));
+    }
+    await assertFails(setDoc(doc(other, queue, 'request-owner'), request));
+    await assertFails(setDoc(own, { ...request, email: 'wrong@example.test' }));
+    await assertFails(setDoc(own, { ...request, extra: true }));
+    await assertSucceeds(setDoc(own, request));
+    assert.equal((await assertSucceeds(getDoc(own))).data().email, alice.email);
+    await assertFails(getDoc(doc(other, queue, 'request-owner')));
+    await assertFails(getDocs(query(collection(user, queue), limit(30))));
+    await assertFails(setDoc(own, request));
+    await assertFails(deleteDoc(own));
+    await assertFails(setDoc(doc(founder, queue, 'request-founder'), { ...request, email: founderEmail }));
+    const requests = await assertSucceeds(getDocs(query(collection(founder, queue), orderBy('requestedAt'), limit(30))));
+    assert.equal(requests.docs.some(item => item.id === 'request-owner'), true);
+  } finally {
+    await env.withSecurityRulesDisabled(async ctx => {
+      const db = ctx.firestore();
+      await deleteDoc(doc(db, queue, 'request-owner'));
+      await deleteDoc(doc(db, 'founderAccess', 'owner'));
+    });
+  }
+});

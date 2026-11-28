@@ -8,7 +8,6 @@ const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const { createAuthProxy } = require('./preview-auth.cjs');
 const { renderTrends } = require('./charts.cjs');
-const { createDeleteAccountHandler, deletionPath } = require('./functions/delete-account.cjs');
 
 const projectId = 'demo-dayframe-dev';
 const staticRoot = join(__dirname, 'dist');
@@ -39,7 +38,7 @@ async function verifiedAccount(request, auth) {
     if (claims.email_verified !== true) return null;
     const user = await auth.getUser(claims.uid);
     if (user.disabled || !user.emailVerified) return null;
-    return { uid: user.uid, authTime: claims.auth_time, founder: claims.founder === true && user.customClaims?.founder === true };
+    return { uid: user.uid, founder: claims.founder === true && user.customClaims?.founder === true };
   } catch {
     return null;
   }
@@ -47,9 +46,6 @@ async function verifiedAccount(request, auth) {
 
 function createPreviewServer(auth, db) {
   const authProxy = createAuthProxy(send);
-  const deleteAccount = createDeleteAccountHandler(auth, db, {
-    allowOrigin: (origin, request) => origin === `http://${request.headers.host}`
-  });
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://127.0.0.1');
@@ -74,7 +70,6 @@ function createPreviewServer(auth, db) {
         if (!user.founder) return send(response, 403, 'Founder access required');
         return send(response, 200, renderTrends(url.searchParams.get('days')), 'text/html; charset=utf-8');
       }
-      if (path === deletionPath) return await deleteAccount(request, response);
       if (request.method !== 'GET' || !(assets.has(path) || /^\/generated\/chunk-[A-Z0-9]{8}\.js$/.test(path))) return send(response, 404, 'Not found');
       const file = path === '/' ? 'index.html' : path === '/admin' ? 'admin.html' : path.slice(1);
       const filePath = path === '/admin.css' ? join(__dirname, file) : join(staticRoot, file);

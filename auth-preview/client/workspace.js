@@ -1,4 +1,4 @@
-import { onAuthStateChanged, sendPasswordResetEmail, signOut } from 'firebase/auth';
+import { EmailAuthProvider, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, sendPasswordResetEmail, signOut } from 'firebase/auth';
 import { addDoc, doc, collection, getDocFromServer, getDocsFromServer, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { auth, db, startAuth, accountRequest, hosted } from './firebase-client.js';
 
@@ -210,6 +210,7 @@ async function openWorkspace() {
     snapshot.docs.map(record => [`${name}/${record.id}`, record.data()])));
   if (workspaceLocked || auth.currentUser?.uid !== user.uid) return;
   const canResetPassword = user.providerData.some(provider => provider.providerId === 'password');
+  const usesGoogle = user.providerData.some(provider => provider.providerId === 'google.com');
   function requireCurrentUser() {
     if (workspaceLocked || auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
     return auth.currentUser;
@@ -219,7 +220,21 @@ async function openWorkspace() {
     preferencesUnavailable: preferences === null,
     email: user.email,
     canResetPassword,
-    usesGoogle: user.providerData.some(provider => provider.providerId === 'google.com'),
+    usesGoogle,
+    // Hosting has no trusted deletion endpoint. Enable the flow with the local emulators.
+    deleteAccount: !hosted && (canResetPassword || usesGoogle) ? async password => {
+      const current = requireCurrentUser();
+      if (canResetPassword) {
+        await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, password));
+      } else {
+        await reauthenticateWithPopup(current, new GoogleAuthProvider());
+      }
+      await current.getIdToken(true);
+      const response = await accountRequest(current, '/api/preview/delete-account', { method: 'POST' });
+      if (!response.ok) throw new Error('Account deletion did not complete');
+      try { localStorage.removeItem(`dayframe.browserReminders.${user.uid}`); } catch {}
+      await signOut(auth);
+    } : null,
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
     signOut: () => signOut(auth),
     isLocked: () => workspaceLocked,

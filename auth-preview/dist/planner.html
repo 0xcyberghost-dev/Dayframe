@@ -7,7 +7,7 @@
   <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
   <title>Dayframe — My Day</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-  <link rel="stylesheet" href="./styles.css?v=2.4.13" />
+  <link rel="stylesheet" href="./styles.css?v=2.4.14" />
 </head>
 <body>
   <div id="workspace-startup" class="workspace-startup workspace-opening">
@@ -136,7 +136,7 @@
               </select>
             </div>
             <div class="settings-row"><strong>Local time zone</strong><span id="settings-timezone"></span></div>
-            <div class="settings-actions"><p id="settings-save-status" role="status"></p><button class="primary-button" type="submit">Save planning preferences</button></div>
+            <div class="settings-actions"><p id="settings-save-status" role="status"></p><button class="primary-button" type="submit">Save</button></div>
           </section>
         </form>
         <section class="card settings-section" aria-labelledby="reminders-label">
@@ -162,6 +162,9 @@
         <section id="settings-privacy" class="card settings-section" aria-labelledby="settings-privacy-title" hidden>
           <h2 id="settings-privacy-title">Privacy &amp; data</h2>
           <p>Tasks, events, areas and account settings sync across devices. Browser reminders are set in each browser.</p>
+          <div id="settings-delete-row" hidden>
+            <button id="settings-delete-account" class="outline-button sign-out-button" type="button">Delete account</button>
+          </div>
         </section>
       </main>
     </div>
@@ -259,6 +262,19 @@
       <div class="modal-actions"><button type="button" class="quiet-button" id="confirm-cancel">Keep it</button><button type="button" class="danger-button" id="confirm-proceed">Delete task</button></div>
     </div>
   </div>
+  <dialog id="account-delete-dialog" class="modal small-modal account-delete-dialog" aria-labelledby="account-delete-title" aria-describedby="account-delete-info">
+    <h2 id="account-delete-title">Are you sure you want to delete your Dayframe account?</h2>
+    <p id="account-delete-info">This permanently deletes your account and saved planner data, including tasks, events and settings.</p>
+    <form class="task-form" id="account-delete-form">
+      <label id="account-delete-password-row">Current password<input type="password" name="password" autocomplete="current-password" /></label>
+      <p id="account-delete-google" hidden>Confirm your Google sign-in to continue.</p>
+      <p id="account-delete-status" role="status"></p>
+      <div class="modal-actions">
+        <button id="account-delete-cancel" class="quiet-button" type="button" autofocus>Cancel</button>
+        <button class="danger-button" type="submit">Delete account</button>
+      </div>
+    </form>
+  </dialog>
   <div id="resource-backdrop" class="modal-backdrop" hidden>
     <div class="modal resource-modal" role="dialog" aria-modal="true" aria-labelledby="resource-title" aria-describedby="resource-subtitle">
       <div class="modal-head"><div><div class="eyebrow">FIND WHAT WORKS FOR YOU</div><h2 id="resource-title">Choose a learning platform</h2></div><button class="icon-button" id="close-resource" type="button" aria-label="Close resource options"><svg><use href="#i-close"/></svg></button></div>

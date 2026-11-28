@@ -925,7 +925,7 @@
     const count = state.tasks.length, completed = state.tasks.filter(t => t.completed || (t.completedDates || []).length).length;
     const upcomingEvents = [...state.events].filter(e=>e.date>=today()).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).slice(0,3);
     return `<section class="page-intro"><div class="eyebrow">YOUR PERSONAL CORNER</div><h1>Your workspace</h1><p>One place to see the things you are organizing in Dayframe.</p></section>
-      <div class="workspace-hero card"><div class="workspace-avatar">${esc((state.settings.name || 'Y').charAt(0).toUpperCase())}</div><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2>${state.settings.name ? `${esc(state.settings.name)}'s space` : 'Your space'}</h2><p>Customize your routine, keep track of your activities, and make it yours.</p></div><div class="workspace-actions"><button class="outline-button" data-open-settings="1">${ico('settings')} Open settings</button>${account ? '<button class="outline-button sign-out-button" id="account-sign-out" data-sign-out type="button">Sign out</button>' : ''}</div></div>
+      <div class="workspace-hero card"><div class="workspace-avatar">${esc((state.settings.name || 'Y').charAt(0).toUpperCase())}</div><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2>${state.settings.name ? `${esc(state.settings.name)}'s space` : 'Your space'}</h2><p>Customize your routine, keep track of your activities, and make it yours.</p></div><div class="workspace-actions"><button class="outline-button" data-open-settings="1">${ico('settings')} Open settings</button></div></div>
       <div class="workspace-overview"><div class="card workspace-stat"><span>My tasks</span><strong>${count}</strong><button data-view="all">View all ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Tasks with progress</span><strong>${completed}</strong><button data-view="today">Open My day ${ico('arrow')}</button></div><div class="card workspace-stat"><span>Calendar events</span><strong>${state.events.length}</strong><button data-view="calendar">View calendar ${ico('arrow')}</button></div></div>
       <div class="workspace-panels"><section class="card workspace-panel"><div class="section-heading"><h2>My areas</h2><button class="subtle-button" data-open-area="1">+ Add area</button></div><p>These are your categories. You decide what belongs in your planner.</p><div class="workspace-area-list">${Object.entries(categories).map(([id,c])=>`<button data-category="${esc(id)}"><i class="space-dot ${esc(c.color)}"></i><span>${esc(c.name)}</span>${ico('chevron')}</button>`).join('')}</div></section><section class="card workspace-panel"><div class="section-heading"><h2>Upcoming events</h2><button class="subtle-button" data-view="calendar">Calendar</button></div>${upcomingEvents.length ? upcomingEvents.map(e=>`<div class="workspace-event"><span>${dateLabel(e.date,{month:'short',day:'numeric'})}</span><strong>${esc(e.title)}</strong><small>${formatTime(e.time)}</small></div>`).join('') : '<p>No upcoming events yet. Add your next appointment in Calendar.</p>'}</section></div>`;
   }
@@ -1369,6 +1369,7 @@
       $('#settings-reset').hidden = !account?.canResetPassword;
       $('#settings-google-password').hidden = !account?.usesGoogle || account.canResetPassword;
       $('#settings-sign-out').hidden = !account?.signOut;
+      $('#settings-delete-row').hidden = !account?.deleteAccount;
       $('#settings-feedback').hidden = !account?.sendFeedback;
       $('#settings-privacy').hidden = !account?.savePreferences;
       setView('settings');
@@ -1501,8 +1502,10 @@
     $('#area-move-target').innerHTML = renderAreaOptions(others);
   }
   let confirmationAction = null;
+  let confirmationTrigger = null;
   function requestConfirmation(title, message, buttonLabel, action, options = {}) {
     confirmationAction = action;
+    confirmationTrigger = options.trigger || null;
     $('#area-move-wrap').hidden = true;
     $('#confirm-title').textContent = title;
     $('#confirm-message').textContent = message;
@@ -1522,6 +1525,8 @@
     $('#confirmation-backdrop .confirm-symbol').hidden = false;
     const anotherModalOpen = ['#modal-backdrop','#event-backdrop','#area-backdrop','#timetable-backdrop'].some(selector => !$(selector).hidden);
     document.body.style.overflow = anotherModalOpen ? 'hidden' : '';
+    confirmationTrigger?.focus({ preventScroll: true });
+    confirmationTrigger = null;
   }
   function nextWeekday(dayIndex) { let date = today(); for (let i=0;i<7;i++) { if (parseDate(date).getDay() === dayIndex) return date; date=addDays(date,1); } return today(); }
   function parseQuickTask(text) {
@@ -1760,11 +1765,14 @@
   document.addEventListener('click', (event) => {
     const t = event.target.closest('button, a[data-template]'); if (!t) return;
     if (t.hasAttribute('data-sign-out') && account) {
-      t.disabled = true;
-      account.signOut().catch(() => {
-        t.disabled = false;
-        toast('Could not sign out. Try again.');
-      });
+      requestConfirmation('Are you sure you want to sign out?', '', 'Sign out', () => {
+        t.disabled = true;
+        account.signOut().catch(() => {
+          t.disabled = false;
+          toast('Could not sign out. Try again.');
+          t.focus();
+        });
+      }, { kind: 'warning', cancelLabel: 'Cancel', trigger: t });
       return;
     }
     if (t.dataset.resource) { openResourceChoices(resourceCatalog.find(r => r.id === t.dataset.resource)); return; }
@@ -2287,6 +2295,47 @@
     }
   });
 
+  const deleteDialog = $('#account-delete-dialog');
+  const deleteForm = $('#account-delete-form');
+  const deleteCancel = $('#account-delete-cancel');
+  const deleteStatus = $('#account-delete-status');
+  const deleteSubmit = deleteForm.querySelector('[type="submit"]');
+  $('#settings-delete-account').addEventListener('click', () => {
+    if (!account?.deleteAccount) return;
+    deleteForm.reset();
+    const requiresPassword = account.canResetPassword;
+    deleteForm.elements.password.required = requiresPassword;
+    $('#account-delete-password-row').hidden = !requiresPassword;
+    $('#account-delete-google').hidden = requiresPassword;
+    deleteStatus.textContent = '';
+    deleteDialog.showModal();
+  });
+  deleteCancel.addEventListener('click', () => deleteDialog.close());
+  deleteDialog.addEventListener('cancel', event => {
+    if (deleteSubmit.disabled) event.preventDefault();
+  });
+  deleteDialog.addEventListener('close', () => deleteForm.reset());
+  deleteForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!account?.deleteAccount || deleteSubmit.disabled) return;
+    const password = deleteForm.elements.password.value;
+    deleteForm.elements.password.value = '';
+    deleteCancel.disabled = deleteSubmit.disabled = deleteForm.elements.password.disabled = true;
+    deleteStatus.textContent = 'Confirming your sign-in…';
+    try {
+      await account.deleteAccount(password);
+      deleteDialog.close();
+    } catch (error) {
+      const code = error?.code || '';
+      deleteStatus.textContent = ['auth/invalid-credential', 'auth/wrong-password'].includes(code)
+        ? 'That password didn’t match. Try again.'
+        : 'Could not finish deleting your account. Try again.';
+    } finally {
+      deleteCancel.disabled = deleteSubmit.disabled = deleteForm.elements.password.disabled = false;
+      if (deleteDialog.open) (account.canResetPassword ? deleteForm.elements.password : deleteSubmit).focus();
+    }
+  });
+
   $('#feedback-form').addEventListener('submit', async event => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -2322,7 +2371,7 @@
   $('#mobile-menu').addEventListener('click', () => { $('#sidebar').classList.toggle('open'); $('#mobile-overlay').hidden = !$('#sidebar').classList.contains('open'); });
   $('#mobile-overlay').addEventListener('click', closeMobile);
   document.addEventListener('keydown', (e) => {
-    if (plannerSavePending || !onboardingScreen.hidden) return;
+    if (deleteDialog.open || plannerSavePending || !onboardingScreen.hidden) return;
     if (e.key === 'Escape') {
       if (!$('#confirmation-backdrop').hidden) closeConfirmation();
       else if (!$('#resource-backdrop').hidden) closeResourceChoices();

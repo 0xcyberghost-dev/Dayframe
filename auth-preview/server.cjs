@@ -38,7 +38,7 @@ async function verifiedAccount(request, auth) {
     if (claims.email_verified !== true) return null;
     const user = await auth.getUser(claims.uid);
     if (user.disabled || !user.emailVerified) return null;
-    return { uid: user.uid, founder: claims.founder === true && user.customClaims?.founder === true };
+    return { uid: user.uid, authTime: claims.auth_time, founder: claims.founder === true && user.customClaims?.founder === true };
   } catch {
     return null;
   }
@@ -69,6 +69,28 @@ function createPreviewServer(auth, db) {
         if (!user) return send(response, 401, 'Verified sign-in required');
         if (!user.founder) return send(response, 403, 'Founder access required');
         return send(response, 200, renderTrends(url.searchParams.get('days')), 'text/html; charset=utf-8');
+      }
+      if (path === '/api/preview/delete-account' && request.method === 'POST') {
+        const user = await verifiedAccount(request, auth);
+        const now = Math.floor(Date.now() / 1000);
+        if (!user || !Number.isInteger(user.authTime) || user.authTime > now + 5 || now - user.authTime > 300) {
+          return send(response, 401, 'Recent verified sign-in required');
+        }
+        const founder = await db.doc('founderAccess/owner').get();
+        if (user.founder || founder.data()?.uid === user.uid) {
+          return send(response, 403, 'Protected founder account');
+        }
+        // Close workspace access before removing data to prevent late writes from another tab.
+        const member = db.collection('betaMembers').doc(user.uid);
+        await member.set({ enabled: false }, { merge: true });
+        await db.recursiveDelete(db.collection('users').doc(user.uid));
+        const feedback = await db.collection('betaFeedback').where('uid', '==', user.uid).get();
+        const writer = db.bulkWriter();
+        const pending = feedback.docs.map(report => writer.delete(report.ref));
+        await Promise.all([writer.close(), ...pending]);
+        await auth.deleteUser(user.uid);
+        await member.delete();
+        return send(response, 204, '');
       }
       if (request.method !== 'GET' || !(assets.has(path) || /^\/generated\/chunk-[A-Z0-9]{8}\.js$/.test(path))) return send(response, 404, 'Not found');
       const file = path === '/' ? 'index.html' : path === '/admin' ? 'admin.html' : path.slice(1);

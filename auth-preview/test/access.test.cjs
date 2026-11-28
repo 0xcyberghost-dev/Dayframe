@@ -67,6 +67,32 @@ test('demo enrollment needs a verified identity and preserves a disabled members
   assert.equal((await document.get()).data().enabled, false);
 });
 
+test('preview deletion removes only the signed-in account and its nested records', async () => {
+  const deleting = await auth.createUser({email:email('delete'), password, emailVerified:true});
+  const retained = await auth.createUser({email:email('retained'), password, emailVerified:true});
+  const first = db.doc(`users/${deleting.uid}/tasks/task`);
+  const second = db.doc(`users/${retained.uid}/tasks/task`);
+  const preferences = db.doc(`users/${deleting.uid}/preferences/settings`);
+  const membership = db.doc(`betaMembers/${deleting.uid}`);
+  const feedback = db.collection('betaFeedback').doc();
+  await Promise.all([
+    first.set({title:'Delete me'}), second.set({title:'Keep me'}), preferences.set({clock:'24'}),
+    membership.set({enabled:true}), feedback.set({uid:deleting.uid})
+  ]);
+  const path = '/api/preview/delete-account';
+  assert.equal((await request(path, undefined, 'POST')).status, 401);
+  assert.equal((await first.get()).exists, true);
+  const token = await signIn(deleting.email);
+  await auth.setCustomUserClaims(retained.uid, {founder:true});
+  assert.equal((await request(path, await signIn(retained.email), 'POST')).status, 403);
+  assert.equal((await request(path, token, 'POST')).status, 204);
+  for (const ref of [first, membership, preferences, feedback]) assert.equal((await ref.get()).exists, false);
+  assert.equal((await second.get()).exists, true);
+  await assert.rejects(auth.getUser(deleting.uid), {code:'auth/user-not-found'});
+  assert.equal((await request(path, token, 'POST')).status, 401);
+  assert.equal((await auth.getUser(retained.uid)).uid, retained.uid);
+});
+
 test('preview signup policy and sign-in throttling hold at the server', async () => {
   const address = email('limited');
   await auth.createUser({email:address, password, emailVerified:true});

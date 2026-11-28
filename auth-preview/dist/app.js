@@ -366,8 +366,12 @@
   }
   function persistPriorityIds(date, taskIds) {
     const current = priorityIdsForDate(date);
-    if (taskIds.some(id => !current.includes(id) && !isHighImportance(state.tasks.find(task => task.id === id)))) {
-      toast('Set the task’s importance to High first.');
+    if (taskIds.some(id => {
+      if (current.includes(id)) return false;
+      const task = state.tasks.find(item => item.id === id);
+      return !task || !occurs(task, date) || isDone(task, date);
+    })) {
+      toast('Choose an unfinished task for this day.');
       return false;
     }
     const ids=[...new Set(taskIds)].filter(id=>state.tasks.some(t=>t.id===id && occurs(t,date))).slice(0,3);
@@ -497,7 +501,7 @@
     const savedIds=priorityIdsForDate(date);
     const selectedTasks=savedIds.map(id=>state.tasks.find(t=>t.id===id))
       .filter(t=>t && occurs(t,date));
-    const candidates = dailyTasks(date, false).filter(t => !isDone(t, date) && (savedIds.includes(t.id) || isHighImportance(t)));
+    const candidates = dailyTasks(date, false).filter(t => !isDone(t, date));
     const cards=selectedTasks.map((t,index)=>{
       const done=isDone(t,date);
       const when=t.time ? `Scheduled ${formatTime(t.time)}` : 'Not scheduled';
@@ -521,7 +525,7 @@
       const space=Math.max(0,3-selectedTasks.length);
       const suggestions = frequentPrioritySuggestions(date);
       const suggestionIds = new Set(suggestions.map(({task}) => task.id));
-      const otherCandidates = candidates.filter(task => !savedIds.includes(task.id) && !suggestionIds.has(task.id)).slice(0, space);
+      const otherCandidates = candidates.filter(task => isHighImportance(task) && !savedIds.includes(task.id) && !suggestionIds.has(task.id)).slice(0, space);
       const quick = otherCandidates.length ? `<div class="compass-quick-priorities">
         <div class="compass-quick-heading"><h3>Quick Picks</h3></div>
         <div class="compass-quick-list">${otherCandidates.map(task => `<div class="compass-quick-choice">
@@ -551,10 +555,10 @@
       <strong>Available hours</strong><span>${availableHoursLabel(state.settings.availableFrom, state.settings.availableUntil)}</span>
       <button type="button" class="availability-edit" data-compass-settings="1" aria-label="Edit available hours">Edit</button>
     </div>`;
-    const candidateCards = candidates.length ? `<fieldset class="compass-choices"><legend>Eligible tasks</legend><p class="compass-muted">Choose up to three to add to your priorities.</p>
+    const candidateCards = candidates.length ? `<fieldset class="compass-choices"><legend>Unfinished tasks for this day</legend><p class="compass-muted">Choose up to three to add to your priorities.</p>
       ${candidates.map(t=>`<label class="compass-choice"><input type="checkbox" data-compass-choice="${esc(t.id)}" ${compassChosen.has(t.id)?'checked':''}>
       <span><strong>${esc(t.title)}</strong><small>${Number.isInteger(Number(t.duration))&&Number(t.duration)>0?`${Number(t.duration)} minutes`:'Duration not confirmed'} · ${t.time?'Scheduled '+formatTime(t.time):'Flexible'} · ${esc(categories[t.category]?.name || 'Personal')} · ${esc(t.priority||'medium')} priority</small></span></label>`).join('')}
-      </fieldset>` : `<p class="compass-muted">No eligible tasks. Set a task’s importance to High to add it.</p>`;
+      </fieldset>` : `<p class="compass-muted">No unfinished tasks for this day.</p>`;
 
     const savedPanel = approved ? `<section class="compass-proposal compass-saved" aria-label="Saved day plan">
       <h3>Saved day plan <span>${approvedFresh?'Approved':'Review needed'}</span></h3>
@@ -1320,14 +1324,18 @@
   }
   function updateTaskPriorityChoice() {
     const form = $('#task-form');
-    const ids = priorityIdsForDate(form.elements.dueDate.value);
+    const date = form.elements.dueDate.value;
+    const ids = priorityIdsForDate(date);
     const checkbox = form.elements.makePriority;
     const already = ids.includes(form.elements.id.value);
-    const isHigh = form.elements.priority.value === 'high';
-    checkbox.disabled = !already && (!isHigh || ids.length >= 3);
+    const existing = state.tasks.find(task => task.id === form.elements.id.value);
+    const completed = existing && isDone({ ...existing, repeat: form.elements.repeat.value }, date);
+    checkbox.disabled = !already && (completed || ids.length >= 3);
     if (checkbox.disabled) checkbox.checked = false;
     const hint = $('#task-priority-hint');
-    hint.textContent = checkbox.disabled ? (isHigh ? 'Three priorities already chosen for this date.' : 'Available for High importance tasks.') : '';
+    hint.textContent = checkbox.disabled
+      ? (completed ? 'Completed tasks can’t be added to priorities.' : 'Three priorities already chosen for this date.')
+      : '';
     hint.hidden = !hint.textContent;
   }
   function updateTaskAreaField() {
@@ -1339,7 +1347,7 @@
   }
   $('#task-category').addEventListener('change', updateTaskAreaField);
   $('#task-form').elements.dueDate.addEventListener('change', updateTaskPriorityChoice);
-  $('#task-form').elements.priority.addEventListener('change', updateTaskPriorityChoice);
+  $('#task-form').elements.repeat.addEventListener('change', updateTaskPriorityChoice);
   function availableHoursLabel(from = '09:00', until = '18:00', clock) {
     return `${formatTime(from, clock)}–${formatTime(until, clock)}`;
   }
@@ -2074,10 +2082,6 @@
     const priorityDate=date;
     const destinationIds=priorityIdsForDate(priorityDate);
     const wasPriorityForDate=destinationIds.includes(taskId);
-    if (requestedPriority && !wasPriorityForDate && !isHighImportance(values)) {
-      updateTaskPriorityChoice();
-      return toast('Set the task’s importance to High first.');
-    }
     if (requestedPriority && !wasPriorityForDate && destinationIds.length >= 3) {
       toast('You already have three priorities for this date. Remove one before adding another.');
       updateTaskPriorityChoice();return;

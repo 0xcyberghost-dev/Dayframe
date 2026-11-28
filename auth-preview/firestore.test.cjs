@@ -289,3 +289,21 @@ test('deletion requests require recent verified ownership and only the founder c
     });
   }
 });
+
+test('completed focus sessions are private, validated and append-only', async () => {
+  const uid = 'focus-owner';
+  await env.withSecurityRulesDisabled(context =>
+    setDoc(doc(context.firestore(), 'betaMembers', uid), { enabled: true }));
+  const owner = env.authenticatedContext(uid, { email_verified: true }).firestore();
+  const bob = env.authenticatedContext('bob', { email_verified: true }).firestore();
+  const path = `users/${uid}/focusSessions`;
+  const session = { date, minutes: 25, label: 'Outline my essay', time: '09:30' };
+  const first = doc(owner, path, 'first-session');
+  await assertFails(setDoc(doc(bob, path, 'second-session'), session));
+  await assertFails(setDoc(doc(owner, path, 'invalid-session'), { ...session, time: '25:00' }));
+  await assertSucceeds(setDoc(first, session));
+  assert.deepEqual((await assertSucceeds(getDocs(collection(owner, path)))).docs[0].data(), session);
+  await assertFails(getDocs(collection(bob, path)));
+  await assertFails(setDoc(first, { ...session, minutes: 60 }));
+  await assertFails(deleteDoc(first));
+});

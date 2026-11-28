@@ -1,5 +1,5 @@
 import { onAuthStateChanged, sendPasswordResetEmail, signOut } from 'firebase/auth';
-import { addDoc, doc, collection, getDocFromServer, getDocsFromServer, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { addDoc, doc, collection, getDocFromServer, getDocsFromServer, limit, orderBy, query, runTransaction, serverTimestamp, where } from 'firebase/firestore';
 import { auth, db, startAuth, accountRequest, hosted } from './firebase-client.js';
 import { setupAccountDeletionRequest } from './account-deletion.js';
 
@@ -106,7 +106,7 @@ function clockTime(minutes) {
   return [Math.floor(minutes / 60), minutes % 60].map(part => String(part).padStart(2, '0')).join(':');
 }
 
-function prepareLocalWorkspace(user, profile, preferences, areas, tasks, events, days) {
+function prepareLocalWorkspace(user, profile, preferences, areas, tasks, events, days, focusSessions) {
   const records = new Map();
   const storage = {
     getItem: key => records.get(key) ?? null,
@@ -144,6 +144,7 @@ function prepareLocalWorkspace(user, profile, preferences, areas, tasks, events,
     const { title, areaId, date, time, durationMinutes, reminder, location } = event.data();
     return { id: event.id, title, category: category(areaId), date, time, duration: durationMinutes, reminder, location };
   }));
+  write('dayframe.focus.v1', focusSessions);
   write('dayframe.priorities.v1', days.docs.map(day => ({ date: day.id, taskIds: day.data().priorityTaskIds, updatedAt: `${day.id}T00:00:00.000Z` })));
   return storage;
 }
@@ -210,13 +211,24 @@ async function openWorkspace() {
     console.warn('Could not load account preferences:', error?.code || 'unknown');
     return null;
   });
-  const [profile, preferences, areas, tasks, events, days] = await Promise.all([
+  const focusRef = collection(profileRef, 'focusSessions');
+  const localDate = new Intl.DateTimeFormat('sv-SE').format(new Date());
+  const historyRequest = Promise.all([
+    getDocsFromServer(query(focusRef, where('date', '==', localDate))),
+    getDocsFromServer(query(focusRef, where('date', '<', localDate), orderBy('date', 'desc'), limit(5)))
+  ]).then(([today, earlier]) => [...earlier.docs.reverse(), ...today.docs].map(entry => entry.data()))
+    .catch(error => {
+      console.warn('Could not load focus history:', error?.code || 'unknown');
+      return null;
+    });
+  const [profile, preferences, areas, tasks, events, days, focusSessions] = await Promise.all([
     getDocFromServer(profileRef),
     preferencesRequest,
     getDocsFromServer(collection(profileRef, 'areas')),
     getDocsFromServer(collection(profileRef, 'tasks')),
     getDocsFromServer(collection(profileRef, 'events')),
-    getDocsFromServer(collection(profileRef, 'days'))
+    getDocsFromServer(collection(profileRef, 'days')),
+    historyRequest
   ]);
   const savedDocuments = new Map(Object.entries({ areas, tasks, events }).flatMap(([name, snapshot]) =>
     snapshot.docs.map(record => [`${name}/${record.id}`, record.data()])));
@@ -249,13 +261,21 @@ async function openWorkspace() {
     }
   }
   window.dayframeAccount = {
-    storage: prepareLocalWorkspace(user, profile.data(), preferences?.data(), areas, tasks, events, days),
+    storage: prepareLocalWorkspace(user, profile.data(), preferences?.data(), areas, tasks, events, days, focusSessions ?? []),
+    focusHistoryUnavailable: focusSessions === null,
     preferencesUnavailable: preferences === null,
     email: user.email,
     canResetPassword,
     canDeleteAccount,
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
     recordWorkspaceActivity,
+    saveFocusSession(id, session) {
+      const entry = doc(focusRef, id);
+      return runTransaction(db, async transaction => {
+        requireCurrentUser();
+        if (!(await transaction.get(entry)).exists()) transaction.set(entry, session);
+      });
+    },
     signOut: () => signOut(auth),
     isLocked: () => workspaceLocked,
     resetPassword() {

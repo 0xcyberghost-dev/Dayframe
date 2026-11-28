@@ -28,7 +28,7 @@
   const validTask = t => plain(t) && id(t.id) && str(t.title,120) && t.title.trim().length > 0 && (t.category === '' || id(t.category)) && validDate(t.dueDate) && timeOrEmpty(t.time) && validMinutes(Number(t.duration),5,240) && (!t.priority || ['low','medium','high'].includes(t.priority)) && (!t.repeat || ['none','daily','weekly'].includes(t.repeat)) && (!t.notes || str(t.notes,500)) && (!t.completedDates || (Array.isArray(t.completedDates) && t.completedDates.length <= 3000 && t.completedDates.every(validDate)));
   const validEvent = e => plain(e) && id(e.id) && str(e.title,120) && e.title.trim().length > 0 && validDate(e.date) && validTime(e.time) && validMinutes(Number(e.duration || 60),5,720) && (!e.location || str(e.location,180)) && (e.category === undefined || e.category === '' || id(e.category));
   const validPeriod = p => plain(p) && id(p.id) && str(p.subject,90) && p.subject.trim().length > 0 && Array.isArray(p.weekdays) && p.weekdays.length >= 1 && p.weekdays.length <= 7 && p.weekdays.every(n=>Number.isInteger(n) && n>=0 && n<=6) && validTime(p.time) && validMinutes(Number(p.duration),15,480) && (!p.location || str(p.location,90));
-  const validFocus = s => plain(s) && validDate(s.date) && validMinutes(s.minutes,0,1440) && str(s.label || '',120);
+  const validFocus = s => plain(s) && validDate(s.date) && validMinutes(s.minutes,0,1440) && str(s.label || '',120) && (s.time === undefined || validTime(s.time));
   const uniqueIds = records => new Set(records.map(x => x.id)).size === records.length;
   const validAreas = areas => plain(areas) && Object.entries(areas).length <= 500 && Object.entries(areas).every(([key,a]) => /^[a-z0-9-]{1,70}$/.test(key) && plain(a) && str(a.name,32) && a.name.trim() && (!a.goal || str(a.goal,240)) && ['purple','orange','blue','green'].includes(a.color));
   // An approved plan references existing tasks and owns only day-specific slots.
@@ -213,7 +213,7 @@
     const windowValid=validTime(savedFrom) && validTime(savedUntil) && (Number(savedUntil.slice(0,2))*60+Number(savedUntil.slice(3)))-(Number(savedFrom.slice(0,2))*60+Number(savedFrom.slice(3)))>=15 && (Number(savedUntil.slice(0,2))*60+Number(savedUntil.slice(3)))-(Number(savedFrom.slice(0,2))*60+Number(savedFrom.slice(3)))<=900;
     const settings = {name:str(data.settings?.name,40)?data.settings.name:'',clock:data.settings?.clock==='24'?'24':'12',availableFrom:windowValid?savedFrom:'09:00',availableUntil:windowValid?savedUntil:'18:00'};
     if (typeof data.settings?.onboardingComplete === 'boolean') settings.onboardingComplete = data.settings.onboardingComplete;
-    return {tasks,events:normalizedEvents,timetable:normalizedTimetable,plans,priorities,focusLog:focusLog.map(s=>({date:s.date,minutes:s.minutes,label:s.label || 'Focus session'})),areas:categories,hiddenAreas,settings};
+    return {tasks,events:normalizedEvents,timetable:normalizedTimetable,plans,priorities,focusLog:focusLog.map(s=>({date:s.date,minutes:s.minutes,label:s.label || 'Focus session', ...(s.time === undefined ? {} : {time:s.time})})),areas:categories,hiddenAreas,settings};
   }
   return {JOURNAL_KEY,DATA_KEYS,validDate,validTime,validTask,normalizeImport,createStore};
 });

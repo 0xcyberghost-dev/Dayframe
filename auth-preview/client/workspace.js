@@ -117,6 +117,7 @@ function prepareLocalWorkspace(user, profile, preferences, areas, tasks, events,
   };
   if (preferences) {
     settings.clock = preferences.clock;
+    settings.calendarTheme = preferences.calendarTheme ?? 'white';
     settings.availableFrom = clockTime(preferences.availableFromMinutes);
     settings.availableUntil = clockTime(preferences.availableUntilMinutes);
   }

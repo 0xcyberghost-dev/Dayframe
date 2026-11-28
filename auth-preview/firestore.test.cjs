@@ -141,7 +141,16 @@ test('settings are validated and scoped to one account and feedback can only be 
   assert.deepEqual((await assertSucceeds(getDoc(doc(member, settingsPath)))).data(), settings);
   await assertFails(getDoc(doc(other, settingsPath)));
   await assertFails(setDoc(doc(other, settingsPath), settings));
-  for (const patch of [{ clock: '23' }, { availableUntilMinutes: 901 }, { availableUntilMinutes: 5 }, { isAdmin: true }]) {
+  await assertFails(setDoc(doc(other, settingsPath), { ...settings, calendarTheme: 'lavender' }));
+  for (const calendarTheme of ['white', 'lavender', 'mist-blue']) {
+    const updated = { ...settings, calendarTheme };
+    await assertSucceeds(setDoc(doc(member, settingsPath), updated));
+    assert.deepEqual((await getDoc(doc(member, settingsPath))).data(), updated);
+  }
+  for (const patch of [
+    { clock: '23' }, { availableUntilMinutes: 901 }, { availableUntilMinutes: 5 }, { isAdmin: true },
+    { calendarTheme: 'custom' }, { calendarTheme: null }
+  ]) {
     await assertFails(setDoc(doc(member, settingsPath), { ...settings, ...patch }));
   }
 

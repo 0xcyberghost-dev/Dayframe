@@ -72,9 +72,10 @@ service cloud.firestore {
       let fields = ['name', 'clock', 'availableFromMinutes', 'availableUntilMinutes'];
       let from = data.availableFromMinutes;
       let until = data.availableUntilMinutes;
-      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields.concat(['calendarTheme']))
         && optionalText(data.name, 40)
         && data.clock in ['12', '24']
+        && data.get('calendarTheme', 'white') in ['white', 'lavender', 'mist-blue']
         && from is int && until is int && from >= 0 && until < 1440
         && until - from >= 15 && until - from <= 900;
     }

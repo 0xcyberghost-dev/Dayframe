@@ -66,6 +66,9 @@
   ];
   const categories = Object.assign(Object.create(null), defaultAreas);
   const priorityRank = { high: 0, medium: 1, low: 2 };
+  const calendarThemes = { white: 'White', lavender: 'Lavender', 'mist-blue': 'Mist blue' };
+  const calendarTheme = value => Object.hasOwn(calendarThemes, value) ? value : 'white';
+  const settingsSubmitButtons = '#settings-name-form [type="submit"], #settings-form [type="submit"]';
   const $ = (selector) => document.querySelector(selector);
   const esc = (text) => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const ico = (name, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -195,7 +198,7 @@
   const loadedTasks = loadJSON(STORE_KEY, null);
   const state = {
     tasks: Array.isArray(loadedTasks) ? loadedTasks : [],
-    settings: { name: '', clock: '12', availableFrom: '09:00', availableUntil: '18:00', ...(firstRun ? { onboardingComplete: false } : {}), ...loadJSON(SETTINGS_KEY, {}) },
+    settings: { name: '', clock: '12', availableFrom: '09:00', availableUntil: '18:00', calendarTheme: 'white', ...(firstRun ? { onboardingComplete: false } : {}), ...loadJSON(SETTINGS_KEY, {}) },
     focusLog: Array.isArray(loadJSON(FOCUS_KEY, [])) ? loadJSON(FOCUS_KEY, []) : [],
     events: Array.isArray(loadJSON(EVENTS_KEY, [])) ? loadJSON(EVENTS_KEY, []) : [],
     plans: Array.isArray(loadJSON(PLANS_KEY, [])) ? loadJSON(PLANS_KEY, []) : [],
@@ -622,6 +625,59 @@
   // Calendar's two presentations share the same stored task and event records.
   // The month grid is the default; the second tab is a chronological briefing.
   let calendarMode = 'month';
+  let savingCalendarTheme = false;
+
+  function renderCalendarColorPicker() {
+    const current = calendarTheme(state.settings.calendarTheme);
+    return `<details class="calendar-color-picker">
+      <summary class="outline-button calendar-color-trigger" aria-label="Calendar color"><span aria-hidden="true"></span>Color</summary>
+      <div class="calendar-color-panel">
+        <div class="calendar-color-options" role="group" aria-label="Calendar colors" aria-busy="${savingCalendarTheme}">
+          ${Object.entries(calendarThemes).map(([theme, label]) => `<button type="button" class="calendar-color-option"
+            data-set-calendar-theme="${theme}" aria-pressed="${theme === current}"${savingCalendarTheme ? ' aria-disabled="true"' : ''}>
+            <span class="calendar-color-sample" data-calendar-theme="${theme}" aria-hidden="true"><i></i></span>
+            <span class="calendar-color-label">${label}<span class="calendar-color-check" aria-hidden="true">✓</span></span>
+          </button>`).join('')}
+        </div>
+        <p class="calendar-color-status" role="status">${account?.preferencesUnavailable ? 'Reload to edit calendar color.' : ''}</p>
+      </div>
+    </details>`;
+  }
+
+  function updateCalendarColorPicker(message) {
+    const card = $('.calendar-card');
+    if (!card) return;
+    const current = calendarTheme(state.settings.calendarTheme);
+    card.dataset.calendarTheme = current;
+    const options = card.querySelector('.calendar-color-options');
+    options.setAttribute('aria-busy', String(savingCalendarTheme));
+    for (const button of options.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.setCalendarTheme === current));
+      if (savingCalendarTheme) button.setAttribute('aria-disabled', 'true');
+      else button.removeAttribute('aria-disabled');
+    }
+    card.querySelector('.calendar-color-status').textContent = message;
+  }
+
+  async function chooseCalendarColor(theme) {
+    if (savingCalendarTheme || plannerSavePending || !Object.hasOwn(calendarThemes, theme) ||
+        theme === calendarTheme(state.settings.calendarTheme)) return;
+    if (account?.preferencesUnavailable) return;
+    savingCalendarTheme = true;
+    updateCalendarColorPicker('Saving…');
+    let message = '';
+    try {
+      await account?.savePreferences?.({ calendarTheme: theme });
+      state.settings.calendarTheme = theme;
+      if (!save()) throw new Error('Could not update the calendar');
+    } catch {
+      message = 'Could not save color. Try again.';
+    } finally {
+      savingCalendarTheme = false;
+      updateCalendarColorPicker(message);
+    }
+  }
+
   let listingMode = 'tasks';
   function calendarViewTabs() {
     return `<div class="calendar-view-tabs" role="group" aria-label="Calendar views">
@@ -706,7 +762,7 @@
     </div>` : '';
     const scheduleRows = scheduled.map(entry => entry.row).join('');
     return `${intro}${calendarViewTabs()}
-      <div class="calendar-layout"><section class="card calendar-card"><div class="calendar-header"><h2>${monthName}</h2><div><button data-calendar-today="1" class="outline-button">Today</button><button class="icon-button" data-month-shift="-1" aria-label="Previous month">${ico('chevron')}</button><button class="icon-button" data-month-shift="1" aria-label="Next month">${ico('chevron')}</button></div></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="calendar-weekday">${d}</span>`).join('')}${days.map(date => { const tasks = calendarTasks(date), events = eventsOn(date); return `<button class="calendar-day ${date.slice(0,7) !== state.calendarMonth ? 'outside' : ''} ${date === state.selectedDate ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${dateLabel(date)}: ${events.length} events and ${tasks.length} one-time tasks" aria-pressed="${date === state.selectedDate}"><strong>${parseDate(date).getDate()}</strong><span class="calendar-dots">${events.length ? '<i class="event-dot"></i>' : ''}${tasks.length ? '<i class="task-dot"></i>' : ''}</span></button>`; }).join('')}</div><div class="calendar-legend"><span><i class="event-dot"></i> Events</span><span><i class="task-dot"></i> One-time tasks</span></div></section><aside class="card selected-day"><div class="eyebrow">SELECTED DAY</div><h2>${dateLabel(state.selectedDate)}</h2><div class="selected-day-actions"><button class="outline-button calendar-plan-link" data-calendar-plan="1">${priorityIdsForDate(state.selectedDate).length?'Review priorities →':'Choose priorities →'}</button><button class="outline-button" data-add-event="1">+ Event</button><button class="outline-button" data-add="1">+ Task</button></div>${planIndicator}<h3>Schedule${scheduled.length ? ` <span class="schedule-count">· ${scheduled.length}</span>` : ''}</h3>${scheduled.length ? `<div class="selected-day-schedule">${scheduleRows}</div>` : '<p class="compact-info">No timed items for this date.</p>'}<h3>To-dos due</h3>${due.length ? due.map(t => `<button class="calendar-task calendar-due-task" data-edit="${esc(t.id)}" aria-label="Edit task ${esc(t.title)}"><span class="space-dot ${esc(categories[t.category]?.color || 'purple')}"></span><span>${esc(t.title)}</span><small>Anytime ${isDone(t, state.selectedDate) ? '· Completed' : ''}</small></button>`).join('') : '<p class="compact-info">No one-time tasks due.</p>'}${selectedRituals ? '<p class="calendar-ritual-note">Untimed rituals stay in <strong>My Day</strong>.</p>' : ''}</aside></div>`;
+      <div class="calendar-layout"><section class="card calendar-card" data-calendar-theme="${calendarTheme(state.settings.calendarTheme)}"><div class="calendar-header"><h2>${monthName}</h2><div>${renderCalendarColorPicker()}<button data-calendar-today="1" class="outline-button">Today</button><button class="icon-button" data-month-shift="-1" aria-label="Previous month">${ico('chevron')}</button><button class="icon-button" data-month-shift="1" aria-label="Next month">${ico('chevron')}</button></div></div><div class="calendar-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span class="calendar-weekday">${d}</span>`).join('')}${days.map(date => { const tasks = calendarTasks(date), events = eventsOn(date); return `<button class="calendar-day ${date.slice(0,7) !== state.calendarMonth ? 'outside' : ''} ${date === state.selectedDate ? 'selected' : ''} ${date === today() ? 'is-today' : ''}" data-calendar-date="${date}" aria-label="${dateLabel(date)}: ${events.length} events and ${tasks.length} one-time tasks" aria-pressed="${date === state.selectedDate}"><strong>${parseDate(date).getDate()}</strong><span class="calendar-dots">${events.length ? '<i class="event-dot"></i>' : ''}${tasks.length ? '<i class="task-dot"></i>' : ''}</span></button>`; }).join('')}</div><div class="calendar-legend"><span><i class="event-dot"></i> Events</span><span><i class="task-dot"></i> One-time tasks</span></div></section><aside class="card selected-day"><div class="eyebrow">SELECTED DAY</div><h2>${dateLabel(state.selectedDate)}</h2><div class="selected-day-actions"><button class="outline-button calendar-plan-link" data-calendar-plan="1">${priorityIdsForDate(state.selectedDate).length?'Review priorities →':'Choose priorities →'}</button><button class="outline-button" data-add-event="1">+ Event</button><button class="outline-button" data-add="1">+ Task</button></div>${planIndicator}<h3>Schedule${scheduled.length ? ` <span class="schedule-count">· ${scheduled.length}</span>` : ''}</h3>${scheduled.length ? `<div class="selected-day-schedule">${scheduleRows}</div>` : '<p class="compact-info">No timed items for this date.</p>'}<h3>To-dos due</h3>${due.length ? due.map(t => `<button class="calendar-task calendar-due-task" data-edit="${esc(t.id)}" aria-label="Edit task ${esc(t.title)}"><span class="space-dot ${esc(categories[t.category]?.color || 'purple')}"></span><span>${esc(t.title)}</span><small>Anytime ${isDone(t, state.selectedDate) ? '· Completed' : ''}</small></button>`).join('') : '<p class="compact-info">No one-time tasks due.</p>'}${selectedRituals ? '<p class="calendar-ritual-note">Untimed rituals stay in <strong>My Day</strong>.</p>' : ''}</aside></div>`;
   }
   function renderTimetable() {
     const weekdays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -1371,7 +1427,7 @@
       $('#settings-save-status').textContent = unavailable
         ? 'Account settings could not load. Defaults are shown. Reload before editing.'
         : '';
-      for (const button of document.querySelectorAll('#settings-name-form [type="submit"], #settings-form [type="submit"]')) {
+      for (const button of document.querySelectorAll(settingsSubmitButtons)) {
         button.disabled = unavailable || plannerSavePending;
       }
       $('#settings-timezone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Browser local time';
@@ -1940,6 +1996,7 @@
       if (!prepareFocusTask(target))return;
       render();toast('Next priority is ready. Start focus when you are ready.');return;
     }
+    if (t.dataset.setCalendarTheme) { void chooseCalendarColor(t.dataset.setCalendarTheme); return; }
     if (t.dataset.calendarPlan) { compassOpen=true;setView('today');return; }
     if (t.dataset.calendarMode) { calendarMode=t.dataset.calendarMode === 'upcoming' ? 'upcoming' : 'month';render();return; }
     if (t.dataset.view) { setView(t.dataset.view); return; }
@@ -2255,7 +2312,7 @@
   });
   async function saveSettingsSection(localSettings, accountSettings, status, successMessage) {
     if (plannerSavePending || account?.preferencesUnavailable) return;
-    const buttons = [...document.querySelectorAll('#settings-name-form [type="submit"], #settings-form [type="submit"]')];
+    const buttons = [...document.querySelectorAll(settingsSubmitButtons)];
     const navigation = [$('#sidebar'), $('.topbar')];
     plannerSavePending = true;
     navigation.forEach(element => { element.inert = true; });
@@ -2402,7 +2459,15 @@
     if (e.key === 'Escape') {
       if (!$('#confirmation-backdrop').hidden) closeConfirmation();
       else if (!$('#resource-backdrop').hidden) closeResourceChoices();
-      else { closeTask(); closeEvent(); closePeriod(); closeArea(); closeMobile(); }
+      else {
+        const picker = $('.calendar-color-picker[open]');
+        if (picker?.contains(document.activeElement)) {
+          picker.open = false;
+          picker.querySelector('summary').focus();
+          return;
+        }
+        closeTask(); closeEvent(); closePeriod(); closeArea(); closeMobile();
+      }
     }
     const isEditing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
     const noModal=['#modal-backdrop','#event-backdrop','#timetable-backdrop','#area-backdrop','#confirmation-backdrop','#resource-backdrop'].every(s=>$(s).hidden);

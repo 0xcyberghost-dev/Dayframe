@@ -3,6 +3,7 @@ const number = new Intl.NumberFormat('en-GB');
 const dayLabel = new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'short' });
 const fullDay = new Intl.DateTimeFormat('en-GB', { timeZone: zone, dateStyle: 'medium' });
 const ranges = [[1, 'Today'], [3, '3 days'], [7, '7 days'], [14, '14 days'], [30, '30 days']];
+const recentDayCount = 5;
 
 function element(tag, contents, className) {
   const node = document.createElement(tag);
@@ -40,7 +41,7 @@ export function metricCards(metrics, className = '') {
 }
 
 function drawChart(days, key, label, detail) {
-  const card = element('section', null, 'chart-card');
+  const card = element('section', null, key === 'registered' ? 'chart-card chart-card-growth' : 'chart-card');
   const heading = element('div', null, 'chart-header');
   heading.append(element('h3', label), element('p', detail));
   card.append(heading);
@@ -100,8 +101,8 @@ function drawChart(days, key, label, detail) {
   return card;
 }
 
-function dailyTable(days) {
-  const scroll = element('div', null, 'table-scroll');
+function dailyTable(days, trackingStartedOn) {
+  const content = element('div', null, 'daily-values-content');
   const table = element('table');
   table.append(element('caption', 'Analytics by Lagos calendar day', 'sr-only'));
   const header = table.createTHead().insertRow();
@@ -110,18 +111,63 @@ function dailyTable(days) {
     cell.scope = 'col';
     header.append(cell);
   }
-  const body = table.createTBody();
-  for (const day of [...days].reverse()) {
-    const row = body.insertRow();
+  const recent = table.createTBody();
+  const earlierCount = Math.max(0, days.length - recentDayCount);
+  const earlier = earlierCount ? table.createTBody() : null;
+  if (earlier) {
+    earlier.id = 'earlier-daily-values';
+    earlier.hidden = true;
+  }
+  let hasMissingActivity = false;
+  for (const [index, day] of [...days].reverse().entries()) {
+    const row = (index < recentDayCount ? recent : earlier).insertRow();
     const heading = element('th', dayLabel.format(Date.parse(day.date)));
     heading.scope = 'row';
     row.append(heading);
-    for (const value of [day.registered, day.signups, day.visitors, day.actions]) {
-      row.insertCell().textContent = validCount(value) ? display(value) : 'Unavailable';
+    for (const [column, value] of [day.registered, day.signups, day.visitors, day.actions].entries()) {
+      const cell = row.insertCell();
+      if (validCount(value)) {
+        cell.textContent = display(value);
+        if (column === 1 && value > 0) cell.className = 'daily-values-signup';
+      } else {
+        hasMissingActivity = true;
+        const dash = element('span', '—', 'daily-values-dash');
+        dash.setAttribute('aria-hidden', 'true');
+        cell.append(dash, element('span', 'Unavailable', 'sr-only'));
+      }
     }
   }
-  scroll.append(table);
-  return scroll;
+  content.append(table);
+  if (hasMissingActivity) {
+    const start = Date.parse(trackingStartedOn);
+    const legend = element('p', null, 'daily-values-legend');
+    const dash = element('span', '—');
+    dash.setAttribute('aria-hidden', 'true');
+    const explanation = element('span');
+    if (Number.isFinite(start)) {
+      explanation.append('Visitor and action tracking began on ', element('strong', dayLabel.format(start)), '.');
+    } else {
+      explanation.textContent = 'Visitor and action data is unavailable for these dates.';
+    }
+    legend.id = 'daily-values-legend';
+    legend.append(dash, explanation);
+    table.setAttribute('aria-describedby', legend.id);
+    content.append(legend);
+  }
+  if (earlier) {
+    const showEarlier = `Show ${earlierCount} earlier ${earlierCount === 1 ? 'day' : 'days'}`;
+    const toggle = element('button', showEarlier, 'daily-values-toggle');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-controls', earlier.id);
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.addEventListener('click', () => {
+      earlier.hidden = !earlier.hidden;
+      toggle.setAttribute('aria-expanded', String(!earlier.hidden));
+      toggle.textContent = earlier.hidden ? showEarlier : 'Hide earlier days';
+    });
+    content.append(toggle);
+  }
+  return content;
 }
 
 export function analyticsPanel(summary) {
@@ -142,8 +188,15 @@ export function analyticsPanel(summary) {
   filters.setAttribute('role', 'group');
   filters.setAttribute('aria-label', 'Chart date range');
   const content = element('div');
-  const table = element('details', null, 'chart-data');
-  table.append(element('summary', 'View daily values'));
+  const table = element('details', null, 'chart-data daily-values');
+  const tableHeading = element('summary');
+  const tableLabels = element('span');
+  const tableRange = element('span', null, 'daily-values-range');
+  tableLabels.append(element('span', 'Daily values', 'daily-values-title'), tableRange);
+  const chevron = element('span', null, 'daily-values-chevron');
+  chevron.setAttribute('aria-hidden', 'true');
+  tableHeading.append(tableLabels, chevron);
+  table.append(tableHeading);
   header.append(heading, filters);
   panel.append(header, content, table);
 
@@ -157,6 +210,7 @@ export function analyticsPanel(summary) {
     const period = summary.periodTotals?.[length] ?? {};
     dates.textContent = length === 1 ? fullDay.format(Date.parse(recent.date))
       : `${dayLabel.format(Date.parse(days[0].date))} – ${fullDay.format(Date.parse(recent.date))}`;
+    tableRange.textContent = fullDay.formatRange(Date.parse(days[0].date), Date.parse(recent.date));
 
     const totals = metricCards([
       ['New sign-ups', signups, 'signups'],
@@ -176,8 +230,8 @@ export function analyticsPanel(summary) {
       const note = observed ? 'Visit and action totals cover the recorded days only.' : 'Workspace visits and planner actions will appear after tracking starts.';
       content.append(element('p', note, 'analytics-coverage'));
     }
-    table.querySelector('.table-scroll')?.remove();
-    table.append(dailyTable(days));
+    table.querySelector('.daily-values-content')?.remove();
+    table.append(dailyTable(days, summary.activityStartedOn));
   }
 
   for (const [length, label] of ranges) {

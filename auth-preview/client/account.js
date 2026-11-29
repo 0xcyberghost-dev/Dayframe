@@ -99,13 +99,19 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
       catch { nameSaved = false; }
     }
     showUser(user);
-    await sendEmailVerification(user);
+    try {
+      await sendEmailVerification(user);
+    } catch (error) {
+      if (error.code === 'auth/too-many-requests') throw error;
+      status.textContent = 'Could not send the verification email. Choose Resend verification to try again.';
+      return;
+    }
     const sent = hosted ? 'Verification link sent to your email.' : 'Verification link generated in the terminal.';
     status.textContent = nameSaved ? sent : sent + ' Your display name could not be saved.';
   } else {
     showUser(user);
   }
-}, creating ? 'Could not finish account setup. If the account was created, use Resend verification or try signing in.' :
+}, creating ? 'Could not create your account. Check your details and try again.' :
   'Could not sign in. Check your email and password and try again.'));
 
 const reset = document.querySelector('#reset-password');

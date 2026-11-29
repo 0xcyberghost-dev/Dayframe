@@ -95,7 +95,6 @@ function showHostedOverview(snapshot) {
   const analytics = analyticsPanel(summary);
   const metrics = [
     ['Registered accounts', summary.registeredAccounts, 'primary'],
-    ['Approved beta accounts', summary.approvedAccounts],
     ['Task completions on record', summary.tasksCompleted]
   ].filter(([, value]) => validCount(value));
   if (summary.activityStartedOn && validCount(summary.periodTotals?.[7]?.activeUsers)) {
@@ -120,7 +119,7 @@ function showHostedOverview(snapshot) {
   const beta = document.createElement('section');
   beta.className = 'beta-snapshot';
   const title = document.createElement('h2');
-  title.textContent = 'Beta snapshot';
+  title.textContent = 'Account snapshot';
   beta.append(title, metricCards(metrics));
   overview.replaceChildren();
   if (analytics) overview.append(analytics);

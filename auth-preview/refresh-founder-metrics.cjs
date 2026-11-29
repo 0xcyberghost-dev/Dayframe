@@ -28,7 +28,7 @@ async function refreshFounderMetrics(db, auth, now = new Date()) {
   const days = Array.from({ length: 30 }, (_, index) => ({
     date: dateKey(firstDay + index * dayMs), signups: 0, registered: 0, visitors: null, actions: null
   }));
-  const counts = { generatedAt: now.toISOString(), registeredAccounts: 0, approvedAccounts: 0, tasksCompleted: 0 };
+  const counts = { generatedAt: now.toISOString(), registeredAccounts: 0, tasksCompleted: 0 };
   const joinedByAccount = new Map();
   let registeredBefore = 0;
   let nextPage;
@@ -93,8 +93,6 @@ async function refreshFounderMetrics(db, auth, now = new Date()) {
     }];
   }));
 
-  const approvals = await db.collection('betaMembers').where('enabled', '==', true).count().get();
-  counts.approvedAccounts = approvals.data().count;
   const tasks = db.collectionGroup('tasks').select('repeat', 'completed', 'completedDates');
   for await (const task of tasks.stream()) {
     if (task.ref.parent.parent?.parent.path !== 'users') continue;

@@ -1,6 +1,6 @@
 import { onAuthStateChanged, sendPasswordResetEmail, signOut } from 'firebase/auth';
 import { addDoc, doc, collection, getDocFromServer, getDocsFromServer, limit, orderBy, query, runTransaction, serverTimestamp, where } from 'firebase/firestore';
-import { auth, db, startAuth, accountRequest, hosted } from './firebase-client.js';
+import { auth, db, startAuth } from './firebase-client.js';
 import { setupAccountDeletionRequest } from './account-deletion.js';
 
 const startup = document.querySelector('#workspace-startup');
@@ -187,21 +187,19 @@ async function openWorkspace() {
   if (canDeleteAccount) setupAccountDeletionRequest(user, canResetPassword, () => workspaceLocked);
 
   const membership = await getDocFromServer(doc(db, 'betaMembers', user.uid));
-  if (membership.data()?.enabled !== true) {
-    if (hosted || membership.exists()) {
-      const deleting = membership.data()?.deletionPending === true;
-      const deleteButton = document.querySelector('#workspace-delete-account');
-      loader.hidden = true;
-      retry.hidden = deleting;
-      status.textContent = deleting
+  const access = membership.data();
+  if (access && (access.enabled !== true || access.deletionPending === true || access.deleted === true)) {
+    const deleteButton = document.querySelector('#workspace-delete-account');
+    loader.hidden = true;
+    retry.hidden = true;
+    status.textContent = access.deleted === true
+      ? 'This Dayframe account was deleted.'
+      : access.deletionPending === true
         ? 'Your account deletion is being processed. We’ll email you when it’s complete.'
-        : 'Your email is verified. Once your beta invite is approved, choose Try again to open My Day.';
-      deleteButton.hidden = !canDeleteAccount || deleting;
-      startupSignOut.hidden = false;
-      return;
-    }
-    const response = await accountRequest(user, '/api/preview/enroll', { method: 'POST' });
-    if (!response.ok) throw new Error('Account enrollment failed');
+        : 'Workspace access is disabled for this account.';
+    deleteButton.hidden = !canDeleteAccount || access.deletionPending === true || access.deleted === true;
+    startupSignOut.hidden = false;
+    return;
   }
 
   const profileRef = doc(db, 'users', user.uid);

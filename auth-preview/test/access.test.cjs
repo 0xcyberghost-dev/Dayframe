@@ -56,18 +56,6 @@ test('only a verified founder can fetch the overview, even after removing a role
   assert.equal((await request('/api/admin/overview', founderToken)).status, 403);
 });
 
-test('demo enrollment needs a verified identity and preserves a disabled membership', async () => {
-  const member = await auth.createUser({email:email('enroll'), password});
-  assert.equal((await request('/api/preview/enroll', await signIn(member.email), 'POST')).status, 401);
-  await auth.updateUser(member.uid, {emailVerified:true});
-  const token = await signIn(member.email);
-  assert.equal((await request('/api/preview/enroll', token, 'POST')).status, 204);
-  const document = db.collection('betaMembers').doc(member.uid);
-  await document.update({enabled:false});
-  assert.equal((await request('/api/preview/enroll', token, 'POST')).status, 403);
-  assert.equal((await document.get()).data().enabled, false);
-});
-
 test('local cleanup requires a request, protects the founder and removes only the target account', async () => {
   const deleting = await auth.createUser({email:email('delete'), password, emailVerified:true});
   const retained = await auth.createUser({email:email('retained'), password, emailVerified:true});
@@ -94,9 +82,10 @@ test('local cleanup requires a request, protects the founder and removes only th
   await queue(retained.uid).delete();
 
   await completeDeletion(db, auth, deleting.uid, deleting.email);
-  for (const ref of [first, membership, preferences, feedback, activity, queue(deleting.uid)]) {
+  for (const ref of [first, preferences, feedback, activity, queue(deleting.uid)]) {
     assert.equal((await ref.get()).exists, false);
   }
+  assert.deepEqual((await membership.get()).data(), { enabled: false, deleted: true });
   assert.equal((await second.get()).exists, true);
   assert.equal((await otherFeedback.get()).exists, true);
   await assert.rejects(auth.getUser(deleting.uid), {code:'auth/user-not-found'});
@@ -144,7 +133,7 @@ test('local cleanup resumes after data cleanup is interrupted and after the logi
   assert.equal((await queue.get()).exists, true);
   assert.equal((await feedback.get()).exists, false);
   await completeDeletion(db, auth, user.uid, user.email);
-  assert.equal((await membership.get()).exists, false);
+  assert.deepEqual((await membership.get()).data(), { enabled: false, deleted: true });
   assert.equal((await queue.get()).exists, false);
 });
 

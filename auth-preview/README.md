@@ -37,7 +37,7 @@ Use the email you verified. Sign out to clear the previous token, open [the foun
 npm test
 ```
 
-The suite exercises workspace ownership, verified email, invite revocation, input validation, trusted enrollment, and founder-only authorization. The local preview grants membership to verified emulator users. Live beta provisioning and deployment require a separate configuration and review.
+The suite covers verified sign-up, workspace ownership, restricted and deleted accounts, input validation, and founder-only access. The local preview uses the same workspace rules as Hosting.
 
 The local app server throttles browser calls to sign-in, signup, and recovery endpoints. These counters are in memory and reset at restart. The localhost Firebase emulators remain accessible for manual test links and test tooling. Before a live beta, configure enforcement in Firebase Auth and test abuse protection against the actual live sign-in routes.
 
@@ -47,23 +47,23 @@ The Hosting build uses the public Firebase Web SDK directly. The local emulator 
 
 1. Keep the `firebase.web.local.json` file already saved on your PC. It contains the web configuration from Firebase Project Settings, including `apiKey`, `authDomain`, `appId`, and `projectId`. This file is gitignored, and only web configuration is embedded in the generated browser bundle.
 2. In the `dayframe-dev` Firebase Console, enable Google and Email/Password sign-in and configure the Auth password policy in **Require** mode with the form's 12–128 character, uppercase letter, number, and symbol requirements. Review email enumeration protection and the default authorized Hosting domain.
-3. Create or confirm the Firestore database. In its Rules tab, compare the active rules to `firestore.rules` in this directory. For a new database, or after reviewing any existing rules, use `npm run deploy:rules` to activate the verified-email and invite restrictions. This command replaces the active Firestore rules.
+3. Create or confirm the Firestore database. In its Rules tab, compare the active rules to `firestore.rules` in this directory. For a new database, or after reviewing any existing rules, use `npm run deploy:rules` to require verified sign-in and enforce workspace ownership. This command replaces the active Firestore rules.
 4. Run `npm run hosting:login` to authorize the Firebase CLI and then `npm run deploy:hosting`. Open the Hosting URL printed by Firebase. This command deploys Hosting files only.
 
-Visitors can view the landing page and create accounts. A verified account enters the workspace only when a project administrator adds the document `betaMembers/<Authentication UID>` with the Boolean field `enabled: true`. The user can select **Try again** after approval. Test sign-up, the real verification email, the invite screen, and task and event persistence before sharing the URL more widely. Apply the updated rules before deploying the planner build. The local sample dashboard stays in the emulator. The hosted founder dashboard is available at `/admin` and reads a Firestore document protected by the founder rule.
+Visitors can create an account and start onboarding after verifying their email. Verified Google sign-ins can start onboarding immediately. Existing workspaces still use their Firebase Authentication UID. Legacy disabled access records and deletion locks continue to restrict access. Switch to the updated account-cleanup script before deploying these rules, so any account deleted going forward keeps its access block. Test a fresh sign-up and cross-account isolation after deployment.
 
 ### Google sign-in on the Firebase URL
 
 **Continue with Google** appears on the deployed Firebase Hosting domains. It redirects in the same tab and comes back to Dayframe, which avoids popup blockers. In Firebase Authentication, enable the Google provider and confirm the exact deployed host is an authorized domain. In the Google OAuth client configured for Firebase, confirm the redirect URI matches the host, for example `https://dayframe-dev.web.app/__/auth/handler`. Dayframe uses that same host for Firebase auth helpers. See [Firebase redirect guidance](https://firebase.google.com/docs/auth/web/redirect-best-practices).
 
-A Google sign-in still uses the beta membership check. If Firebase reports that an email already belongs to an account with another sign-in method, Dayframe directs the user to their existing email and password. The local emulator preview continues to use email and password.
+If Firebase reports that an email already belongs to an account with another sign-in method, Dayframe directs the user to their existing email and password. The local emulator preview continues to use email and password.
 
 ### Enable the hosted founder dashboard for one account
 
 1. In Firebase Authentication → Users, find your Google account. Copy the UID and email shown for that account.
 2. In Firestore → Data, create the document `founderAccess/owner`. Add two **String** fields: `uid` with your exact Authentication UID, and `email` with the same Gmail address shown in Authentication. This single document controls founder access. It can only be managed by a trusted administrator using Firebase Console or equivalent administrative credentials.
 3. Verify the checked-in rules against your active Firestore rules before publishing. Run `npm run deploy:rules` and `npm run deploy:hosting` from this directory to publish the founder check and page.
-4. Open `https://dayframe-dev.web.app/admin` and choose **Continue with Google** with the same account. A different UID, a different email, or signing in with a password is denied. The founder check is separate from the beta invite to My Day.
+4. Open `https://dayframe-dev.web.app/admin` and choose **Continue with Google** with the same account. A different UID, a different email, or signing in with a password is denied. The founder check is separate from workspace sign-in.
 
 The dashboard reads aggregate metrics from `founderOverview/summary` when a trusted process supplies them. Workspace users cannot read or write this document, and clients cannot change the owner assignment.
 
@@ -71,7 +71,7 @@ The dashboard reads aggregate metrics from `founderOverview/summary` when a trus
 
 Deploy the Firestore rules before Hosting for this update. Settings saves display name, available hours, and the 12/24-hour display preference in the signed-in account. Older accounts start with the existing defaults. Browser reminders keep their device-specific setting. Accounts with an email-and-password sign-in method can send themselves a reset link in Settings.
 
-Approved beta members can submit feedback in Settings. The founder's hosted dashboard shows the latest 30 submissions. The form includes the account email only when the sender opts into a reply. The founder rule controls reading the inbox.
+Verified workspace users can submit feedback in Settings. The founder's hosted dashboard shows the latest 30 submissions. The form includes the account email only when the sender opts into a reply. The founder rule controls reading the inbox.
 
 ### Refresh founder metrics
 
@@ -81,13 +81,13 @@ For the analytics release, deploy the rules and the collection-group index befor
 
 The dashboard uses Lagos calendar days. User growth is reconstructed from the creation dates of currently registered accounts. Signed-in visits count distinct accounts that opened their workspace. Planner actions count priorities added, task completions, and finished work timers. Each account has at most one private activity record per day. It stores the first activity timestamp and counts only. It travels with workspace data during account deletion. Planner action counts are best-effort product analytics and can miss actions when a save to the analytics record cannot be made. They are separate from the task completions on record, which reflects the current saved task state.
 
-Days before the first observed record show as unavailable for visits and actions. A range spanning those days displays totals for the recorded portion. Pending invites and unread feedback are omitted from the beta snapshot until their backing states are available. Needs attention shows recent problem reports. Open inbox shows the latest 30 submissions.
+Days before the first observed record show as unavailable for visits and actions. A range spanning those days displays totals for the recorded portion. Needs attention shows recent problem reports. Open inbox shows the latest 30 submissions.
 
 Refresh when you want a new snapshot. Reloading the admin page reads the latest published snapshot without querying user records from the browser. This does not require a Cloud Functions deployment.
 
 ### Account deletion requests on Spark
 
-A verified user opens **Settings → Privacy & data → Request account deletion** and confirms their current password or Google sign-in. A verified user waiting for an invite can also request deletion from the workspace startup screen. Dayframe saves one request per account. The account remains available until cleanup begins.
+A verified user opens **Settings → Privacy & data → Request account deletion** and confirms their current password or Google sign-in. A verified user whose workspace access is disabled can also request deletion from the startup screen. Dayframe saves one request per account. The account remains available until cleanup begins.
 
 Open **Deletion requests** in the founder dashboard and copy the account ID. The queue is private to the verified founder Google account. Only the oldest 30 pending requests appear at a time. Reload the dashboard after processing requests.
 
@@ -97,6 +97,6 @@ Run the cleanup tool from this directory using trusted Application Default Crede
 node account-cleanup.cjs ACCOUNT_ID --live
 ```
 
-The tool shows the account email. Enter it exactly to start cleanup. The tool locks the workspace, removes Firestore data and feedback, deletes the sign-in account, then removes access and the request from the queue. If cleanup stops after it starts, rerun the same command. The account stays locked and its request stays visible until cleanup finishes. Send the completion email only after the tool reports success. If a verified email has changed since the request was made, the tool stops for manual review.
+The tool shows the account email. Enter it exactly to start cleanup. The tool locks the workspace, removes Firestore data and feedback, deletes the sign-in account, then removes the request from the queue. A minimal block tied to the old account ID remains so an already issued token cannot recreate deleted data. If cleanup stops after it starts, rerun the same command. The account stays locked and its request stays visible until cleanup finishes. Send the completion email only after the tool reports success. If a verified email has changed since the request was made, the tool stops for manual review.
 
 For a local rehearsal, use `--emulator` from a shell connected to both Dayframe emulators. `npm test` covers request permissions and cleanup recovery. When releasing, apply Firestore rules before Hosting. This flow requires no Cloud Functions deployment.

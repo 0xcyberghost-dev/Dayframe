@@ -1,11 +1,18 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function deletionLocked(access) {
+      return access.get('deletionPending', false) == true || access.get('deleted', false) == true;
+    }
+
+    function workspaceAccessAllowed(uid) {
+      let access = /databases/$(database)/documents/betaMembers/$(uid);
+      return !exists(access)
+        || (get(access).data.get('enabled', false) == true && !deletionLocked(get(access).data));
+    }
+
     function ownsWorkspace(uid) {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.uid == uid
-        && get(/databases/$(database)/documents/betaMembers/$(uid)).data.enabled == true;
+      return verifiedAccount(uid) && workspaceAccessAllowed(uid);
     }
 
     function matchesFounderIdentity() {
@@ -34,10 +41,15 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
     }
 
+    function mayRequestDeletion(uid) {
+      let access = /databases/$(database)/documents/betaMembers/$(uid);
+      return !exists(access) || !deletionLocked(get(access).data);
+    }
+
     match /accountDeletionRequests/{uid} {
       allow get: if verifiedAccount(uid) || isFounder();
       allow list: if isFounder() && request.query.limit <= 30;
-      allow create: if verifiedAccount(uid)
+      allow create: if verifiedAccount(uid) && mayRequestDeletion(uid)
         && (!exists(/databases/$(database)/documents/founderAccess/owner)
           || get(/databases/$(database)/documents/founderAccess/owner).data.uid != uid)
         && request.auth.token.auth_time is int
@@ -185,7 +197,7 @@ service cloud.firestore {
         && (ids.size() < 3 || priorityExists(uid, date, ids[2]));
     }
 
-    // Membership documents are provisioned by a trusted administrator.
+    // Legacy access records can restrict a workspace. Clients cannot change them.
     match /betaMembers/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
     }

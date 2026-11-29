@@ -26,8 +26,6 @@ test('the founder snapshot publishes counts without exposing account or task det
     await assert.rejects(refreshFounderMetrics(db, auth, now), /Configure founderAccess\/owner/);
     await Promise.all([
       db.doc('founderAccess/owner').set({ uid: 'founder', email: 'founder@example.test' }),
-      db.doc('betaMembers/alice').set({ enabled: true }),
-      db.doc('betaMembers/bob').set({ enabled: false }),
       db.doc('users/alice/tasks/one').set({ repeat: 'none', completed: true, title: 'Private task' }),
       db.doc('users/alice/tasks/two').set({
         repeat: 'daily', completed: true, completedDates: ['2026-11-25', '2026-11-25', '2026-11-26', '2026-11-31']
@@ -50,7 +48,6 @@ test('the founder snapshot publishes counts without exposing account or task det
     ]);
     const result = await refreshFounderMetrics(db, auth, now);
     assert.equal(result.registeredAccounts, 4);
-    assert.equal(result.approvedAccounts, 1);
     assert.equal(result.tasksCompleted, 3);
     assert.equal(result.activityStartedOn, '2026-11-26');
     assert.equal(result.days.length, 30);

@@ -58,7 +58,8 @@ async function completeDeletion(db, auth, uid, confirmedEmail) {
     });
   }
   const finish = db.batch();
-  finish.delete(member);
+  // A previously issued Firebase token must not be able to re-create deleted data.
+  finish.set(member, { enabled: false, deleted: true });
   finish.delete(request.ref);
   await finish.commit();
 }

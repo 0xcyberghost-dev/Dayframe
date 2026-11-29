@@ -51,19 +51,6 @@ function createPreviewServer(auth, db) {
       const url = new URL(request.url, 'http://127.0.0.1');
       const path = url.pathname;
       if (await authProxy(request, response, url)) return;
-      if (path === '/api/preview/enroll' && request.method === 'POST') {
-        const user = await verifiedAccount(request, auth);
-        if (!user) return send(response, 401, 'Verified sign-in required');
-        const membership = db.collection('betaMembers').doc(user.uid);
-        const enabled = await db.runTransaction(async transaction => {
-          const snapshot = await transaction.get(membership);
-          if (snapshot.exists) return snapshot.data().enabled === true;
-          // Demo accounts can enroll only because this server is hardwired to the emulators.
-          transaction.create(membership, {enabled: true});
-          return true;
-        });
-        return send(response, enabled ? 204 : 403, '');
-      }
       if (path === '/api/admin/overview' && request.method === 'GET') {
         const user = await verifiedAccount(request, auth);
         if (!user) return send(response, 401, 'Verified sign-in required');

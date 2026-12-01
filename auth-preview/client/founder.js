@@ -1,9 +1,10 @@
 import { getRedirectResult, GoogleAuthProvider, signInWithRedirect, signOut } from 'firebase/auth';
 import { collection, doc, getDocFromServer, getDocsFromServer, limit, orderBy, query } from 'firebase/firestore';
-import { accountRequest, auth, db, googleSignInAvailable, hosted, startAuth } from './firebase-client.js';
+import { accountRequest, createFounderClient, googleSignInAvailable, hosted, startAuth } from './firebase-client.js';
 import { analyticsPanel, metricCards, validCount } from './founder-analytics.js';
 
 const status = document.querySelector('#founder-status');
+const { auth, db } = createFounderClient();
 const googleSignIn = document.querySelector('#founder-google-sign-in');
 const previewSignIn = document.querySelector('#founder-preview-sign-in');
 const leave = document.querySelector('#founder-sign-out');
@@ -160,7 +161,7 @@ googleSignIn.addEventListener('click', async () => {
 });
 
 try {
-  let user = await startAuth();
+  let user = await startAuth(auth);
   let redirectFailed = false;
   if (googleSignInAvailable) {
     try {

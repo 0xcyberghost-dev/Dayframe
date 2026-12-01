@@ -1,5 +1,5 @@
 import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
-import { auth, startAuth, hosted } from './firebase-client.js';
+import { auth as plannerAuth, createFounderClient, hosted, recordPlannerSession, setPlannerPersistence, signOutPlanner, startAuth } from './firebase-client.js';
 import passwordPolicy from './password-policy.cjs';
 
 const entry = document.querySelector('[data-account-mode]');
@@ -36,6 +36,9 @@ for (const toggle of document.querySelectorAll('[data-show-password]')) {
 const creating = entry.dataset.accountMode === 'signup';
 const params = new URLSearchParams(location.search);
 const founderPreview = !hosted && params.get('next') === 'admin';
+const auth = founderPreview ? createFounderClient().auth : plannerAuth;
+const rememberDevice = form.elements.rememberDevice;
+rememberDevice.closest('label').hidden = founderPreview;
 
 function showUser(user, message = '') {
   if (user?.emailVerified) {
@@ -84,7 +87,9 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
     return;
   }
   const authenticate = creating ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
+  const remember = !founderPreview && await setPlannerPersistence(rememberDevice.checked);
   const { user } = await authenticate(auth, email, password);
+  if (!founderPreview) recordPlannerSession(user, remember);
   passwordField.value = '';
   if (creating) {
     confirmField.value = '';
@@ -193,13 +198,14 @@ resend.addEventListener('click', busy(resend, async () => {
 
 const leave = document.querySelector('#account-sign-out');
 leave.addEventListener('click', busy(leave, async () => {
-  await signOut(auth);
+  if (founderPreview) await signOut(auth);
+  else await signOutPlanner();
   form.reset();
   showUser(null);
 }, 'Could not sign out. Try again.'));
 
 try {
-  const user = await startAuth();
+  const user = await startAuth(auth);
   const token = await user?.getIdTokenResult();
   const passwordUser = token?.signInProvider === 'password' ? user : null;
   const expired = !user && !creating && !founderPreview && params.get('session') === 'idle';

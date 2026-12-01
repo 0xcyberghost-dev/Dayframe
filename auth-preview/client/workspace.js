@@ -1,6 +1,6 @@
-import { onAuthStateChanged, sendPasswordResetEmail, signOut } from 'firebase/auth';
+import { onAuthStateChanged, sendPasswordResetEmail } from 'firebase/auth';
 import { addDoc, doc, collection, getDocFromServer, getDocsFromServer, limit, orderBy, query, runTransaction, serverTimestamp, where } from 'firebase/firestore';
-import { auth, db, startAuth } from './firebase-client.js';
+import { auth, db, isRememberedPlannerSession, signOutPlanner, startAuth } from './firebase-client.js';
 import { setupAccountDeletionRequest } from './account-deletion.js';
 
 const startup = document.querySelector('#workspace-startup');
@@ -13,15 +13,10 @@ const startupSignOut = document.querySelector('#workspace-sign-out');
 const idleTimeout = 30 * 60 * 1000;
 let workspaceLocked = false;
 
-function protectIdleWorkspace(user) {
+function protectWorkspaceSession(user) {
   const key = `dayframe.workspaceActivity.${user.uid}`;
   let lastActivity = Date.now();
   let timer;
-  try {
-    const previous = Number(sessionStorage.getItem(key));
-    if (previous > 0 && previous <= lastActivity) lastActivity = previous;
-  } catch { /* The current tab can still track inactivity in memory. */ }
-
   function rememberActivity() {
     try { sessionStorage.setItem(key, String(lastActivity)); }
     catch { /* In-memory inactivity tracking remains active. */ }
@@ -36,7 +31,7 @@ function protectIdleWorkspace(user) {
   async function leaveWorkspace() {
     startupSignOut.disabled = true;
     try {
-      await signOut(auth);
+      await signOutPlanner();
       forgetActivity();
       location.replace(workspaceLocked ? '/login.html?session=idle' : '/login.html');
     } catch {
@@ -87,17 +82,23 @@ function protectIdleWorkspace(user) {
     if (!workspaceLocked) location.replace('/login.html');
   });
   startupSignOut.addEventListener('click', leaveWorkspace);
-  for (const event of ['pointerdown', 'keydown', 'click', 'scroll', 'input']) {
-    document.addEventListener(event, recordActivity, true);
-  }
-  document.addEventListener('visibilitychange', checkActivity);
-  window.addEventListener('focus', checkActivity);
   window.addEventListener('pagehide', event => {
     if (event.persisted) workspace.hidden = onboarding.hidden = true;
   });
   window.addEventListener('pageshow', event => {
     if (event.persisted) location.reload();
   });
+  if (isRememberedPlannerSession(user)) return;
+
+  try {
+    const previous = Number(sessionStorage.getItem(key));
+    if (previous > 0 && previous <= lastActivity) lastActivity = previous;
+  } catch { /* The current tab can still track inactivity in memory. */ }
+  for (const event of ['pointerdown', 'keydown', 'click', 'scroll', 'input']) {
+    document.addEventListener(event, recordActivity, true);
+  }
+  document.addEventListener('visibilitychange', checkActivity);
+  window.addEventListener('focus', checkActivity);
   rememberActivity();
   checkActivity();
 }
@@ -185,7 +186,7 @@ async function openWorkspace() {
     location.replace('/login.html');
     return;
   }
-  protectIdleWorkspace(user);
+  protectWorkspaceSession(user);
   if (workspaceLocked) return;
   setupAccountDeletionRequest(user, true, () => workspaceLocked);
 
@@ -277,7 +278,7 @@ async function openWorkspace() {
         if (!(await transaction.get(entry)).exists()) transaction.set(entry, session);
       });
     },
-    signOut: () => signOut(auth),
+    signOut: signOutPlanner,
     isLocked: () => workspaceLocked,
     resetPassword() {
       const current = requireCurrentUser();

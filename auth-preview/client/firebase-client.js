@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, connectAuthEmulator, browserSessionPersistence, setPersistence } from 'firebase/auth';
+import { initializeAuth, connectAuthEmulator, browserLocalPersistence, browserSessionPersistence, browserPopupRedirectResolver, setPersistence, signOut } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 
 const hostedConfig = __DAYFRAME_HOSTED_CONFIG__;
@@ -9,20 +9,60 @@ const firebaseHostingDomains = hosted
   : [];
 export const googleSignInAvailable = location.protocol === 'https:' &&
   firebaseHostingDomains.includes(location.hostname);
-const app = initializeApp(googleSignInAvailable
+const config = googleSignInAvailable
   ? { ...hostedConfig, authDomain: location.hostname }
-  : hostedConfig ?? { projectId: 'demo-dayframe-dev', apiKey: 'demo-dayframe-key' });
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-if (!hosted) {
-  connectAuthEmulator(auth, location.origin, { disableWarnings: true });
-  connectFirestoreEmulator(db, '127.0.0.1', 8084);
+  : hostedConfig ?? { projectId: 'demo-dayframe-dev', apiKey: 'demo-dayframe-key' };
+
+function createClient(app, persistence) {
+  const auth = initializeAuth(app, { persistence, popupRedirectResolver: browserPopupRedirectResolver });
+  const db = getFirestore(app);
+  if (!hosted) {
+    connectAuthEmulator(auth, location.origin, { disableWarnings: true });
+    connectFirestoreEmulator(db, '127.0.0.1', 8084);
+  }
+  return { auth, db };
 }
 
-export async function startAuth() {
+export const { auth, db } = createClient(initializeApp(config), [browserSessionPersistence, browserLocalPersistence]);
+
+export function createFounderClient() {
+  return createClient(initializeApp(config, 'dayframe-founder'), browserSessionPersistence);
+}
+
+export async function startAuth(clientAuth = auth) {
+  await clientAuth.authStateReady();
+  return clientAuth.currentUser;
+}
+
+const rememberedAccountKey = 'dayframe.rememberedPlannerAccount';
+
+export async function setPlannerPersistence(remember) {
+  if (remember) {
+    try {
+      await setPersistence(auth, browserLocalPersistence);
+      return true;
+    } catch { /* Fall back to tab-only sign-in if the browser blocks persistent storage. */ }
+  }
   await setPersistence(auth, browserSessionPersistence);
-  await auth.authStateReady();
-  return auth.currentUser;
+  return false;
+}
+
+export function recordPlannerSession(user, remember) {
+  try {
+    if (remember) localStorage.setItem(rememberedAccountKey, user.uid);
+    else if (isRememberedPlannerSession(user)) localStorage.removeItem(rememberedAccountKey);
+  } catch { /* If storage is unavailable, keep the idle guard active. */ }
+}
+
+export function isRememberedPlannerSession(user) {
+  try { return localStorage.getItem(rememberedAccountKey) === user.uid; }
+  catch { return false; }
+}
+
+export async function signOutPlanner() {
+  const user = auth.currentUser;
+  await signOut(auth);
+  if (user) recordPlannerSession(user, false);
 }
 
 export async function accountRequest(user, path, options = {}) {

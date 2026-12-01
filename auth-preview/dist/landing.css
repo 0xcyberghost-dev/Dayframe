@@ -216,6 +216,21 @@ a { color: inherit; }
   padding: 8px 12px; font: inherit; background: white; color: inherit;
 }
 .account-entry form label { font-weight: 650; }
+.account-entry form .remember-device {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 28px;
+  font-size: .9rem;
+}
+.account-entry form .remember-device input {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent-deep);
+}
 .account-entry form label span, .account-entry form small { color: var(--muted); font-weight: 400; }
 .account-link {
   border: 0; padding: 0; background: transparent; color: var(--accent-deep);

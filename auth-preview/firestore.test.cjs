@@ -18,6 +18,12 @@ const task = {
 };
 let env;
 
+function passwordContext(uid, claims) {
+  return env.authenticatedContext(uid, {
+    ...claims, firebase: { sign_in_provider: 'password' }
+  }).firestore();
+}
+
 before(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-dayframe-dev',
@@ -32,7 +38,7 @@ after(async () => {
 });
 
 test('a newly verified password account without an invite can save and reload its first-day plan in one batch', async () => {
-  const db = env.authenticatedContext('alice', { email_verified: true }).firestore();
+  const db = passwordContext('alice', { email_verified: true });
   const path = 'users/alice';
   const batch = writeBatch(db);
   batch.set(doc(db, path), { onboardingComplete: true });
@@ -49,8 +55,8 @@ test('a newly verified password account without an invite can save and reload it
 });
 
 test('workspace access is confined to verified owners and access records are administrator-managed', async () => {
-  const alice = env.authenticatedContext('alice', { email_verified: true }).firestore();
-  const bob = env.authenticatedContext('bob', { email_verified: true }).firestore();
+  const alice = passwordContext('alice', { email_verified: true });
+  const bob = passwordContext('bob', { email_verified: true });
   const google = env.authenticatedContext('carol', {
     email_verified: true, firebase: { sign_in_provider: 'google.com' }
   }).firestore();
@@ -62,7 +68,10 @@ test('workspace access is confined to verified owners and access records are adm
   }
   await assertSucceeds(setDoc(doc(bob, 'users/bob'), { onboardingComplete: false }));
   assert.equal((await assertSucceeds(getDoc(doc(google, 'betaMembers/carol')))).exists(), false);
-  await assertSucceeds(setDoc(doc(google, 'users/carol'), { onboardingComplete: true }));
+  await assertFails(setDoc(doc(google, 'users/carol'), { onboardingComplete: true }));
+  const carol = passwordContext('carol', { email_verified: true });
+  await assertSucceeds(setDoc(doc(carol, 'users/carol'), { onboardingComplete: true }));
+  await assertFails(getDoc(doc(google, 'users/carol')));
   await assertFails(setDoc(doc(google, 'betaMembers/carol'), { enabled: true }));
   await assertFails(setDoc(doc(alice, 'betaMembers/alice'), { enabled: false }));
   await assertFails(getDocs(collection(alice, 'betaMembers')));
@@ -71,7 +80,7 @@ test('workspace access is confined to verified owners and access records are adm
 });
 
 test('task data and the dated priority list are checked on write', async () => {
-  const db = env.authenticatedContext('alice', { email_verified: true }).firestore();
+  const db = passwordContext('alice', { email_verified: true });
   const path = 'users/alice';
   for (const patch of [{ title: '   ' }, { durationMinutes: 999 }, { areaId: 'missing' }, { completed: true }]) {
     await assertFails(setDoc(doc(db, path, 'tasks/invalid'), { ...task, ...patch }));
@@ -83,8 +92,8 @@ test('task data and the dated priority list are checked on write', async () => {
 });
 
 test('planner changes accept normal fields and deny access from a second verified member', async () => {
-  const alice = env.authenticatedContext('alice', { email_verified: true }).firestore();
-  const bob = env.authenticatedContext('bob', { email_verified: true }).firestore();
+  const alice = passwordContext('alice', { email_verified: true });
+  const bob = passwordContext('bob', { email_verified: true });
   const path = 'users/alice';
   const areaRef = doc(alice, path, 'areas/projects');
   const taskRef = doc(alice, path, 'tasks/weekly-review');
@@ -128,8 +137,8 @@ test('planner changes accept normal fields and deny access from a second verifie
 
 test('settings are validated and scoped to one account and feedback can only be read by the founder', async () => {
   const email = 'bob@example.test';
-  const member = env.authenticatedContext('bob', { email_verified: true, email }).firestore();
-  const other = env.authenticatedContext('alice', { email_verified: true }).firestore();
+  const member = passwordContext('bob', { email_verified: true, email });
+  const other = passwordContext('alice', { email_verified: true });
   const founder = env.authenticatedContext('feedback-founder', {
     email_verified: true, email: 'owner@example.test', firebase: { sign_in_provider: 'google.com' }
   }).firestore();
@@ -172,7 +181,7 @@ test('settings are validated and scoped to one account and feedback can only be 
 });
 
 test('an administrator can still restrict workspace access', async () => {
-  const db = env.authenticatedContext('alice', { email_verified: true }).firestore();
+  const db = passwordContext('alice', { email_verified: true });
   await env.withSecurityRulesDisabled(context =>
     setDoc(doc(context.firestore(), 'betaMembers/alice'), { enabled: false })
   );
@@ -182,7 +191,7 @@ test('an administrator can still restrict workspace access', async () => {
 
 test('an unverified account cannot access its workspace with or without a legacy invite', async () => {
   for (const uid of ['bob', 'unverified-new']) {
-    const db = env.authenticatedContext(uid, { email_verified: false }).firestore();
+    const db = passwordContext(uid, { email_verified: false });
     await assertFails(getDoc(doc(db, 'users', uid)));
     await assertFails(setDoc(doc(db, 'users', uid), { onboardingComplete: true }));
   }
@@ -191,9 +200,9 @@ test('an unverified account cannot access its workspace with or without a legacy
 test('deletion locks stop previously authenticated sessions from recreating account data', async () => {
   const uid = 'locked-account';
   const email = 'locked@example.test';
-  const db = env.authenticatedContext(uid, {
+  const db = passwordContext(uid, {
     email, email_verified: true, auth_time: Math.floor(Date.now() / 1000)
-  }).firestore();
+  });
   for (const marker of [{ enabled: false, deletionPending: true }, { enabled: false, deleted: true }]) {
     await env.withSecurityRulesDisabled(context =>
       setDoc(doc(context.firestore(), 'betaMembers', uid), marker));
@@ -244,10 +253,10 @@ test('workspace analytics allow only bounded same-day updates from the verified 
   const day = String(Math.floor((Date.now() + 3_600_000) / 86_400_000));
   const uid = 'activity-owner';
   const path = `users/${uid}/ownerMetricsDays/${day}`;
-  const owner = env.authenticatedContext(uid, { email_verified: true }).firestore();
+  const owner = passwordContext(uid, { email_verified: true });
   const otherUid = 'activity-other';
   const other = env.authenticatedContext(otherUid, { email_verified: true }).firestore();
-  const unverified = env.authenticatedContext(uid, { email_verified: false }).firestore();
+  const unverified = passwordContext(uid, { email_verified: false });
   await env.withSecurityRulesDisabled(context => Promise.all([uid, otherUid].map(account =>
     setDoc(doc(context.firestore(), 'betaMembers', account), { enabled: true }))));
   const visit = { openedAt: serverTimestamp(), prioritiesSaved: 0, tasksCompleted: 0, focusFinished: 0 };
@@ -311,8 +320,8 @@ test('completed focus sessions are private, validated and append-only', async ()
   const uid = 'focus-owner';
   await env.withSecurityRulesDisabled(context =>
     setDoc(doc(context.firestore(), 'betaMembers', uid), { enabled: true }));
-  const owner = env.authenticatedContext(uid, { email_verified: true }).firestore();
-  const bob = env.authenticatedContext('bob', { email_verified: true }).firestore();
+  const owner = passwordContext(uid, { email_verified: true });
+  const bob = passwordContext('bob', { email_verified: true });
   const path = `users/${uid}/focusSessions`;
   const session = { date, minutes: 25, label: 'Outline my essay', time: '09:30' };
   const first = doc(owner, path, 'first-session');

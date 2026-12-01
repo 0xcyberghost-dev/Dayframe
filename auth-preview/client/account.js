@@ -1,5 +1,5 @@
-import { GoogleAuthProvider, getRedirectResult, signInWithRedirect, createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
-import { auth, startAuth, hosted, googleSignInAvailable } from './firebase-client.js';
+import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
+import { auth, startAuth, hosted } from './firebase-client.js';
 import passwordPolicy from './password-policy.cjs';
 
 const entry = document.querySelector('[data-account-mode]');
@@ -9,10 +9,6 @@ const verifyActions = document.querySelector('#verify-actions');
 const heading = document.querySelector('#account-title');
 const originalHeading = heading.textContent;
 const accountSwitch = document.querySelector('#account-switch');
-const googleSection = document.querySelector('#google-sign-in');
-const googleButton = document.querySelector('#continue-with-google');
-const googleLabel = googleButton.querySelector('span');
-const googleRedirectKey = 'dayframe.google-redirect';
 let waitingForAccount = false;
 const passwordField = form.elements.password;
 const confirmField = form.elements.confirmPassword;
@@ -38,18 +34,18 @@ for (const toggle of document.querySelectorAll('[data-show-password]')) {
   });
 }
 const creating = entry.dataset.accountMode === 'signup';
-const founder = new URLSearchParams(location.search).get('next') === 'admin';
+const params = new URLSearchParams(location.search);
+const founderPreview = !hosted && params.get('next') === 'admin';
 
 function showUser(user, message = '') {
   if (user?.emailVerified) {
-    location.replace(founder ? '/admin' : '/planner.html');
+    location.replace(founderPreview ? '/admin' : '/planner.html');
     return;
   }
   const nextHeading = user ? 'Verify your email' : originalHeading;
   const changed = heading.textContent !== nextHeading;
   heading.textContent = nextHeading;
   form.hidden = Boolean(user);
-  googleSection.hidden = Boolean(user) || !googleSignInAvailable;
   verifyActions.hidden = !user;
   accountSwitch.hidden = Boolean(user);
   document.querySelector('#verification-address').textContent = user?.email ?? '';
@@ -114,19 +110,71 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
 }, creating ? 'Could not create your account. Check your details and try again.' :
   'Could not sign in. Check your email and password and try again.'));
 
-const reset = document.querySelector('#reset-password');
-reset?.addEventListener('click', busy(reset, async () => {
-  const email = form.elements.email;
-  if (!email.value || !email.reportValidity()) {
-    email.focus();
-    status.textContent = 'Enter your email address to request a reset link.';
-    return;
+const resetDialog = document.querySelector('#password-reset-dialog');
+const resetForm = document.querySelector('#password-reset-form');
+const resetHeading = document.querySelector('#password-reset-title');
+const resetEmail = resetForm.elements.email;
+const sendReset = resetForm.querySelector('[type=submit]');
+const resetConfirmation = document.querySelector('#password-reset-confirmation');
+const resetAddress = document.querySelector('#password-reset-address');
+const resetStatus = document.querySelector('#password-reset-status');
+const resetBack = document.querySelector('#password-reset-back');
+
+function editResetEmail(email) {
+  resetEmail.value = email;
+  resetHeading.textContent = 'Reset your password';
+  resetForm.hidden = false;
+  resetConfirmation.hidden = true;
+  resetStatus.textContent = '';
+  resetBack.textContent = 'Cancel';
+}
+
+document.querySelector('#reset-password').addEventListener('click', () => {
+  if (waitingForAccount || resetDialog.open) return;
+  editResetEmail(form.elements.email.value.trim());
+  resetDialog.showModal();
+});
+
+resetBack.addEventListener('click', () => {
+  if (creating && !resetConfirmation.hidden) {
+    location.assign('/login.html');
+  } else {
+    resetDialog.close();
   }
-  try { await sendPasswordResetEmail(auth, email.value.trim()); }
-  catch (error) { if (error.code !== 'auth/user-not-found') throw error; }
-  status.textContent = hosted ? 'If an account can receive a reset link, it will be sent.' :
-    'If a matching demo account exists, a reset link appears in the terminal.';
-}, 'Could not request a reset link. Try again later.'));
+});
+
+resetDialog.addEventListener('cancel', event => {
+  if (waitingForAccount) event.preventDefault();
+});
+
+resetForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (waitingForAccount) return;
+  const address = resetEmail.value.trim();
+  waitingForAccount = true;
+  resetEmail.disabled = sendReset.disabled = resetBack.disabled = true;
+  sendReset.textContent = 'Sending…';
+  resetStatus.textContent = 'Sending reset request…';
+  try {
+    try { await sendPasswordResetEmail(auth, address); }
+    catch (error) { if (error.code !== 'auth/user-not-found') throw error; }
+    resetStatus.textContent = '';
+    resetAddress.textContent = address;
+    resetHeading.textContent = 'Check your inbox';
+    resetForm.hidden = true;
+    resetConfirmation.hidden = false;
+    resetBack.textContent = 'Back to sign in';
+    resetHeading.focus();
+  } catch (error) {
+    resetStatus.textContent = error.code === 'auth/too-many-requests'
+      ? 'Too many attempts. Wait a minute and try again.'
+      : 'Could not request a reset link. Try again.';
+  } finally {
+    resetEmail.disabled = sendReset.disabled = resetBack.disabled = false;
+    sendReset.textContent = 'Send reset link';
+    waitingForAccount = false;
+  }
+});
 
 const verify = document.querySelector('#check-verification');
 verify.addEventListener('click', busy(verify, async () => {
@@ -150,50 +198,12 @@ leave.addEventListener('click', busy(leave, async () => {
   showUser(null);
 }, 'Could not sign out. Try again.'));
 
-function googleError(error) {
-  switch (error.code) {
-    case 'auth/account-exists-with-different-credential':
-      return 'This email already has a Dayframe account. Use your existing email and password below.';
-    case 'auth/unauthorized-domain':
-      return 'Google sign-in is unavailable on this address. You can still use email and password.';
-    case 'auth/operation-not-allowed':
-      return 'Google sign-in is unavailable right now. You can still use email and password.';
-    default:
-      return 'Could not complete Google sign-in. Try again or use email and password.';
-  }
-}
-
-googleButton.addEventListener('click', busy(googleButton, async () => {
-  if (!googleSignInAvailable) return;
-  googleLabel.textContent = 'Opening Google…';
-  status.textContent = '';
-  try {
-    sessionStorage.setItem(googleRedirectKey, '1');
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-    await signInWithRedirect(auth, provider);
-  } catch (error) {
-    sessionStorage.removeItem(googleRedirectKey);
-    status.textContent = googleError(error);
-  } finally {
-    googleLabel.textContent = 'Continue with Google';
-  }
-}, 'Could not open Google sign-in. Try again or use email and password.'));
-
 try {
   const user = await startAuth();
-  if (googleSignInAvailable && sessionStorage.getItem(googleRedirectKey) === '1') {
-    sessionStorage.removeItem(googleRedirectKey);
-    try {
-      const result = await getRedirectResult(auth);
-      showUser(result?.user ?? auth.currentUser, result || auth.currentUser ? '' : 'Google sign-in was interrupted. Try again.');
-    } catch (error) {
-      showUser(auth.currentUser, googleError(error));
-    }
-  } else {
-    const expired = !user && !creating && !founder && new URLSearchParams(location.search).get('session') === 'idle';
-    showUser(user, expired ? 'You were signed out after 30 minutes of inactivity.' : '');
-  }
+  const token = await user?.getIdTokenResult();
+  const passwordUser = token?.signInProvider === 'password' ? user : null;
+  const expired = !user && !creating && !founderPreview && params.get('session') === 'idle';
+  showUser(passwordUser, expired ? 'You were signed out after 30 minutes of inactivity.' : '');
 } catch {
   status.textContent = 'Could not connect to Dayframe. Reload the page and try again.';
 }

@@ -12,7 +12,9 @@ service cloud.firestore {
     }
 
     function ownsWorkspace(uid) {
-      return verifiedAccount(uid) && workspaceAccessAllowed(uid);
+      return verifiedAccount(uid)
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && workspaceAccessAllowed(uid);
     }
 
     function matchesFounderIdentity() {

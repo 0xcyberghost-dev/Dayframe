@@ -180,11 +180,14 @@ async function openWorkspace() {
     location.replace('/login.html');
     return;
   }
+  const { signInProvider } = await user.getIdTokenResult();
+  if (signInProvider !== 'password') {
+    location.replace('/login.html');
+    return;
+  }
   protectIdleWorkspace(user);
   if (workspaceLocked) return;
-  const canResetPassword = user.providerData.some(provider => provider.providerId === 'password');
-  const canDeleteAccount = canResetPassword || user.providerData.some(provider => provider.providerId === 'google.com');
-  if (canDeleteAccount) setupAccountDeletionRequest(user, canResetPassword, () => workspaceLocked);
+  setupAccountDeletionRequest(user, true, () => workspaceLocked);
 
   const membership = await getDocFromServer(doc(db, 'betaMembers', user.uid));
   const access = membership.data();
@@ -197,7 +200,7 @@ async function openWorkspace() {
       : access.deletionPending === true
         ? 'Your account deletion is being processed. We’ll email you when it’s complete.'
         : 'Workspace access is disabled for this account.';
-    deleteButton.hidden = !canDeleteAccount || access.deletionPending === true || access.deleted === true;
+    deleteButton.hidden = access.deletionPending === true || access.deleted === true;
     startupSignOut.hidden = false;
     return;
   }
@@ -263,8 +266,8 @@ async function openWorkspace() {
     focusHistoryUnavailable: focusSessions === null,
     preferencesUnavailable: preferences === null,
     email: user.email,
-    canResetPassword,
-    canDeleteAccount,
+    canResetPassword: true,
+    canDeleteAccount: true,
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
     recordWorkspaceActivity,
     saveFocusSession(id, session) {
@@ -278,7 +281,7 @@ async function openWorkspace() {
     isLocked: () => workspaceLocked,
     resetPassword() {
       const current = requireCurrentUser();
-      if (!canResetPassword || !current.email) throw new Error('Account does not use a password');
+      if (!current.email) throw new Error('Account email is unavailable');
       return sendPasswordResetEmail(auth, current.email);
     },
     async savePreferences(settings) {

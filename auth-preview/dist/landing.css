@@ -236,27 +236,17 @@ a { color: inherit; }
 .verify-secondary { margin-top: 14px; }
 #account-status:empty { display: none; }
 
-.google-button {
-  width: 100%;
-  min-height: 48px;
-  background: #fff;
-  color: #1f1f1f;
-  border: 1px solid #747775;
-  font-weight: 550;
-  gap: 12px;
+.password-reset-dialog {
+  width: min(420px, calc(100% - 32px));
+  padding: clamp(20px, 5vw, 28px);
+  border: 1px solid #ddd2e8;
+  border-radius: 16px;
+  color: var(--ink);
+  box-shadow: 0 18px 50px #21163b26;
 }
-.google-button svg { flex: 0 0 18px; }
-.google-button:hover { background: #f7f7f7; }
-.google-button:disabled { opacity: .65; cursor: wait; }
-.account-entry .account-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 16px 0;
-  font-size: .9rem;
-}
-.account-divider::before, .account-divider::after {
-  content: '';
-  flex: 1;
-  border-top: 1px solid #ddd2e8;
-}
+.password-reset-dialog::backdrop { background: #21163b70; }
+.password-reset-dialog h2 { margin: 0 0 12px; font-size: 1.5rem; line-height: 1.2; }
+.password-reset-dialog p { margin: 0; color: var(--muted); }
+.password-reset-dialog strong { overflow-wrap: anywhere; }
+.password-reset-dialog .account-link { margin-top: 14px; padding-block: 6px; }
+#password-reset-status:not(:empty) { margin-top: 12px; }

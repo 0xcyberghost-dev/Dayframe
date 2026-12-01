@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dayframe · Sign in to Dayframe</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-  <link rel="stylesheet" href="./landing.css?v=2.4.4">
+  <link rel="stylesheet" href="./landing.css?v=2.4.5">
 </head>
 <body>
   <header class="site-header frame">
@@ -31,18 +31,6 @@
         </div>
         <button class="button primary account-submit" type="submit">Sign in</button>
       </form>
-      <div id="google-sign-in" hidden>
-        <p class="account-divider">or</p>
-        <button id="continue-with-google" class="button google-button" type="button">
-          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-            <path fill="#4285F4" d="M43.61 24.46c0-1.36-.12-2.65-.34-3.92H24v7.43h11.1a9.48 9.48 0 0 1-4.11 6.22v5.16h6.65c3.89-3.58 5.97-8.85 5.97-14.89Z"/>
-            <path fill="#34A853" d="M24 44c5.54 0 10.19-1.84 13.59-4.98l-6.65-5.16c-1.84 1.23-4.18 1.96-6.94 1.96-5.35 0-9.88-3.61-11.49-8.46H5.65v5.31A20 20 0 0 0 24 44Z"/>
-            <path fill="#FBBC05" d="M12.51 27.36a12.02 12.02 0 0 1 0-7.28v-5.31H5.65a20 20 0 0 0 0 17.9l6.86-5.31Z"/>
-            <path fill="#EA4335" d="M24 11.58c3.01 0 5.71 1.04 7.84 3.08l5.88-5.88A19.2 19.2 0 0 0 24 4 20 20 0 0 0 5.65 14.77l6.86 5.31c1.61-4.85 6.14-8.5 11.49-8.5Z"/>
-          </svg>
-          <span>Continue with Google</span>
-        </button>
-      </div>
       <div id="verify-actions" hidden>
         <p class="verify-address">Verification address <strong id="verification-address"></strong></p>
         <p class="verify-help">This local preview prints the verification link in the terminal running Dayframe. Open that link, then continue here.</p>
@@ -55,6 +43,22 @@
       <p id="account-status" role="status">Connecting to Dayframe…</p>
       <p class="account-switch" id="account-switch" hidden>New to Dayframe? <a class="account-link" href="/signup.html">Create an account</a></p>
     </div>
+    <dialog id="password-reset-dialog" class="password-reset-dialog" aria-labelledby="password-reset-title">
+      <h2 id="password-reset-title" tabindex="-1">Reset your password</h2>
+      <form id="password-reset-form">
+        <p>Enter your email address to request a reset link.</p>
+        <div class="account-field">
+          <label for="password-reset-email">Email</label>
+          <input id="password-reset-email" name="email" type="email" autocomplete="email" maxlength="254" required autofocus>
+        </div>
+        <button class="button primary account-submit" type="submit">Send reset link</button>
+      </form>
+      <div id="password-reset-confirmation" hidden>
+        <p>If a Dayframe account exists for <strong id="password-reset-address"></strong>, we’ll send a password reset link. Check your spam folder if it doesn’t arrive.</p>
+      </div>
+      <p id="password-reset-status" role="status"></p>
+      <button id="password-reset-back" class="account-link" type="button">Cancel</button>
+    </dialog>
   </main>
   <script type="module" src="/generated/account.js"></script>
 </body>

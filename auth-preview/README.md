@@ -50,11 +50,11 @@ The Hosting build uses the public Firebase Web SDK directly. The local emulator 
 3. Create or confirm the Firestore database. In its Rules tab, compare the active rules to `firestore.rules` in this directory. For a new database, or after reviewing any existing rules, use `npm run deploy:rules` to require verified sign-in and enforce workspace ownership. This command replaces the active Firestore rules.
 4. Run `npm run hosting:login` to authorize the Firebase CLI and then `npm run deploy:hosting`. Open the Hosting URL printed by Firebase. This command deploys Hosting files only.
 
-Visitors can create an account and start onboarding after verifying their email. Verified Google sign-ins can start onboarding immediately. Existing workspaces still use their Firebase Authentication UID. Legacy disabled access records and deletion locks continue to restrict access. Switch to the updated account-cleanup script before deploying these rules, so any account deleted going forward keeps its access block. Test a fresh sign-up and cross-account isolation after deployment.
+Visitors can create an account and start onboarding after verifying their email. Workspace access requires a verified email and an email-and-password sign-in. Existing workspaces still use their Firebase Authentication UID. Legacy disabled access records and deletion locks continue to restrict access. Switch to the updated account-cleanup script before deploying these rules, so any account deleted going forward keeps its access block. Test a fresh sign-up and cross-account isolation after deployment.
 
-### Google sign-in on the Firebase URL
+### Founder Google sign-in on the Firebase URL
 
-**Continue with Google** appears on the deployed Firebase Hosting domains. It redirects in the same tab and comes back to Dayframe, which avoids popup blockers. In Firebase Authentication, enable the Google provider and confirm the exact deployed host is an authorized domain. In the Google OAuth client configured for Firebase, confirm the redirect URI matches the host, for example `https://dayframe-dev.web.app/__/auth/handler`. Dayframe uses that same host for Firebase auth helpers. See [Firebase redirect guidance](https://firebase.google.com/docs/auth/web/redirect-best-practices).
+**Continue with Google** appears on the deployed founder page at `/admin`. It redirects in the same tab and comes back to Dayframe, which avoids popup blockers. In Firebase Authentication, enable the Google provider and confirm the exact deployed host is an authorized domain. In the Google OAuth client configured for Firebase, confirm the redirect URI matches the host, for example `https://dayframe-dev.web.app/__/auth/handler`. Dayframe uses that same host for Firebase auth helpers. See [Firebase redirect guidance](https://firebase.google.com/docs/auth/web/redirect-best-practices).
 
 If Firebase reports that an email already belongs to an account with another sign-in method, Dayframe directs the user to their existing email and password. The local emulator preview continues to use email and password.
 
@@ -87,7 +87,7 @@ Refresh when you want a new snapshot. Reloading the admin page reads the latest 
 
 ### Account deletion requests on Spark
 
-A verified user opens **Settings → Privacy & data → Request account deletion** and confirms their current password or Google sign-in. A verified user whose workspace access is disabled can also request deletion from the startup screen. Dayframe saves one request per account. The account remains available until cleanup begins.
+A verified user opens **Settings → Privacy & data → Request account deletion** and confirms their current password. A verified user whose workspace access is disabled can also request deletion from the startup screen. Dayframe saves one request per account. The account remains available until cleanup begins.
 
 Open **Deletion requests** in the founder dashboard and copy the account ID. The queue is private to the verified founder Google account. Only the oldest 30 pending requests appear at a time. Reload the dashboard after processing requests.
 

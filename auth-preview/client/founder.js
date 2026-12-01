@@ -1,10 +1,11 @@
-import { signOut } from 'firebase/auth';
+import { getRedirectResult, GoogleAuthProvider, signInWithRedirect, signOut } from 'firebase/auth';
 import { collection, doc, getDocFromServer, getDocsFromServer, limit, orderBy, query } from 'firebase/firestore';
-import { accountRequest, auth, db, hosted, startAuth } from './firebase-client.js';
+import { accountRequest, auth, db, googleSignInAvailable, hosted, startAuth } from './firebase-client.js';
 import { analyticsPanel, metricCards, validCount } from './founder-analytics.js';
 
 const status = document.querySelector('#founder-status');
-const signIn = document.querySelector('#founder-sign-in');
+const googleSignIn = document.querySelector('#founder-google-sign-in');
+const previewSignIn = document.querySelector('#founder-preview-sign-in');
 const leave = document.querySelector('#founder-sign-out');
 
 const description = document.querySelector('#founder-description');
@@ -144,12 +145,38 @@ leave.addEventListener('click', async () => {
   }
 });
 
+googleSignIn.addEventListener('click', async () => {
+  if (!googleSignInAvailable) return;
+  googleSignIn.disabled = true;
+  status.textContent = 'Opening Google sign-in…';
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await signInWithRedirect(auth, provider);
+  } catch {
+    status.textContent = 'Could not open Google sign-in. Try again.';
+    googleSignIn.disabled = false;
+  }
+});
+
 try {
-  const user = await startAuth();
-  signIn.hidden = Boolean(user?.emailVerified);
+  let user = await startAuth();
+  let redirectFailed = false;
+  if (googleSignInAvailable) {
+    try {
+      const result = await getRedirectResult(auth);
+      user = result?.user ?? auth.currentUser;
+    } catch {
+      redirectFailed = true;
+    }
+  }
+  googleSignIn.hidden = !googleSignInAvailable || Boolean(user);
+  previewSignIn.hidden = hosted || Boolean(user?.emailVerified);
   leave.hidden = !user;
   if (!user?.emailVerified) {
-    status.textContent = hosted ? 'Sign in with your verified founder Google account.' : 'Sign in with a verified founder account.';
+    status.textContent = redirectFailed
+      ? 'Could not complete Google sign-in. Try again.'
+      : hosted ? 'Sign in with your verified founder Google account.' : 'Sign in with a verified founder account.';
   } else if (hosted) {
     try {
       const snapshot = await getDocFromServer(doc(db, 'founderOverview', 'summary'));

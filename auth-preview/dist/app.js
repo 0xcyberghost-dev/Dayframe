@@ -1702,40 +1702,61 @@
       status.textContent = 'Voice capture is unavailable in this browser. You can type your task.';
       return;
     }
-    let received = false;
+    let audioStarted = false;
+    let speechDetected = false;
+    let finished = false;
+    function finish(message) {
+      if (finished) return;
+      finished = true;
+      button.disabled = false;
+      status.textContent = message;
+    }
+    function finishWithoutTranscript() {
+      if (speechDetected) {
+        finish('Speech was detected, but no text came back. Try again or type your task.');
+      } else if (audioStarted) {
+        finish('No speech was detected. Check your browser’s selected microphone or type your task.');
+      } else {
+        finish('Microphone capture didn’t start. Check your browser’s microphone settings or type your task.');
+      }
+    }
     try {
       const speech = new Speech();
       speech.lang = navigator.language || 'en-US';
       speech.interimResults = false;
       speech.maxAlternatives = 1;
       button.disabled = true;
-      status.textContent = 'Listening…';
+      status.textContent = 'Starting microphone…';
+      speech.onaudiostart = () => {
+        if (finished) return;
+        audioStarted = true;
+        status.textContent = 'Listening…';
+      };
+      speech.onspeechstart = () => { speechDetected = true; };
       speech.onresult = event => {
+        if (finished) return;
         const phrase = event.results?.[0]?.[0]?.transcript?.trim();
         if (!phrase) return;
-        received = true;
         input.value = phrase.slice(0, input.maxLength);
-        status.textContent = 'Check what Dayframe heard, then choose Plan it.';
+        finish('Check what Dayframe heard, then choose Plan it.');
       };
       speech.onerror = event => {
-        received = true;
+        if (event.error === 'no-speech') {
+          finishWithoutTranscript();
+          return;
+        }
         const messages = {
           'not-allowed': 'Microphone access was blocked. Allow it in your browser or type your task.',
           'service-not-allowed': 'Speech recognition is blocked. You can type your task.',
           'audio-capture': 'No microphone is available. Check your device or type your task.',
-          'no-speech': 'No speech was heard. Try again or type your task.',
           network: 'Speech recognition could not connect. Try again or type your task.'
         };
-        status.textContent = messages[event.error] || 'Voice capture ended. Try again or type your task.';
+        finish(messages[event.error] || 'Voice capture ended. Try again or type your task.');
       };
-      speech.onend = () => {
-        button.disabled = false;
-        if (!received) status.textContent = 'No speech was heard. Try again or type your task.';
-      };
+      speech.onend = finishWithoutTranscript;
       speech.start();
     } catch {
-      button.disabled = false;
-      status.textContent = 'Could not start voice capture. Try again or type your task.';
+      finish('Could not start voice capture. Try again or type your task.');
     }
   }
   function autoArrange() {

@@ -20,7 +20,10 @@ async function deleteFeedback(db, uid) {
     const reports = await query.get();
     if (reports.empty) return;
     const batch = db.batch();
-    for (const report of reports.docs) batch.delete(report.ref);
+    for (const report of reports.docs) {
+      batch.delete(report.ref);
+      batch.delete(db.doc(`founderFeedbackTriage/${report.id}`));
+    }
     await batch.commit();
     if (reports.size < feedbackBatchSize) return;
   }

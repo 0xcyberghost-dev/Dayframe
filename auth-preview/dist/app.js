@@ -416,6 +416,7 @@
     if(list.length>730) return toast('Saved plan limit reached. Please remove an older plan before saving another.');
     state.plans=list;
     if (!save()) return;
+    account?.recordApprovedPlan?.();
     lastPlanUndo={date,previous:original};
     compassDraft=null;
     render();toast(current?'Day plan updated. You can undo this change.':'Day plan saved. You can undo this change.');
@@ -1833,6 +1834,7 @@
       state.focus.paused = true; clearInterval(timerHandle);
     } else {
       if (state.focus.remaining <= 0) state.focus.remaining = state.focus.duration;
+      if (!state.focus.paused) void account?.recordWorkspaceActivity?.('focusStarted');
       state.focus.deadline = Date.now() + state.focus.remaining * 1000;
       state.focus.running = true;
       state.focus.paused = false;

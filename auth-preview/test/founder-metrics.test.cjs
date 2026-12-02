@@ -53,11 +53,13 @@ test('the founder snapshot publishes counts without exposing account or task det
     assert.equal(result.days.length, 30);
     assert.deepEqual(result.days.slice(-3), [
       { date: '2026-11-25', signups: 0, registered: 3, visitors: null, actions: null },
-      { date: '2026-11-26', signups: 1, registered: 4, visitors: 1, actions: 2 },
-      { date: '2026-11-27', signups: 0, registered: 4, visitors: 2, actions: 1 }
+      { date: '2026-11-26', signups: 1, registered: 4, visitors: 1, actions: 2, prioritiesSaved: 1, tasksCompleted: 0, focusFinished: 1 },
+      { date: '2026-11-27', signups: 0, registered: 4, visitors: 2, actions: 1, prioritiesSaved: 0, tasksCompleted: 1, focusFinished: 0 }
     ]);
-    assert.deepEqual(result.periodTotals[7], { uniqueVisitors: 2, newVisitors: 1, earlierVisitors: 1, activeUsers: 1 });
-    assert.deepEqual(result.periodTotals[1], { uniqueVisitors: 2, newVisitors: 0, earlierVisitors: 2, activeUsers: 1 });
+    assert.deepEqual(result.periodTotals[7], { uniqueVisitors: 2, newVisitors: 1, earlierVisitors: 1, activeUsers: 1, planningUsers: 1, internal: { users: 0, actions: 0 },
+      features: { prioritiesSaved: { users: 1, actions: 1 }, tasksCompleted: { users: 1, actions: 1 }, focusFinished: { users: 1, actions: 1 } } });
+    assert.deepEqual(result.periodTotals[1], { uniqueVisitors: 2, newVisitors: 0, earlierVisitors: 2, activeUsers: 1, planningUsers: 1, internal: { users: 0, actions: 0 },
+      features: { prioritiesSaved: { users: 0, actions: 0 }, tasksCompleted: { users: 1, actions: 1 }, focusFinished: { users: 0, actions: 0 } } });
     assert.deepEqual((await db.doc('founderOverview/summary').get()).data(), result);
     assert.doesNotMatch(JSON.stringify(result), /alice|carol|Private task/);
   } finally {

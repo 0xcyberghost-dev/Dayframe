@@ -8,7 +8,8 @@ service cloud.firestore {
     function workspaceAccessAllowed(uid) {
       let access = /databases/$(database)/documents/betaMembers/$(uid);
       return !exists(access)
-        || (get(access).data.get('enabled', false) == true && !deletionLocked(get(access).data));
+        || (get(access).data.get('enabled', false) == true
+          && get(access).data.get('adminSuspended', false) != true && !deletionLocked(get(access).data));
     }
 
     function ownsWorkspace(uid) {
@@ -32,6 +33,22 @@ service cloud.firestore {
 
     match /founderAccess/{document} {
       allow read, write: if false;
+    }
+
+    match /founderAccessChecks/current {
+      allow get: if isFounder();
+    }
+
+    match /founderFeedbackTriage/{feedbackId} {
+      allow get: if isFounder();
+      allow create, update: if isFounder()
+        && exists(/databases/$(database)/documents/betaFeedback/$(feedbackId))
+        && request.resource.data.keys().hasAll(['status', 'note', 'group', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['status', 'note', 'group', 'updatedAt'])
+        && request.resource.data.status in ['new', 'investigating', 'fixed']
+        && optionalText(request.resource.data.note, 2000)
+        && optionalText(request.resource.data.group, 80)
+        && request.resource.data.updatedAt == request.time;
     }
 
     match /founderOverview/summary {
@@ -76,7 +93,9 @@ service cloud.firestore {
       let fields = ['openedAt', 'prioritiesSaved', 'tasksCompleted', 'focusFinished'];
       let currentDay = int((request.time.toMillis() + 3600000) / 86400000);
       return day == string(currentDay)
-        && data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.keys().hasAll(fields) && data.keys().hasOnly(fields.concat(['planningActions', 'focusStarted']))
+        && data.get('planningActions', 0) is int && data.get('planningActions', 0) >= 0 && data.get('planningActions', 0) <= 1000
+        && data.get('focusStarted', 0) is int && data.get('focusStarted', 0) >= 0 && data.get('focusStarted', 0) <= 1000
         && data.prioritiesSaved is int && data.prioritiesSaved >= 0 && data.prioritiesSaved <= 1000
         && data.tasksCompleted is int && data.tasksCompleted >= 0 && data.tasksCompleted <= 1000
         && data.focusFinished is int && data.focusFinished >= 0 && data.focusFinished <= 1000;
@@ -86,9 +105,14 @@ service cloud.firestore {
       let priorities = after.prioritiesSaved - before.prioritiesSaved;
       let tasks = after.tasksCompleted - before.tasksCompleted;
       let focus = after.focusFinished - before.focusFinished;
-      return priorities in [1, 2, 3] && tasks == 0 && focus == 0
-        || priorities == 0 && tasks == 1 && focus == 0
-        || priorities == 0 && tasks == 0 && focus == 1;
+      let plans = after.get('planningActions', 0) - before.get('planningActions', 0);
+      let starts = after.get('focusStarted', 0) - before.get('focusStarted', 0);
+      return (plans == 0 && starts == 0 &&
+          (priorities in [1, 2, 3] && tasks == 0 && focus == 0
+            || priorities == 0 && tasks == 1 && focus == 0
+            || priorities == 0 && tasks == 0 && focus == 1))
+        || (priorities == 0 && tasks == 0 && focus == 0 &&
+            (plans == 1 && starts == 0 || plans == 0 && starts == 1));
     }
 
     function validText(value, limit) {
@@ -118,11 +142,14 @@ service cloud.firestore {
       allow get: if isFounder();
       allow list: if isFounder() && request.query.limit <= 30;
       allow create: if request.resource.data.keys().hasAll(['uid', 'category', 'message', 'createdAt'])
-        && request.resource.data.keys().hasOnly(['uid', 'category', 'message', 'createdAt', 'replyEmail'])
+        && request.resource.data.keys().hasOnly(['uid', 'category', 'message', 'createdAt', 'replyEmail', 'screen', 'appVersion'])
         && ownsWorkspace(request.resource.data.uid)
-        && request.resource.data.category in ['problem', 'suggestion', 'other']
+        && request.resource.data.category in ['problem', 'suggestion', 'other', 'bug', 'confusing', 'idea']
         && validText(request.resource.data.message, 1500)
         && request.resource.data.createdAt == request.time
+        && (!('screen' in request.resource.data) || request.resource.data.screen == 'Settings')
+        && (!('appVersion' in request.resource.data) ||
+          (request.resource.data.appVersion is string && request.resource.data.appVersion.matches('^[0-9]{1,4}[.][0-9]{1,4}[.][0-9]{1,4}$')))
         && (!('replyEmail' in request.resource.data)
           || request.resource.data.replyEmail == request.auth.token.email);
     }
@@ -221,12 +248,48 @@ service cloud.firestore {
           && request.resource.data.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
       }
 
+      match /ownerHealthMinutes/{entry} {
+        function validHealthReport(report) {
+          let fields = ['stage', 'code', 'version', 'device', 'occurredAt'];
+          let minute = int(request.time.toMillis() / 60000);
+          let label = '-' + report.stage + '-' + report.code + '-' + report.version + '-' + report.device;
+          return report.keys().hasAll(fields) && report.keys().hasOnly(fields)
+            && report.stage in ['workspace-load', 'task-save', 'event-save', 'priority-save']
+            && report.code in ['permission-denied', 'unavailable', 'deadline-exceeded',
+              'failed-precondition', 'aborted', 'dayframe-conflict', 'other']
+            && report.version is string && report.version.matches('^[0-9]{1,4}[.][0-9]{1,4}[.][0-9]{1,4}$')
+            && report.device in ['touch', 'desktop']
+            && report.occurredAt == request.time
+            && entry in [string(minute)+label, string(minute-1)+label, string(minute+1)+label];
+        }
+        allow get: if ownsWorkspace(uid);
+        allow create: if ownsWorkspace(uid) && validHealthReport(request.resource.data);
+      }
+
+      match /ownerMetricsLifecycle/history {
+        allow get: if ownsWorkspace(uid);
+        allow create, update: if ownsWorkspace(uid)
+          && request.resource.data.keys().hasOnly(['openedAt', 'addedAt', 'plannedAt'])
+          && request.resource.data.openedAt ==
+            (resource == null ? request.time : resource.data.openedAt)
+          && request.resource.data.get('addedAt', null) ==
+            (resource != null && resource.data.get('addedAt', null) != null
+              ? resource.data.addedAt : request.resource.data.get('addedAt', null) == null ? null : request.time)
+          && request.resource.data.get('plannedAt', null) ==
+            (resource != null && resource.data.get('plannedAt', null) != null
+              ? resource.data.plannedAt : request.resource.data.get('plannedAt', null) == null ? null : request.time)
+          && (!('plannedAt' in request.resource.data) ||
+            ('addedAt' in request.resource.data && request.resource.data.plannedAt > request.resource.data.addedAt));
+      }
+
       match /ownerMetricsDays/{day} {
         allow get: if ownsWorkspace(uid);
         allow create: if ownsWorkspace(uid) && validActivity(request.resource.data, day)
           && request.resource.data.openedAt == request.time
           && (request.resource.data.prioritiesSaved == 0 && request.resource.data.tasksCompleted == 0
             && request.resource.data.focusFinished == 0
+            && request.resource.data.get('planningActions', 0) == 0
+            && request.resource.data.get('focusStarted', 0) == 0
             || activityIncrement({ 'prioritiesSaved': 0, 'tasksCompleted': 0, 'focusFinished': 0 }, request.resource.data));
         allow update: if ownsWorkspace(uid) && validActivity(request.resource.data, day)
           && request.resource.data.openedAt == resource.data.openedAt

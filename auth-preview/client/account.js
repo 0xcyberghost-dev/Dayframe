@@ -209,7 +209,9 @@ try {
   const token = await user?.getIdTokenResult();
   const passwordUser = token?.signInProvider === 'password' ? user : null;
   const expired = !user && !creating && !founderPreview && params.get('session') === 'idle';
-  showUser(passwordUser, expired ? 'You were signed out after 30 minutes of inactivity.' : '');
+  const restricted = !user && !creating && !founderPreview && params.get('session') === 'restricted';
+  showUser(passwordUser, restricted ? 'Workspace access is disabled for this account.'
+    : expired ? 'You were signed out after 30 minutes of inactivity.' : '');
 } catch {
   status.textContent = 'Could not connect to Dayframe. Reload the page and try again.';
 }

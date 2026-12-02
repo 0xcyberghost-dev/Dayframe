@@ -333,3 +333,44 @@ test('completed focus sessions are private, validated and append-only', async ()
   await assertFails(setDoc(first, { ...session, minutes: 60 }));
   await assertFails(deleteDoc(first));
 });
+
+test('the hosted access probe and feedback triage use the same configured owner identity', async () => {
+  const uid = 'triage-owner';
+  const email = 'triage-owner@example.test';
+  const owner = env.authenticatedContext(uid, { email, email_verified: true, firebase: { sign_in_provider: 'google.com' } }).firestore();
+  const passwordOwner = env.authenticatedContext(uid, { email, email_verified: true, firebase: { sign_in_provider: 'password' } }).firestore();
+  const report = 'founder-triage-test';
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'founderAccess/owner'), { uid, email });
+    await setDoc(doc(db, 'betaFeedback', report), { uid: 'member' });
+  });
+  await assertSucceeds(getDoc(doc(owner, 'founderAccessChecks/current')));
+  await assertFails(getDoc(doc(passwordOwner, 'founderAccessChecks/current')));
+  const fields = { status: 'investigating', note: 'Internal review', group: 'Account setup', updatedAt: serverTimestamp() };
+  await assertFails(setDoc(doc(passwordOwner, 'founderFeedbackTriage', report), fields));
+  await assertFails(setDoc(doc(owner, 'founderFeedbackTriage/missing-report'), fields));
+  await assertSucceeds(setDoc(doc(owner, 'founderFeedbackTriage', report), fields));
+  await assertSucceeds(setDoc(doc(owner, 'founderFeedbackTriage', report), { ...fields, status: 'fixed' }));
+  await assertFails(getDoc(doc(passwordOwner, 'founderFeedbackTriage', report)));
+  await assertFails(setDoc(doc(owner, 'founderFeedbackTriage', report), { ...fields, status: 'invalid' }));
+});
+
+test('lifecycle timestamps are ordered and immutable and error reports exclude private fields', async () => {
+  const member = passwordContext('metrics-member', { email_verified: true });
+  const other = passwordContext('metrics-other', { email_verified: true });
+  const lifecycle = doc(member, 'users/metrics-member/ownerMetricsLifecycle/history');
+  await assertFails(setDoc(lifecycle, { openedAt: serverTimestamp(), plannedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(lifecycle, { openedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(lifecycle, { addedAt: serverTimestamp() }, { merge: true }));
+  await assertSucceeds(setDoc(lifecycle, { plannedAt: serverTimestamp() }, { merge: true }));
+  await assertFails(setDoc(lifecycle, { addedAt: serverTimestamp() }, { merge: true }));
+  await assertFails(getDoc(doc(other, lifecycle.path)));
+  const minute = Math.floor(Date.now() / 60000);
+  const report = doc(member, `users/metrics-member/ownerHealthMinutes/${minute}-task-save-unavailable-2.4.21-touch`);
+  const fields = { stage: 'task-save', code: 'unavailable', version: '2.4.21', device: 'touch', occurredAt: serverTimestamp() };
+  await assertFails(setDoc(report, { ...fields, title: 'Private planner text' }));
+  await assertSucceeds(setDoc(report, fields));
+  await assertFails(setDoc(report, fields));
+  await assertFails(getDoc(doc(other, report.path)));
+});

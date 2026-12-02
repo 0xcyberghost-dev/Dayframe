@@ -1,5 +1,5 @@
 import { onAuthStateChanged, sendPasswordResetEmail } from 'firebase/auth';
-import { addDoc, doc, collection, getDocFromServer, getDocsFromServer, limit, orderBy, query, runTransaction, serverTimestamp, where } from 'firebase/firestore';
+import { addDoc, doc, collection, getDocFromServer, getDocsFromServer, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, where } from 'firebase/firestore';
 import { auth, db, isRememberedPlannerSession, signOutPlanner, startAuth } from './firebase-client.js';
 import { setupAccountDeletionRequest } from './account-deletion.js';
 
@@ -12,6 +12,25 @@ const onboarding = document.querySelector('#onboarding-screen');
 const startupSignOut = document.querySelector('#workspace-sign-out');
 const idleTimeout = 30 * 60 * 1000;
 let workspaceLocked = false;
+
+const healthCodes = new Set(['permission-denied', 'unavailable', 'deadline-exceeded', 'failed-precondition', 'aborted', 'dayframe/conflict']);
+async function recordWorkspaceError(stage, error) {
+  const user = auth.currentUser;
+  const version = document.documentElement.dataset.appVersion;
+  if (!user?.emailVerified || !version || workspaceLocked) return;
+  const code = healthCodes.has(error?.code) ? error.code.replace('/', '-') : 'other';
+  const device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop';
+  const minute = Math.floor(Date.now() / 60_000);
+  const event = doc(db, 'users', user.uid, 'ownerHealthMinutes', `${minute}-${stage}-${code}-${version}-${device}`);
+  try {
+    await runTransaction(db, async transaction => {
+      if (!(await transaction.get(event)).exists()) {
+        transaction.set(event, { stage, code, version, device, occurredAt: serverTimestamp() });
+      }
+    });
+  } catch { /* Error reporting must not interfere with attempts to recover. */ }
+}
+
 
 function protectWorkspaceSession(user) {
   const key = `dayframe.workspaceActivity.${user.uid}`;
@@ -190,7 +209,8 @@ async function openWorkspace() {
   if (workspaceLocked) return;
   setupAccountDeletionRequest(user, true, () => workspaceLocked);
 
-  const membership = await getDocFromServer(doc(db, 'betaMembers', user.uid));
+  const accessRef = doc(db, 'betaMembers', user.uid);
+  const membership = await getDocFromServer(accessRef);
   const access = membership.data();
   if (access && (access.enabled !== true || access.deletionPending === true || access.deleted === true)) {
     const deleteButton = document.querySelector('#workspace-delete-account');
@@ -205,6 +225,21 @@ async function openWorkspace() {
     startupSignOut.hidden = false;
     return;
   }
+
+  onSnapshot(accessRef, { includeMetadataChanges: true }, snapshot => {
+    if (snapshot.metadata.fromCache || snapshot.data()?.adminSuspended !== true) return;
+    workspaceLocked = true;
+    workspace.hidden = onboarding.hidden = true;
+    workspace.inert = onboarding.inert = true;
+    startup.hidden = false;
+    loader.hidden = retry.hidden = true;
+    status.textContent = 'Workspace access is disabled for this account.';
+    void signOutPlanner().then(() => location.replace('/login.html?session=restricted')).catch(() => {
+      status.textContent = 'Workspace access is disabled. Close this tab to leave the workspace.';
+    });
+  }, error => {
+    if (error.code === 'permission-denied') location.replace('/login.html');
+  });
 
   const profileRef = doc(db, 'users', user.uid);
   const preferencesRef = doc(profileRef, 'preferences', 'settings');
@@ -239,7 +274,26 @@ async function openWorkspace() {
     if (workspaceLocked || auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
     return auth.currentUser;
   }
+  const lifecycleRef = doc(profileRef, 'ownerMetricsLifecycle', 'history');
   let lastRecordedVisit = '';
+  let lifecycleQueue = Promise.resolve();
+  function recordLifecycle(added, planned) {
+    lifecycleQueue = lifecycleQueue.then(async () => {
+      requireCurrentUser();
+      await runTransaction(db, async transaction => {
+        requireCurrentUser();
+        const existing = (await transaction.get(lifecycleRef)).data() ?? {};
+        const fields = {};
+        if (!existing.openedAt) fields.openedAt = serverTimestamp();
+        if (added && !existing.addedAt) fields.addedAt = serverTimestamp();
+        if (planned && existing.addedAt && !existing.plannedAt) fields.plannedAt = serverTimestamp();
+        if (Object.keys(fields).length) transaction.set(lifecycleRef, fields, { merge: true });
+      });
+    }).catch(error => {
+      console.warn('Could not record Dayframe lifecycle:', error?.code || 'unknown');
+    });
+    return lifecycleQueue;
+  }
   async function recordWorkspaceActivity(kind, count = 1) {
     const day = String(Math.floor((Date.now() + 3_600_000) / 86_400_000));
     if (!kind && lastRecordedVisit === day) return;
@@ -253,10 +307,11 @@ async function openWorkspace() {
         const data = entry.data() ?? {
           openedAt: serverTimestamp(), prioritiesSaved: 0, tasksCompleted: 0, focusFinished: 0
         };
-        if (kind) data[kind] += count;
+        if (kind) data[kind] = (data[kind] ?? 0) + count;
         transaction.set(activityRef, data);
       });
       lastRecordedVisit = day;
+      if (kind === 'prioritiesSaved') void recordLifecycle(false, true);
     } catch (error) {
       // Analytics must never block a planner save or the workspace.
       console.warn('Could not record Dayframe activity:', error?.code || 'unknown');
@@ -271,6 +326,10 @@ async function openWorkspace() {
     canDeleteAccount: true,
     reminderPreferenceKey: `dayframe.browserReminders.${user.uid}`,
     recordWorkspaceActivity,
+    recordApprovedPlan() {
+      void recordLifecycle(false, true);
+      void recordWorkspaceActivity('planningActions');
+    },
     saveFocusSession(id, session) {
       const entry = doc(focusRef, id);
       return runTransaction(db, async transaction => {
@@ -301,6 +360,8 @@ async function openWorkspace() {
       const current = requireCurrentUser();
       return addDoc(collection(db, 'betaFeedback'), {
         uid: current.uid, category, message, createdAt: serverTimestamp(),
+        screen: 'Settings',
+        ...(document.documentElement.dataset.appVersion ? { appVersion: document.documentElement.dataset.appVersion } : {}),
         ...(allowReply && current.email ? { replyEmail: current.email } : {})
       });
     },
@@ -315,6 +376,8 @@ async function openWorkspace() {
       const completedTask = await runTransaction(db, async transaction => {
         const snapshots = await Promise.all(changes.map(change => transaction.get(change.ref)));
         let completed = false;
+        let added = false;
+        let planned = false;
         for (const [index, { path, ref, value }] of changes.entries()) {
           const server = snapshots[index].data();
           if (sameDocument(server, value)) continue; // A retry can find an already committed save.
@@ -323,7 +386,11 @@ async function openWorkspace() {
           }
           if (value) transaction.set(ref, value);
           else transaction.delete(ref);
-          if (path.startsWith('tasks/') && server && value) {
+          const kind = path.split('/')[0];
+          added ||= !server && Boolean(value) && (kind === 'tasks' || kind === 'events');
+          planned ||= Boolean(value) && ((kind === 'tasks' && Boolean(value.time) && value.time !== server?.time)
+            || (kind === 'events' && Boolean(server) && value.time !== server.time));
+          if (kind === 'tasks' && server && value) {
             if (value.repeat === 'daily' || value.repeat === 'weekly') {
               completed ||= (value.completedDates ?? []).some(date => !(server.completedDates ?? []).includes(date));
             } else {
@@ -331,13 +398,23 @@ async function openWorkspace() {
             }
           }
         }
-        return completed;
+        return { completed, added, planned };
+      }).catch(error => {
+        const stages = new Set(changes.map(({ path }) => ({
+          tasks: 'task-save', events: 'event-save'
+        })[path.split('/')[0]]).filter(Boolean));
+        for (const stage of stages) void recordWorkspaceError(stage, error);
+        throw error;
       });
       for (const { path, value } of changes) {
         if (value) savedDocuments.set(path, value);
         else savedDocuments.delete(path);
       }
-      if (completedTask) void recordWorkspaceActivity('tasksCompleted');
+      if (completedTask.completed) void recordWorkspaceActivity('tasksCompleted');
+      if (completedTask.added || completedTask.planned || completedTask.completed) {
+        void recordLifecycle(completedTask.added, completedTask.planned || completedTask.completed);
+        void recordWorkspaceActivity('planningActions');
+      }
     },
     async saveFirstPlan(plan) {
       if (auth.currentUser?.uid !== user.uid) throw new Error('Account changed');
@@ -357,6 +434,10 @@ async function openWorkspace() {
         transaction.set(profileRef, { onboardingComplete: true });
       });
       for (const [path, data] of firstDocuments) savedDocuments.set(path, data);
+      if (plan) {
+        void recordLifecycle(true, false);
+        void recordWorkspaceActivity('planningActions');
+      }
     }
   };
 
@@ -364,6 +445,7 @@ async function openWorkspace() {
   if (workspaceLocked || auth.currentUser?.uid !== user.uid) return;
   loader.hidden = true;
   startup.hidden = true;
+  void recordLifecycle(false, false);
   if (onboarding.hidden) {
     workspace.hidden = false;
     if (!document.hidden) void recordWorkspaceActivity();
@@ -376,6 +458,7 @@ async function openWorkspace() {
 try { await openWorkspace(); }
 catch (error) {
   if (!workspaceLocked) {
+    void recordWorkspaceError('workspace-load', error);
     console.warn('Could not open the Dayframe workspace:', error?.code || error?.name || 'unknown');
     onboarding.hidden = true;
     startup.hidden = false;

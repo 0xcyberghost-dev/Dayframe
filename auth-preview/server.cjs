@@ -7,10 +7,12 @@ const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const { createAuthProxy } = require('./preview-auth.cjs');
+const { createFounderService, authorize } = require('./founder-service.cjs');
 const { renderTrends } = require('./charts.cjs');
 
 const projectId = 'demo-dayframe-dev';
 const staticRoot = join(__dirname, 'dist');
+const adminPages = new Set(['/admin', '/admin/analytics', '/admin/feedback', '/admin/users', '/admin/health', '/admin/security', '/admin/super-admin']);
 const assets = new Set([
   '/', '/index.html', '/login.html', '/signup.html', '/planner.html', '/admin',
   '/landing.css', '/landing.js', '/styles.css', '/app.js', '/data-safety.js',
@@ -46,23 +48,33 @@ async function verifiedAccount(request, auth) {
 
 function createPreviewServer(auth, db) {
   const authProxy = createAuthProxy(send);
+  const founder = createFounderService(auth, db, { preview: true });
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://127.0.0.1');
       const path = url.pathname;
       if (await authProxy(request, response, url)) return;
+      if (path === '/api/admin/access' && request.method === 'GET') {
+        await authorize(request, auth, db, true);
+        return send(response, 204, '');
+      }
       if (path === '/api/admin/overview' && request.method === 'GET') {
         const user = await verifiedAccount(request, auth);
         if (!user) return send(response, 401, 'Verified sign-in required');
         if (!user.founder) return send(response, 403, 'Founder access required');
         return send(response, 200, renderTrends(url.searchParams.get('days')), 'text/html; charset=utf-8');
       }
-      if (request.method !== 'GET' || !(assets.has(path) || /^\/generated\/chunk-[A-Z0-9]{8}\.js$/.test(path))) return send(response, 404, 'Not found');
-      const file = path === '/' ? 'index.html' : path === '/admin' ? 'admin.html' : path.slice(1);
+      if (path.startsWith('/api/admin/')) {
+        const result = await founder(request, path.slice('/api/admin/'.length));
+        return send(response, 200, JSON.stringify(result), 'application/json; charset=utf-8');
+      }
+      if (request.method !== 'GET' || !(assets.has(path) || adminPages.has(path.replace(/\/$/, '')) || /^\/generated\/chunk-[A-Z0-9]{8}\.js$/.test(path))) return send(response, 404, 'Not found');
+      const file = path === '/' ? 'index.html' : adminPages.has(path.replace(/\/$/, '')) ? 'admin.html' : path.slice(1);
       const filePath = path === '/admin.css' ? join(__dirname, file) : join(staticRoot, file);
       const body = await readFile(filePath);
       send(response, 200, body, types[extname(file)]);
     } catch (error) {
+      if (error.status) return send(response, error.status, 'Admin request failed');
       if (error.code === 'ENOENT') return send(response, 404, 'Not found');
       send(response, 503, 'The preview service is unavailable.');
     }

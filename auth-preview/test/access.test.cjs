@@ -159,3 +159,49 @@ test('preview signup policy and sign-in throttling hold at the server', async ()
   assert.equal(blocked.status,429);
   assert.ok(Number(blocked.headers.get('retry-after')) > 0);
 });
+
+test('admin account support requires the owner, audits changes, and blocks a suspended session', async () => {
+  const founder = await auth.createUser({ email: email('support-owner'), password, emailVerified: true });
+  const member = await auth.createUser({ email: email('support-member'), password, emailVerified: true });
+  await auth.setCustomUserClaims(founder.uid, { founder: true });
+  const ownerToken = await signIn(founder.email);
+  const memberToken = await signIn(member.email);
+  const post = (endpoint, payload, token) => fetch(url + '/api/admin/' + endpoint, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: JSON.stringify(payload)
+  });
+  const lookup = token => post('users/lookup', { value: member.email }, token);
+  const change = (uid, suspend) => post('users/access', { uid, suspend, reason: 'Emulator verification' }, ownerToken);
+  await db.doc(`users/${member.uid}`).set({ onboardingComplete: true });
+  const profile = () => fetch(`http://127.0.0.1:8084/v1/projects/demo-dayframe-dev/databases/(default)/documents/users/${member.uid}`, {
+    headers: { Authorization: 'Bearer ' + memberToken }
+  });
+
+  assert.equal((await lookup()).status, 401);
+  assert.equal((await lookup(memberToken)).status, 403);
+  assert.deepEqual(await (await post('security/alerts', {}, ownerToken)).json(), []);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    assert.equal((await lookup(memberToken)).status, 403);
+  }
+  const [alert] = await (await post('security/alerts', {}, ownerToken)).json();
+  assert.equal(alert.count, 5);
+  assert.equal(alert.reviewed, false);
+  assert.equal((await post('security/review', { id: alert.id, count: alert.count }, ownerToken)).status, 200);
+  const [reviewed] = await (await post('security/alerts', {}, ownerToken)).json();
+  assert.equal(reviewed.reviewed, true);
+  assert.equal((await profile()).status, 200);
+  const account = await (await lookup(ownerToken)).json();
+  assert.equal(account.uid, member.uid);
+  assert.deepEqual(account.providers, ['password']);
+  assert.equal((await change(founder.uid, true)).status, 403);
+  assert.equal((await change(member.uid, true)).status, 200);
+  assert.equal((await profile()).status, 403);
+  assert.equal((await auth.getUser(member.uid)).disabled, true);
+  assert.equal((await change(member.uid, false)).status, 200);
+  assert.equal((await auth.getUser(member.uid)).disabled, false);
+  assert.equal(typeof await signIn(member.email), 'string');
+  const history = await (await post('audit', {}, ownerToken)).json();
+  assert.deepEqual(history.filter(row => row.target === member.uid).map(row => row.action),
+    ['Restore account', 'Suspend account', 'Account lookup']);
+  assert.ok(history.filter(row => row.target === member.uid).every(row => row.outcome === 'Succeeded'));
+});

@@ -37,6 +37,10 @@
       {
         "source": "/admin",
         "destination": "/admin.html"
+      },
+      {
+        "source": "/admin/{analytics,feedback,users,health,security,super-admin}",
+        "destination": "/admin.html"
       }
     ]
   },

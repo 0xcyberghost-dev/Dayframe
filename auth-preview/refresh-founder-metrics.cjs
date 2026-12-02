@@ -17,6 +17,7 @@ function calendarDay(value) {
 const dayMs = 86_400_000;
 const lagosOffset = 3_600_000;
 const ranges = [1, 3, 7, 14, 30];
+const features = ['prioritiesSaved', 'tasksCompleted', 'focusFinished'];
 const dateKey = day => new Date(day).toISOString().slice(0, 10);
 
 async function refreshFounderMetrics(db, auth, now = new Date()) {
@@ -30,14 +31,19 @@ async function refreshFounderMetrics(db, auth, now = new Date()) {
   }));
   const counts = { generatedAt: now.toISOString(), registeredAccounts: 0, tasksCompleted: 0 };
   const joinedByAccount = new Map();
+  const createdByAccount = new Map();
+  const internalAccounts = new Set([owner.data().uid]);
+  const planningDays = new Map();
   let registeredBefore = 0;
   let nextPage;
   do {
     const page = await auth.listUsers(1000, nextPage);
-    for (const { uid, metadata } of page.users) {
+    for (const { uid, metadata, customClaims } of page.users) {
       counts.registeredAccounts++;
+      if (customClaims?.dayframeInternalTest === true) internalAccounts.add(uid);
       const joined = calendarDay(metadata.creationTime);
       joinedByAccount.set(uid, joined);
+      createdByAccount.set(uid, Date.parse(metadata.creationTime));
       const index = (joined - firstDay) / dayMs;
       if (index < 0) registeredBefore++;
       else if (index >= 0 && index < days.length) days[index].signups++;
@@ -59,37 +65,77 @@ async function refreshFounderMetrics(db, auth, now = new Date()) {
     const first = (await activity.select('openedAt').limit(1).get()).docs[0];
     if (first) activityStartedOn = dateKey(calendarDay(first.data().openedAt.toDate().toISOString()));
   }
-  const periods = Object.fromEntries(ranges.map(length => [length, { visitors: new Set(), active: new Set() }]));
+  let focusStartedOn = previous?.focusStartedOn ?? null;
+  const startsByDay = new Map();
+  const periods = Object.fromEntries(ranges.map(length => [length, { visitors: new Set(), active: new Set(), planning: new Set(), starts: { users: new Set(), actions: 0 }, internal: { users: new Set(), actions: 0 }, features: Object.fromEntries(features.map(key => [key, { users: new Set(), actions: 0 }])) }]));
   for (const day of days) {
     if (!activityStartedOn || day.date < activityStartedOn) continue;
     day.visitors = 0;
     day.actions = 0;
+    for (const key of features) day[key] = 0;
   }
-  for await (const entry of activity.startAt(new Date(firstDay - lagosOffset))
-    .select('openedAt', 'prioritiesSaved', 'tasksCompleted', 'focusFinished').stream()) {
+  for await (const entry of activity.startAt(new Date(today - 83 * dayMs - lagosOffset))
+    .select('openedAt', 'prioritiesSaved', 'tasksCompleted', 'focusFinished', 'focusStarted', 'planningActions').stream()) {
     const account = entry.ref.parent.parent;
     if (account?.parent.path !== 'users') continue;
     const data = entry.data();
-    const index = (calendarDay(data.openedAt.toDate().toISOString()) - firstDay) / dayMs;
+    const activityDay = calendarDay(data.openedAt.toDate().toISOString());
+    const index = (activityDay - firstDay) / dayMs;
+    const planned = data.planningActions > 0 || data.prioritiesSaved > 0 || data.tasksCompleted > 0;
+    if (planned) {
+      const history = planningDays.get(account.id) ?? new Set();
+      history.add(activityDay);
+      planningDays.set(account.id, history);
+    }
+    const starts = data.focusStarted ?? 0;
+    if (starts > 0) {
+      focusStartedOn ??= dateKey(activityDay);
+      startsByDay.set(activityDay, (startsByDay.get(activityDay) ?? 0) + starts);
+    }
     if (!days[index] || days[index].visitors === null) continue;
     const actions = data.prioritiesSaved + data.tasksCompleted + data.focusFinished;
     days[index].visitors++;
     days[index].actions += actions;
+    for (const key of features) days[index][key] += data[key];
     for (const length of ranges) {
       if (days.length - index > length) continue;
       periods[length].visitors.add(account.id);
       if (actions > 0) periods[length].active.add(account.id);
+      if (planned) periods[length].planning.add(account.id);
+      if (internalAccounts.has(account.id) && actions > 0) {
+        periods[length].internal.users.add(account.id);
+        periods[length].internal.actions += actions;
+      }
+      if (starts) {
+        periods[length].starts.actions += starts;
+        periods[length].starts.users.add(account.id);
+      }
+      for (const key of features) {
+        const feature = periods[length].features[key];
+        feature.actions += data[key];
+        if (data[key]) feature.users.add(account.id);
+      }
     }
+  }
+  for (const day of days) {
+    if (focusStartedOn && day.date >= focusStartedOn) day.focusStarted = startsByDay.get(Date.parse(day.date)) ?? 0;
   }
   const periodTotals = Object.fromEntries(ranges.map(length => {
     const first = today - (length - 1) * dayMs;
-    const { visitors, active } = periods[length];
+    const { visitors, active, planning, starts, internal, features: countsByFeature } = periods[length];
     const newVisitors = [...visitors].filter(uid => joinedByAccount.get(uid) >= first).length;
     return [length, {
       uniqueVisitors: visitors.size,
       newVisitors,
       earlierVisitors: [...visitors].filter(uid => joinedByAccount.get(uid) < first).length,
-      activeUsers: active.size
+      activeUsers: active.size,
+      planningUsers: planning.size,
+      internal: { users: internal.users.size, actions: internal.actions },
+      ...(focusStartedOn ? { focusStarted: { users: starts.users.size, actions: starts.actions } } : {}),
+      features: Object.fromEntries(features.map(key => {
+        const feature = countsByFeature[key];
+        return [key, { users: feature.users.size, actions: feature.actions }];
+      }))
     }];
   }));
 
@@ -103,7 +149,69 @@ async function refreshFounderMetrics(db, auth, now = new Date()) {
     } else if (completed === true) counts.tasksCompleted++;
   }
 
-  const summary = { ...counts, activityStartedOn, days, periodTotals };
+  const lifecycle = new Map();
+  let lifecycleStart = Date.parse(previous?.lifecycleStartedAt);
+  const eligible = [...createdByAccount].filter(([, created]) => created >= today - 77 * dayMs - lagosOffset && created <= now);
+  for (let offset = 0; offset < eligible.length; offset += 200) {
+    const refs = eligible.slice(offset, offset + 200).map(([uid]) => db.doc(`users/${uid}/ownerMetricsLifecycle/history`));
+    for (const record of await db.getAll(...refs)) {
+      if (!record.exists) continue;
+      const { openedAt, addedAt, plannedAt } = record.data();
+      const opened = openedAt.toMillis(), added = addedAt?.toMillis(), planned = plannedAt?.toMillis();
+      if (opened > now) continue;
+      if (!Number.isFinite(lifecycleStart) || opened < lifecycleStart) lifecycleStart = opened;
+      lifecycle.set(record.ref.parent.parent.id, { opened, added, planned });
+    }
+  }
+  const weekStart = day => day - ((new Date(day).getUTCDay() + 6) % 7) * dayMs;
+  const weeks = new Map();
+  if (Number.isFinite(lifecycleStart)) {
+    for (const [uid, created] of eligible) {
+      if (created < lifecycleStart) continue;
+      const calendar = joinedByAccount.get(uid);
+      const row = days[(calendar - firstDay) / dayMs];
+      if (row) {
+        row.activation ??= { eligible: 0, pending: 0, opened: 0, planned: 0 };
+        if (now - created < dayMs) row.activation.pending++;
+        else {
+          row.activation.eligible++;
+          const { opened, added, planned } = lifecycle.get(uid) ?? {};
+          if (opened >= created && opened <= created + dayMs) {
+            row.activation.opened++;
+            if (added >= opened && planned > added && planned <= created + dayMs) row.activation.planned++;
+          }
+        }
+      }
+      const first = weekStart(calendar);
+      const next = first + 7 * dayMs;
+      if (first - lagosOffset < lifecycleStart || next + 7 * dayMs - lagosOffset > now) continue;
+      const cohort = weeks.get(first) ?? { week: dateKey(first), accounts: 0, returned: 0 };
+      cohort.accounts++;
+      if ([...(planningDays.get(uid) ?? [])].some(day => day >= next && day < next + 7 * dayMs)) cohort.returned++;
+      weeks.set(first, cohort);
+    }
+  }
+  const healthGroups = new Map();
+  const healthQuery = db.collectionGroup('ownerHealthMinutes').orderBy('occurredAt')
+    .startAt(new Date(firstDay - lagosOffset)).endAt(now);
+  for await (const record of healthQuery.stream()) {
+    const account = record.ref.parent.parent;
+    if (account?.parent.path !== 'users') continue;
+    const { stage, code, version, device, occurredAt } = record.data();
+    const key = JSON.stringify([stage, code, version, device]);
+    const recordedAt = occurredAt.toDate().toISOString();
+    const group = healthGroups.get(key) ?? { stage, code, version, device, first: recordedAt, count: 0, users: new Set() };
+    group.last = recordedAt;
+    group.count++;
+    group.users.add(account.id);
+    healthGroups.set(key, group);
+  }
+  // Keep the published aggregates within a bounded snapshot; raw reports are never returned to the dashboard.
+  const healthIssues = [...healthGroups.values()].sort((a, b) => b.last.localeCompare(a.last)).slice(0, 40)
+    .map(group => ({ ...group, users: group.users.size }));
+  const summary = { ...counts, healthIssues, healthIssuesTruncated: healthGroups.size > healthIssues.length, activityStartedOn, days, periodTotals, ...(focusStartedOn ? { focusStartedOn } : {}),
+    ...(Number.isFinite(lifecycleStart) ? { lifecycleStartedAt: new Date(lifecycleStart).toISOString(),
+      retention: [...weeks.values()].sort((a, b) => b.week.localeCompare(a.week)) } : {}) };
   await overview.set(summary);
   return summary;
 }

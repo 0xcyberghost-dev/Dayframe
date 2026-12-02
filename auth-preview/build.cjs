@@ -40,7 +40,10 @@ function bundle(outdir, firebaseConfig) {
     format: 'esm',
     splitting: true,
     external: ['/app.js'],
-    define: { __DAYFRAME_HOSTED_CONFIG__: JSON.stringify(firebaseConfig) },
+    define: {
+      __DAYFRAME_HOSTED_CONFIG__: JSON.stringify(firebaseConfig),
+      __DAYFRAME_ADMIN_SERVICE__: JSON.stringify(Boolean(firebaseConfig && process.env.DAYFRAME_ADMIN_API_ENABLED === '1'))
+    },
     outdir
   });
 }

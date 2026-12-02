@@ -3,44 +3,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Founder overview · Dayframe</title>
-  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-  <link rel="stylesheet" href="/admin.css?v=2.4.7">
+  <title>Dayframe Admin</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/admin.css?v=2.5.0">
 </head>
 <body>
-  <header class="site-header"><div class="header-inner"><a class="brand" href="/">Dayframe</a></div></header>
-  <main>
-    <header class="overview-header">
-      <div><h1>Founder overview</h1><p id="founder-description" hidden>Fictional data for this local review.</p></div>
-      <button id="founder-sign-out" class="quiet" type="button" hidden>Sign out</button>
-    </header>
-    <p id="founder-status" role="status">Checking founder access…</p>
-    <p>
-      <button id="founder-google-sign-in" class="quiet" type="button" hidden>Continue with Google</button>
-      <a id="founder-preview-sign-in" href="/login.html?next=admin" hidden>Sign in to Dayframe</a>
-    </p>
-    <div id="founder-overview"></div>
-    <section id="founder-feedback" class="feedback-panel" aria-labelledby="founder-feedback-title" hidden>
-      <header class="feedback-heading">
-        <h2 id="founder-feedback-title">Needs attention</h2>
-        <button id="open-founder-inbox" class="quiet" type="button" hidden>Open inbox</button>
-      </header>
-      <p id="founder-feedback-status" role="status"></p>
-      <div id="founder-feedback-items"></div>
-    </section>
-    <section id="founder-deletion-requests" class="feedback-panel" aria-labelledby="founder-deletion-title" hidden>
-      <header class="feedback-heading"><h2 id="founder-deletion-title">Deletion requests</h2></header>
-      <p id="founder-deletion-status" role="status"></p>
-      <div id="founder-deletion-items"></div>
-    </section>
-    <dialog id="founder-inbox" aria-labelledby="founder-inbox-title">
-      <header class="feedback-heading">
-        <h2 id="founder-inbox-title">Beta feedback</h2>
-        <form method="dialog"><button class="quiet" autofocus>Close</button></form>
-      </header>
-      <div id="founder-inbox-items"></div>
-    </dialog>
+  <header class="admin-header">
+    <a class="admin-brand" href="/" aria-label="Dayframe home">
+      <span class="admin-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>dayframe<span class="brand-period">.</span></span>
+    </a>
+    <span class="admin-name">Admin</span>
+    <button id="founder-sign-out" class="quiet" type="button" hidden>Sign out</button>
+  </header>
+  <main id="access" class="access-view">
+    <div id="access-boot" class="admin-mark boot-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <span id="access-lock" class="access-lock" aria-hidden="true" hidden></span>
+    <h1 id="access-title" hidden></h1>
+    <p id="access-status" role="status">Checking access…</p>
+    <div class="access-actions">
+      <button id="founder-google-sign-in" class="admin-primary" type="button" hidden>Continue with Google</button>
+      <a id="founder-preview-sign-in" class="admin-primary" href="/login.html?next=admin" hidden>Sign in to preview</a>
+      <a id="access-home" class="quiet" href="/" hidden>Back to Dayframe</a>
+      <button id="access-retry" class="admin-primary" type="button" hidden>Try again</button>
+    </div>
   </main>
+  <div id="admin-workspace" class="admin-workspace" hidden>
+    <div class="admin-sidebar">
+      <p class="admin-role">Super Admin</p>
+      <nav id="admin-navigation" aria-label="Dayframe Admin"></nav>
+    </div>
+    <main class="admin-content">
+      <h1 id="page-title"></h1>
+      <p id="page-status" role="status"></p>
+      <div id="page-content"></div>
+    </main>
+  </div>
   <script type="module" src="/generated/founder.js"></script>
 </body>
 </html>

@@ -15,7 +15,7 @@ const staticRoot = join(__dirname, 'dist');
 const adminPages = new Set(['/admin', '/admin/analytics', '/admin/feedback', '/admin/users', '/admin/health', '/admin/security', '/admin/super-admin']);
 const assets = new Set([
   '/', '/index.html', '/login.html', '/signup.html', '/planner.html', '/admin',
-  '/landing.css', '/landing.js', '/styles.css', '/app.js', '/data-safety.js',
+  '/landing.css', '/landing.js', '/styles.css', '/workspace-boot.css', '/app.js', '/data-safety.js',
   '/compass-planner.js', '/dm-sans-latin-700-normal.woff2', '/dm-sans-OFL.txt', '/favicon.png',
   '/generated/account.js', '/generated/workspace.js', '/generated/founder.js', '/admin.css'
 ]);

@@ -462,8 +462,8 @@ catch (error) {
     console.warn('Could not open the Dayframe workspace:', error?.code || error?.name || 'unknown');
     onboarding.hidden = true;
     startup.hidden = false;
-    loader.hidden = true;
+    startup.setAttribute('data-load-failed', '');
     retry.hidden = false;
-    status.textContent = 'Could not load your account workspace. Reload this page and try again.';
+    status.textContent = 'Could not open your workspace. Try again.';
   }
 }

@@ -39,7 +39,7 @@ function bundle(outdir, firebaseConfig) {
     bundle: true,
     format: 'esm',
     splitting: true,
-    external: ['/app.js'],
+    external: ['/app.js', '/generated/workspace.js'],
     define: {
       __DAYFRAME_HOSTED_CONFIG__: JSON.stringify(firebaseConfig),
       __DAYFRAME_ADMIN_SERVICE__: JSON.stringify(Boolean(firebaseConfig && process.env.DAYFRAME_ADMIN_API_ENABLED === '1'))
@@ -52,7 +52,7 @@ function buildForHosting() {
   const config = firebaseWebConfig();
   const files = [
     'index.html', 'login.html', 'signup.html', 'planner.html', 'landing.css', 'landing.js',
-    'styles.css', 'app.js', 'data-safety.js', 'compass-planner.js',
+    'styles.css', 'workspace-boot.css', 'app.js', 'data-safety.js', 'compass-planner.js',
     'dm-sans-latin-700-normal.woff2', 'dm-sans-OFL.txt', 'favicon.png'
   ];
   const staging = mkdtempSync(join(__dirname, '.firebase-hosting-'));

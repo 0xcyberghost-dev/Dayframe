@@ -20,7 +20,7 @@
         ]
       },
       {
-        "source": "/planner.html",
+        "source": "/{planner,login}.html",
         "headers": [
           {
             "key": "Content-Security-Policy",

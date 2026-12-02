@@ -1,6 +1,7 @@
 import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
 import { auth as plannerAuth, createFounderClient, hosted, recordPlannerSession, setPlannerPersistence, signOutPlanner, startAuth } from './firebase-client.js';
 import passwordPolicy from './password-policy.cjs';
+import { createWorkspaceHandoff } from './workspace-handoff.js';
 
 const entry = document.querySelector('[data-account-mode]');
 const form = document.querySelector('#account-form');
@@ -37,14 +38,18 @@ const creating = entry.dataset.accountMode === 'signup';
 const params = new URLSearchParams(location.search);
 const founderPreview = !hosted && params.get('next') === 'admin';
 const auth = founderPreview ? createFounderClient().auth : plannerAuth;
+const boot = document.querySelector('#workspace-startup');
+const handoff = !founderPreview && boot ? createWorkspaceHandoff(boot, entry) : null;
 const rememberDevice = form.elements.rememberDevice;
 rememberDevice.closest('label').hidden = founderPreview;
 
 function showUser(user, message = '') {
   if (user?.emailVerified) {
+    if (handoff) return handoff.open();
     location.replace(founderPreview ? '/admin' : '/planner.html');
     return;
   }
+  handoff?.restoreForm();
   const nextHeading = user ? 'Verify your email' : originalHeading;
   const changed = heading.textContent !== nextHeading;
   heading.textContent = nextHeading;
@@ -87,8 +92,16 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
     return;
   }
   const authenticate = creating ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
-  const remember = !founderPreview && await setPlannerPersistence(rememberDevice.checked);
-  const { user } = await authenticate(auth, email, password);
+  handoff?.signingIn();
+  let remember, user;
+  try {
+    remember = !founderPreview && await setPlannerPersistence(rememberDevice.checked);
+    ({ user } = await authenticate(auth, email, password));
+  } catch (error) {
+    handoff?.restoreForm();
+    if (handoff) passwordField.focus();
+    throw error;
+  }
   if (!founderPreview) recordPlannerSession(user, remember);
   passwordField.value = '';
   if (creating) {
@@ -110,7 +123,7 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
     const sent = hosted ? 'Verification link sent to your email.' : 'Verification link generated in the terminal.';
     status.textContent = nameSaved ? sent : sent + ' Your display name could not be saved.';
   } else {
-    showUser(user);
+    await showUser(user);
   }
 }, creating ? 'Could not create your account. Check your details and try again.' :
   'Could not sign in. Check your email and password and try again.'));
@@ -187,7 +200,7 @@ verify.addEventListener('click', busy(verify, async () => {
   if (!user) return showUser(null);
   await reload(user);
   if (user.emailVerified) await user.getIdToken(true);
-  showUser(user, 'Your email is still awaiting verification. Open the link and try again.');
+  await showUser(user, 'Your email is still awaiting verification. Open the link and try again.');
 }, 'Could not check email verification. Try again.'));
 
 const resend = document.querySelector('#resend-verification');
@@ -210,7 +223,7 @@ try {
   const passwordUser = token?.signInProvider === 'password' ? user : null;
   const expired = !user && !creating && !founderPreview && params.get('session') === 'idle';
   const restricted = !user && !creating && !founderPreview && params.get('session') === 'restricted';
-  showUser(passwordUser, restricted ? 'Workspace access is disabled for this account.'
+  await showUser(passwordUser, restricted ? 'Workspace access is disabled for this account.'
     : expired ? 'You were signed out after 30 minutes of inactivity.' : '');
 } catch {
   status.textContent = 'Could not connect to Dayframe. Reload the page and try again.';

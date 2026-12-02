@@ -6,8 +6,16 @@
   <title>Dayframe · Sign in to Dayframe</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
   <link rel="stylesheet" href="./landing.css?v=2.4.6">
+  <link rel="stylesheet" href="./workspace-boot.css">
 </head>
 <body>
+  <div id="workspace-startup" class="workspace-startup workspace-opening" hidden>
+    <div id="workspace-loader-mark" class="workspace-loader-mark" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <p id="workspace-status" role="status"></p>
+    <a id="workspace-retry" class="outline-button" href="/planner.html" hidden>Try again</a>
+  </div>
   <header class="site-header frame">
     <a class="brand" href="./" aria-label="Dayframe home">
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>

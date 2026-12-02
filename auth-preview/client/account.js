@@ -7,6 +7,9 @@ const entry = document.querySelector('[data-account-mode]');
 const form = document.querySelector('#account-form');
 const status = document.querySelector('#account-status');
 const verifyActions = document.querySelector('#verify-actions');
+const verifyHelp = verifyActions.querySelector('.verify-help');
+const verify = document.querySelector('#check-verification');
+const verificationLinkStatus = document.querySelector('#verification-link-status');
 const heading = document.querySelector('#account-title');
 const originalHeading = heading.textContent;
 const accountSwitch = document.querySelector('#account-switch');
@@ -53,16 +56,22 @@ function showUser(user, message = '') {
   const nextHeading = user ? 'Verify your email' : originalHeading;
   const changed = heading.textContent !== nextHeading;
   heading.textContent = nextHeading;
+  document.body.classList.toggle('email-verification', Boolean(user));
   form.hidden = Boolean(user);
   verifyActions.hidden = !user;
   accountSwitch.hidden = Boolean(user);
-  document.querySelector('#verification-address').textContent = user?.email ?? '';
+  if (user) {
+    verify.after(status);
+    if (!hosted) verifyHelp.textContent = 'Open the verification link in the preview terminal, then come back here to continue.';
+  } else {
+    accountSwitch.before(status);
+    verificationLinkStatus.textContent = '';
+  }
   status.textContent = message;
-  if (hosted) verifyActions.querySelector('.verify-help').textContent = 'Open the verification link in your inbox, then come back here.';
   if (changed) heading.focus();
 }
 
-function busy(button, action, failure) {
+function busy(button, action, failure, feedback = status) {
   return async event => {
     event.preventDefault();
     if (button.disabled || waitingForAccount) return;
@@ -70,7 +79,7 @@ function busy(button, action, failure) {
     button.disabled = true;
     try { await action(); }
     catch (error) {
-      status.textContent = error.code === 'auth/too-many-requests'
+      feedback.textContent = error.code === 'auth/too-many-requests'
         ? 'Too many attempts. Wait a minute and try again.'
         : failure;
     }
@@ -117,11 +126,11 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
       await sendEmailVerification(user);
     } catch (error) {
       if (error.code === 'auth/too-many-requests') throw error;
-      status.textContent = 'Could not send the verification email. Choose Resend verification to try again.';
+      verificationLinkStatus.textContent = 'Could not send the verification email. Choose Resend link to try again.';
       return;
     }
-    const sent = hosted ? 'Verification link sent to your email.' : 'Verification link generated in the terminal.';
-    status.textContent = nameSaved ? sent : sent + ' Your display name could not be saved.';
+    if (!hosted) verificationLinkStatus.textContent = 'Verification link generated in the terminal.';
+    if (!nameSaved) status.textContent = 'Your display name could not be saved.';
   } else {
     await showUser(user);
   }
@@ -194,7 +203,6 @@ resetForm.addEventListener('submit', async event => {
   }
 });
 
-const verify = document.querySelector('#check-verification');
 verify.addEventListener('click', busy(verify, async () => {
   const user = auth.currentUser;
   if (!user) return showUser(null);
@@ -206,8 +214,8 @@ verify.addEventListener('click', busy(verify, async () => {
 const resend = document.querySelector('#resend-verification');
 resend.addEventListener('click', busy(resend, async () => {
   await sendEmailVerification(auth.currentUser);
-  status.textContent = hosted ? 'A new verification link was sent to your email.' : 'A new verification link is in the terminal.';
-}, 'Could not send the verification link. Wait a moment and try again.'));
+  verificationLinkStatus.textContent = hosted ? 'A new verification link was sent.' : 'A new verification link is in the terminal.';
+}, 'Could not send the verification link. Wait a moment and try again.', verificationLinkStatus));
 
 const leave = document.querySelector('#account-sign-out');
 leave.addEventListener('click', busy(leave, async () => {

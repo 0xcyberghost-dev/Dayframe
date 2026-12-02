@@ -210,7 +210,7 @@ a { color: inherit; }
 .account-panel { width: min(100%, 420px); margin-top: 26px; }
 .account-entry form { display: grid; gap: 16px; }
 .account-field { display: grid; gap: 6px; }
-.account-label-row, .verify-secondary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.account-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .account-entry form input {
   width: 100%; min-height: 46px; border: 1px solid #b9abd2; border-radius: 8px;
   padding: 8px 12px; font: inherit; background: white; color: inherit;
@@ -245,11 +245,25 @@ a { color: inherit; }
 .account-entry .account-switch { margin-top: 17px; }
 .account-field .account-error { color: #a11b37; }
 .account-field input[aria-invalid=true] { border-color: #a11b37; }
-.account-entry .verify-address { margin-block: 0 10px; }
-.verify-address strong { display: block; overflow-wrap: anywhere; color: var(--ink); }
-.account-entry .verify-help { margin-block: 0 18px; }
-.verify-secondary { margin-top: 14px; }
-#account-status:empty { display: none; }
+/* Apply the compact layout only during email verification. */
+.email-verification .account-entry { width: min(100% - 40px, 420px); padding-block: 58px 40px; }
+.email-verification .account-entry h1 {
+  font-size: clamp(2.2rem, 6.8vw, 3.05rem);
+  line-height: 1.03;
+  letter-spacing: -.055em;
+}
+.email-verification .account-panel { margin-top: 18px; }
+.email-verification .verify-help { margin: 0 0 20px; max-width: 36ch; }
+.email-verification .verify-resend { margin: 18px 0 0; font-size: .9rem; }
+.verify-resend .account-link { min-height: 32px; text-decoration: underline; }
+.email-verification .verify-status, .email-verification #account-status { margin: 8px 0 0; font-size: .9rem; }
+.verify-sign-out { margin-top: 20px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.verify-sign-out .account-link { min-height: 44px; color: var(--muted); font-weight: 550; }
+#account-status:empty, #verification-link-status:empty { display: none; }
+@media (min-width: 521px) {
+  body.email-verification { display: grid; min-height: 100vh; grid-template-rows: auto 1fr; }
+  .email-verification .account-entry { align-self: center; padding-block: 24px; }
+}
 
 .password-reset-dialog {
   width: min(420px, calc(100% - 32px));

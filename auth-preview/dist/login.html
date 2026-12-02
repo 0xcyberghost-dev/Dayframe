@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dayframe · Sign in to Dayframe</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-  <link rel="stylesheet" href="./landing.css?v=2.4.6">
+  <link rel="stylesheet" href="./landing.css?v=2.4.7">
   <link rel="stylesheet" href="./workspace-boot.css">
 </head>
 <body>
@@ -41,11 +41,11 @@
         <button class="button primary account-submit" type="submit">Sign in</button>
       </form>
       <div id="verify-actions" hidden>
-        <p class="verify-address">Verification address <strong id="verification-address"></strong></p>
-        <p class="verify-help">This local preview prints the verification link in the terminal running Dayframe. Open that link, then continue here.</p>
+        <p class="verify-help">Open the verification link we sent to your inbox, then come back here to continue.</p>
         <button class="button primary account-submit" id="check-verification" type="button">I verified my email</button>
-        <div class="verify-secondary">
-          <button class="account-link" id="resend-verification" type="button">Resend verification</button>
+        <p class="verify-resend">Can’t find the email? Check your spam folder or <button class="account-link" id="resend-verification" type="button">Resend link</button>.</p>
+        <p class="verify-status" id="verification-link-status" role="status"></p>
+        <div class="verify-sign-out">
           <button class="account-link" id="account-sign-out" type="button">Sign out</button>
         </div>
       </div>

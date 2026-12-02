@@ -18,6 +18,29 @@ const passwordField = form.elements.password;
 const confirmField = form.elements.confirmPassword;
 const confirmError = document.querySelector('#confirm-error');
 
+const passwordRules = [...document.querySelectorAll('[data-password-rule]')];
+const passwordCompletion = document.querySelector('#password-completion');
+
+function updatePasswordChecklist() {
+  const value = passwordField.value;
+  const checks = passwordPolicy.newPasswordChecks(value);
+  for (const rule of passwordRules) {
+    const met = checks[rule.dataset.passwordRule];
+    rule.toggleAttribute('data-met', met);
+    rule.querySelector('.password-rule-state').textContent = value ? (met ? ', met' : ', not met') : '';
+  }
+  const summary = passwordRules.every(rule => checks[rule.dataset.passwordRule])
+    ? 'Password meets all requirements.' : '';
+  if (passwordCompletion.textContent !== summary) passwordCompletion.textContent = summary;
+}
+
+if (passwordCompletion) {
+  passwordField.addEventListener('input', updatePasswordChecklist);
+  passwordField.addEventListener('change', updatePasswordChecklist);
+  window.addEventListener('pageshow', updatePasswordChecklist);
+  updatePasswordChecklist();
+}
+
 function showMismatch() {
   if (!confirmField) return false;
   const mismatch = confirmField.value !== '' && confirmField.value !== passwordField.value;
@@ -115,6 +138,7 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
   passwordField.value = '';
   if (creating) {
     confirmField.value = '';
+    if (passwordCompletion) updatePasswordChecklist();
     const displayName = form.elements.displayName.value.trim();
     let nameSaved = true;
     if (displayName) {
@@ -222,6 +246,7 @@ leave.addEventListener('click', busy(leave, async () => {
   if (founderPreview) await signOut(auth);
   else await signOutPlanner();
   form.reset();
+  if (passwordCompletion) updatePasswordChecklist();
   showUser(null);
 }, 'Could not sign out. Try again.'));
 

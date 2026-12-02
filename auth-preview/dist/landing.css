@@ -241,6 +241,32 @@ a { color: inherit; }
 .password-field { position: relative; }
 .password-field input { padding-right: 70px; }
 .password-toggle { position: absolute; inset-block: 4px; right: 4px; min-width: 59px; }
+.password-checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 6px 14px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: .82rem;
+  line-height: 1.4;
+}
+.password-checklist li { display: flex; align-items: baseline; gap: 8px; }
+.password-rule-icon { width: 14px; flex: 0 0 14px; text-align: center; font-weight: 700; }
+.password-rule-icon::before { content: '○'; }
+.password-checklist [data-met] { color: #216b59; }
+.password-checklist [data-met] .password-rule-icon::before { content: '✓'; }
+.password-rule-state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.account-entry .password-completion { margin: 0; color: #216b59; font-size: .82rem; }
+.account-entry .password-completion:empty { height: 0; }
 .account-submit { width: 100%; min-height: 48px; margin-top: 4px; }
 .account-entry .account-switch { margin-top: 17px; }
 .account-field .account-error { color: #a11b37; }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dayframe · Create your Dayframe account</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-  <link rel="stylesheet" href="./landing.css?v=2.4.7">
+  <link rel="stylesheet" href="./landing.css?v=2.4.8">
 </head>
 <body>
   <header class="site-header frame">
@@ -32,7 +32,13 @@
             <input id="password" name="password" type="password" autocomplete="new-password" required maxlength="128" aria-describedby="password-hint" minlength="12">
             <button class="account-link password-toggle" type="button" data-show-password="password" aria-label="Show password">Show</button>
           </div>
-        <small id="password-hint">Use at least 12 characters, one capital letter, one number, and one symbol.</small>
+          <ul class="password-checklist" id="password-hint" role="list">
+            <li data-password-rule="length"><span class="password-rule-icon" aria-hidden="true"></span><span>At least 12 characters<span class="password-rule-state"></span></span></li>
+            <li data-password-rule="uppercase"><span class="password-rule-icon" aria-hidden="true"></span><span>One uppercase letter<span class="password-rule-state"></span></span></li>
+            <li data-password-rule="number"><span class="password-rule-icon" aria-hidden="true"></span><span>One number<span class="password-rule-state"></span></span></li>
+            <li data-password-rule="symbol"><span class="password-rule-icon" aria-hidden="true"></span><span>One symbol<span class="password-rule-state"></span></span></li>
+          </ul>
+          <p class="password-completion" id="password-completion" role="status"></p>
         </div>
       <div class="account-field">
         <label for="confirm-password">Confirm password</label>

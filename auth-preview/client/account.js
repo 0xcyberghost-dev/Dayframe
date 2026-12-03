@@ -66,13 +66,14 @@ const params = new URLSearchParams(location.search);
 const founderPreview = !hosted && params.get('next') === 'admin';
 const auth = founderPreview ? createFounderClient().auth : plannerAuth;
 const boot = document.querySelector('#workspace-startup');
-const handoff = !founderPreview && boot ? createWorkspaceHandoff(boot, entry) : null;
+const handoff = boot ? createWorkspaceHandoff(boot, entry) : null;
+if (founderPreview) handoff?.restoreForm();
 const rememberDevice = form.elements.rememberDevice;
 rememberDevice.closest('label').hidden = founderPreview;
 
 function showUser(user, message = '') {
   if (user?.emailVerified) {
-    if (handoff) return handoff.open();
+    if (handoff && !founderPreview) return handoff.open();
     location.replace(founderPreview ? '/admin' : '/planner.html');
     return;
   }
@@ -125,14 +126,14 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
     return;
   }
   const authenticate = creating ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
-  handoff?.signingIn();
+  if (!founderPreview) handoff?.signingIn();
   let remember, user;
   try {
     remember = !founderPreview && await setPlannerPersistence(rememberDevice.checked);
     ({ user } = await authenticate(auth, email, password));
   } catch (error) {
     handoff?.restoreForm();
-    if (handoff) passwordField.focus();
+    if (handoff && !founderPreview) passwordField.focus();
     throw error;
   }
   if (!founderPreview) recordPlannerSession(user, remember);
@@ -260,5 +261,6 @@ try {
   await showUser(passwordUser, restricted ? 'Workspace access is disabled for this account.'
     : expired ? 'You were signed out after 30 minutes of inactivity.' : '');
 } catch {
+  handoff?.restoreForm();
   status.textContent = 'Could not connect to Dayframe. Reload the page and try again.';
 }

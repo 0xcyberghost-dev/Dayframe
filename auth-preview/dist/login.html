@@ -6,25 +6,25 @@
   <title>Dayframe · Sign in to Dayframe</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
   <link rel="stylesheet" href="./landing.css?v=2.4.7">
-  <link rel="stylesheet" href="./workspace-boot.css">
+  <link rel="stylesheet" href="./workspace-boot.css?v=2">
   <link rel="manifest" href="/dayframe.webmanifest">
   <link rel="apple-touch-icon" href="/dayframe-180.png">
 </head>
 <body>
-  <div id="workspace-startup" class="workspace-startup workspace-opening" hidden>
+  <div id="workspace-startup" class="workspace-startup workspace-opening">
     <div id="workspace-loader-mark" class="workspace-loader-mark" aria-hidden="true">
       <span></span><span></span><span></span><span></span>
     </div>
-    <p id="workspace-status" role="status"></p>
+    <p id="workspace-status" role="status">Checking sign-in…</p>
     <a id="workspace-retry" class="outline-button" href="/planner.html" hidden>Try again</a>
   </div>
-  <header class="site-header frame">
+  <header class="site-header frame" hidden>
     <a class="brand" href="./" aria-label="Dayframe home">
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span>dayframe<span class="wordmark-dot">.</span></span>
     </a>
   </header>
-  <main class="frame entry account-entry" data-account-mode="login">
+  <main class="frame entry account-entry" data-account-mode="login" hidden>
     <h1 id="account-title" tabindex="-1">Sign in to Dayframe</h1>
     <div class="account-panel">
       <form id="account-form" hidden>
@@ -51,7 +51,7 @@
           <button class="account-link" id="account-sign-out" type="button">Sign out</button>
         </div>
       </div>
-      <p id="account-status" role="status">Connecting to Dayframe…</p>
+      <p id="account-status" role="status"></p>
       <p class="account-switch" id="account-switch" hidden>New to Dayframe? <a class="account-link" href="/signup.html">Create an account</a></p>
     </div>
     <dialog id="password-reset-dialog" class="password-reset-dialog" aria-labelledby="password-reset-title">

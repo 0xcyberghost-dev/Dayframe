@@ -44,7 +44,7 @@
 }
 
 .workspace-startup[data-load-failed] .workspace-loader-mark span { animation-play-state: paused; }
-.workspace-startup #workspace-retry {
+.workspace-startup #workspace-retry:not([hidden]) {
   display: inline-flex;
   align-items: center;
   padding: 8px 14px;

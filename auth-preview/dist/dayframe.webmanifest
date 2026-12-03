@@ -1,0 +1,14 @@
+{
+  "id": "/planner.html",
+  "name": "Dayframe",
+  "short_name": "Dayframe",
+  "start_url": "/planner.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f4fc",
+  "theme_color": "#f6f7f8",
+  "icons": [
+    { "src": "/dayframe-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/dayframe-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

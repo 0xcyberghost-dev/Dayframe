@@ -1,6 +1,7 @@
 import { createUserWithEmailAndPassword, reload, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
 import { auth as plannerAuth, createFounderClient, hosted, recordPlannerSession, setPlannerPersistence, signOutPlanner, startAuth } from './firebase-client.js';
 import passwordPolicy from './password-policy.cjs';
+import './install-dayframe.js';
 import { createWorkspaceHandoff } from './workspace-handoff.js';
 
 const entry = document.querySelector('[data-account-mode]');

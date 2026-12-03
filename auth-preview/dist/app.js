@@ -420,6 +420,7 @@
     lastPlanUndo={date,previous:original};
     compassDraft=null;
     render();toast(current?'Day plan updated. You can undo this change.':'Day plan saved. You can undo this change.');
+    if (!current) account?.install?.afterPlanSaved(3100);
   }
   function undoCompassPlan() {
     if (!lastPlanUndo || lastPlanUndo.date!==state.selectedDate)return;
@@ -1087,6 +1088,7 @@
   function render() {
     const titles = { today: 'My day', calendar: 'Calendar', upcoming: 'Upcoming', all: 'Tasks & events', timetable: 'Weekly schedule', focus: 'Focus studio', resources: 'Explore & learn', workspace:'Your workspace', settings: 'Settings', area:categories[state.activeArea]?.name || 'My area' };
     const showingSettings = state.view === 'settings';
+    account?.install?.setMyDay(state.view === 'today');
     $('#settings-page').hidden = !showingSettings;
     $('#view-content').hidden = showingSettings;
     if (showingSettings) $('#settings-btn').setAttribute('aria-current', 'page');
@@ -1297,6 +1299,8 @@
     const taskControl = [...document.querySelectorAll('[data-agenda-priority]')]
       .find(button => button.dataset.agendaPriority === task.id);
     (taskControl || $('#view-content')).focus();
+    toast('Your first plan is saved.');
+    account?.install?.afterPlanSaved(3100);
   }
 
   async function leaveOnboarding() {

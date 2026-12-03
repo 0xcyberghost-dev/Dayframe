@@ -814,3 +814,13 @@ summary.availability-summary:focus-visible {
   }
   .mobile-menu svg { width: 16px; height: 16px; }
 }
+
+.install-suggestion { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:18px clamp(16px, 4vw, 42px) 0; padding:14px 16px; border:1px solid #ddd3f3; border-radius:14px; background:#f3f0ff }
+.install-suggestion[hidden], .install-guide [hidden] { display:none }
+.install-suggestion h2 { margin:0; font-size:1rem }
+.install-suggestion p { margin:4px 0 0; color:var(--muted-2) }
+.install-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.install-actions button { min-height:44px }
+.install-guide::backdrop { background:#1b193c66 }
+.install-guide ol { padding-left:22px }
+.install-guide li + li { margin-top:8px }

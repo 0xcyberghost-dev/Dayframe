@@ -1,3 +1,4 @@
+import { setupDayframeInstall } from './install-dayframe.js';
 import { onAuthStateChanged, sendPasswordResetEmail } from 'firebase/auth';
 import { addDoc, doc, collection, getDocFromServer, getDocsFromServer, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, where } from 'firebase/firestore';
 import { auth, db, isRememberedPlannerSession, signOutPlanner, startAuth } from './firebase-client.js';
@@ -12,6 +13,7 @@ const onboarding = document.querySelector('#onboarding-screen');
 const startupSignOut = document.querySelector('#workspace-sign-out');
 const idleTimeout = 30 * 60 * 1000;
 let workspaceLocked = false;
+let install;
 
 const healthCodes = new Set(['permission-denied', 'unavailable', 'deadline-exceeded', 'failed-precondition', 'aborted', 'dayframe/conflict']);
 async function recordWorkspaceError(stage, error) {
@@ -71,6 +73,7 @@ function protectWorkspaceSession(user) {
       return;
     }
     workspaceLocked = true;
+    install?.closeGuide();
     workspace.style.display = onboarding.style.display = 'none';
     workspace.hidden = onboarding.hidden = true;
     workspace.inert = onboarding.inert = true;
@@ -229,6 +232,7 @@ async function openWorkspace() {
   onSnapshot(accessRef, { includeMetadataChanges: true }, snapshot => {
     if (snapshot.metadata.fromCache || snapshot.data()?.adminSuspended !== true) return;
     workspaceLocked = true;
+    install?.closeGuide();
     workspace.hidden = onboarding.hidden = true;
     workspace.inert = onboarding.inert = true;
     startup.hidden = false;
@@ -317,7 +321,9 @@ async function openWorkspace() {
       console.warn('Could not record Dayframe activity:', error?.code || 'unknown');
     }
   }
+  install = setupDayframeInstall();
   window.dayframeAccount = {
+    install,
     storage: prepareLocalWorkspace(user, profile.data(), preferences?.data(), areas, tasks, events, days, focusSessions ?? []),
     focusHistoryUnavailable: focusSessions === null,
     preferencesUnavailable: preferences === null,

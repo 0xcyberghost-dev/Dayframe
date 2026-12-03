@@ -7,8 +7,10 @@
   <meta name="description" content="Dayframe is a calm daily command center for priorities, focused work, learning habits, and research." />
   <title>Dayframe — My Day</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-  <link rel="stylesheet" href="./styles.css?v=2.4.22" />
+  <link rel="stylesheet" href="./styles.css?v=2.4.23" />
   <link rel="stylesheet" href="./workspace-boot.css">
+  <link rel="manifest" href="/dayframe.webmanifest">
+  <link rel="apple-touch-icon" href="/dayframe-180.png">
 </head>
 <body>
   <div id="workspace-startup" class="workspace-startup workspace-opening">
@@ -84,6 +86,16 @@
         <div class="topbar-left"><button id="mobile-menu" class="icon-button mobile-menu" type="button" aria-controls="sidebar" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button><span class="breadcrumb">Workspace</span><span class="breadcrumb-slash">/</span><strong id="breadcrumb-current">My day</strong></div>
         <div class="topbar-actions"><span class="timezone-badge" id="timezone-badge"></span><div class="topbar-search"><svg><use href="#i-search"/></svg><input id="global-search" aria-label="Search tasks and events" placeholder="Search tasks and events..." autocomplete="off" /><kbd>/</kbd></div><button class="primary-button top-add" id="add-task-top"><svg><use href="#i-plus"/></svg>Add task</button></div>
       </header>
+      <aside class="install-suggestion" id="install-suggestion" aria-labelledby="install-suggestion-title" hidden>
+        <div>
+          <h2 id="install-suggestion-title">Open Dayframe from your home screen</h2>
+          <p>Get back to My Day in one tap.</p>
+        </div>
+        <div class="install-actions">
+          <button type="button" class="primary-button" data-install-dayframe>Install Dayframe</button>
+          <button type="button" class="quiet-button" id="dismiss-install-suggestion">Not now</button>
+        </div>
+      </aside>
       <main id="view-content" class="view-content" tabindex="-1"></main>
       <main id="settings-page" class="view-content settings-page" aria-labelledby="settings-title" hidden>
         <section class="page-intro"><h1 id="settings-title" tabindex="-1">Settings</h1></section>
@@ -156,6 +168,13 @@
             </button>
           </div>
           <p id="reminder-status" role="status">While Dayframe is open.</p>
+        </section>
+        <section id="settings-install" class="card settings-section" aria-labelledby="settings-install-title" hidden>
+          <h2 id="settings-install-title">Install Dayframe</h2>
+          <p>Open Dayframe from your home screen or app launcher.</p>
+          <div class="settings-row">
+            <button type="button" class="outline-button" data-install-dayframe>Install Dayframe</button>
+          </div>
         </section>
         <section id="settings-feedback" class="card settings-section" aria-labelledby="settings-feedback-title" hidden>
           <h2 id="settings-feedback-title">Help &amp; feedback</h2>
@@ -279,6 +298,16 @@
     </div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="install-guide" class="modal small-modal install-guide" aria-labelledby="install-guide-title">
+    <h2 id="install-guide-title">Install Dayframe</h2>
+    <ol data-install-ios hidden>
+      <li>In Safari, open the page menu and tap <strong>Share</strong>.</li>
+      <li>Tap <strong>Add to Home Screen</strong>.</li>
+      <li>Turn on <strong>Open as Web App</strong> if it appears, then tap <strong>Add</strong>.</li>
+    </ol>
+    <p data-install-browser hidden>Open your browser menu and look for <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+    <form method="dialog" class="modal-actions"><button class="quiet-button" autofocus>Done</button></form>
+  </dialog>
   <script src="./data-safety.js" defer></script>
   <script src="./compass-planner.js" defer></script>
   </div>

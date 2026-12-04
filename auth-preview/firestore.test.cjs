@@ -24,6 +24,10 @@ function passwordContext(uid, claims) {
   }).firestore();
 }
 
+const currentAuthTime = () => Math.floor(Date.now() / 1000);
+const founderSession = (db, uid) => doc(db, 'founderAdminSessions', uid);
+const activeSession = authTime => ({ authTime, lastActiveAt: serverTimestamp(), closed: false });
+
 before(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-dayframe-dev',
@@ -139,8 +143,9 @@ test('settings are validated and scoped to one account and feedback can only be 
   const email = 'bob@example.test';
   const member = passwordContext('bob', { email_verified: true, email });
   const other = passwordContext('alice', { email_verified: true });
+  const authTime = currentAuthTime();
   const founder = env.authenticatedContext('feedback-founder', {
-    email_verified: true, email: 'owner@example.test', firebase: { sign_in_provider: 'google.com' }
+    auth_time: authTime, email_verified: true, email: 'owner@example.test', firebase: { sign_in_provider: 'google.com' }
   }).firestore();
   const settingsPath = 'users/bob/preferences/settings';
   const settings = { name: 'Sam', clock: '24', availableFromMinutes: 0, availableUntilMinutes: 900 };
@@ -174,6 +179,7 @@ test('settings are validated and scoped to one account and feedback can only be 
   await env.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), 'founderAccess/owner'), {
     uid: 'feedback-founder', email: 'owner@example.test'
   }));
+  await assertSucceeds(setDoc(founderSession(founder, 'feedback-founder'), activeSession(authTime)));
   await assertFails(getDocs(collection(founder, 'betaFeedback')));
   const inbox = await assertSucceeds(getDocs(query(collection(founder, 'betaFeedback'), orderBy('createdAt', 'desc'), limit(30))));
   assert.equal(inbox.size, 2);
@@ -225,9 +231,13 @@ test('only the configured verified Google identity can read the hosted founder s
     await setDoc(doc(db, overview), { approvedAccounts: 1 });
     await setDoc(doc(db, 'betaMembers/ordinary'), membership);
   });
-  const google = { email: profile.email, email_verified: true, firebase: { sign_in_provider: 'google.com' } };
+  const authTime = currentAuthTime();
+  const google = { email: profile.email, email_verified: true, auth_time: authTime, firebase: { sign_in_provider: 'google.com' } };
   const owner = env.authenticatedContext(profile.uid, google).firestore();
 
+  const beforeSession = env.authenticatedContext(profile.uid, google).firestore();
+  await assertFails(getDoc(doc(beforeSession, overview)));
+  await assertSucceeds(setDoc(founderSession(owner, profile.uid), activeSession(authTime)));
   assert.equal((await assertSucceeds(getDoc(doc(owner, overview)))).data().approvedAccounts, 1);
   await assertFails(getDoc(doc(owner, control)));
   await assertFails(getDocs(collection(owner, 'founderOverview')));
@@ -305,6 +315,7 @@ test('deletion requests require recent verified ownership and only the founder c
     await assertFails(setDoc(own, request));
     await assertFails(deleteDoc(own));
     await assertFails(setDoc(doc(founder, queue, 'request-founder'), { ...request, email: founderEmail }));
+    await assertSucceeds(setDoc(founderSession(founder, 'request-founder'), activeSession(now)));
     const requests = await assertSucceeds(getDocs(query(collection(founder, queue), orderBy('requestedAt'), limit(30))));
     assert.equal(requests.docs.some(item => item.id === 'request-owner'), true);
   } finally {
@@ -337,7 +348,8 @@ test('completed focus sessions are private, validated and append-only', async ()
 test('the hosted access probe and feedback triage use the same configured owner identity', async () => {
   const uid = 'triage-owner';
   const email = 'triage-owner@example.test';
-  const owner = env.authenticatedContext(uid, { email, email_verified: true, firebase: { sign_in_provider: 'google.com' } }).firestore();
+  const authTime = currentAuthTime();
+  const owner = env.authenticatedContext(uid, { email, email_verified: true, auth_time: authTime, firebase: { sign_in_provider: 'google.com' } }).firestore();
   const passwordOwner = env.authenticatedContext(uid, { email, email_verified: true, firebase: { sign_in_provider: 'password' } }).firestore();
   const report = 'founder-triage-test';
   await env.withSecurityRulesDisabled(async context => {
@@ -347,6 +359,7 @@ test('the hosted access probe and feedback triage use the same configured owner 
   });
   await assertSucceeds(getDoc(doc(owner, 'founderAccessChecks/current')));
   await assertFails(getDoc(doc(passwordOwner, 'founderAccessChecks/current')));
+  await assertSucceeds(setDoc(founderSession(owner, uid), activeSession(authTime)));
   const fields = { status: 'investigating', note: 'Internal review', group: 'Account setup', updatedAt: serverTimestamp() };
   await assertFails(setDoc(doc(passwordOwner, 'founderFeedbackTriage', report), fields));
   await assertFails(setDoc(doc(owner, 'founderFeedbackTriage/missing-report'), fields));
@@ -373,4 +386,34 @@ test('lifecycle timestamps are ordered and immutable and error reports exclude p
   await assertSucceeds(setDoc(report, fields));
   await assertFails(setDoc(report, fields));
   await assertFails(getDoc(doc(other, report.path)));
+});
+
+
+test('an expired or closed founder session requires a new Google sign-in', async () => {
+  const uid = 'idle-founder';
+  const email = 'idle-founder@example.test';
+  const authTime = currentAuthTime();
+  const account = time => env.authenticatedContext(uid, {
+    email, email_verified: true, auth_time: time, firebase: { sign_in_provider: 'google.com' }
+  }).firestore();
+  const oldTime = authTime - 20 * 60;
+  const old = account(oldTime);
+  const fresh = account(authTime);
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'founderAccess/owner'), { uid, email });
+    await setDoc(doc(db, 'founderOverview/summary'), { approvedAccounts: 1 });
+    await setDoc(founderSession(db, uid), { ...activeSession(oldTime), lastActiveAt: new Date(Date.now() - 16 * 60_000) });
+  });
+  await assertFails(getDoc(doc(old, 'founderOverview/summary')));
+  await assertFails(getDocs(query(collection(old, 'accountDeletionRequests'), limit(30))));
+  await assertFails(setDoc(founderSession(old, uid), activeSession(oldTime)));
+  await assertFails(setDoc(founderSession(fresh, uid), { ...activeSession(authTime), lastActiveAt: new Date(Date.now() + 60_000) }));
+  await assertSucceeds(setDoc(founderSession(fresh, uid), activeSession(authTime)));
+  await assertSucceeds(getDoc(doc(fresh, 'founderOverview/summary')));
+  await assertSucceeds(setDoc(founderSession(fresh, uid), activeSession(authTime)));
+  await assertFails(getDoc(doc(old, 'founderOverview/summary')));
+  await assertSucceeds(setDoc(founderSession(fresh, uid), { closed: true }, { merge: true }));
+  await assertFails(getDoc(doc(fresh, 'founderOverview/summary')));
+  await assertFails(setDoc(founderSession(fresh, uid), activeSession(authTime)));
 });

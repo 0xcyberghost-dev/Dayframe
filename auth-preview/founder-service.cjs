@@ -37,6 +37,13 @@ async function authorize(request, auth, db, preview) {
   if (claims.email_verified !== true) throw fail(401);
   const owner = (await db.doc('founderAccess/owner').get()).data();
   if (claims.uid === owner?.uid && claims.email === owner.email && claims.firebase?.sign_in_provider === 'google.com') {
+    if (!preview) {
+      const session = (await db.doc(`founderAdminSessions/${claims.uid}`).get()).data();
+      const lastActive = session?.lastActiveAt?.toMillis();
+      const now = Date.now();
+      if (session?.closed !== false || session.authTime !== claims.auth_time ||
+          !Number.isFinite(lastActive) || lastActive > now || now - lastActive >= 15 * 60_000) throw fail(401);
+    }
     return { uid: claims.uid, ownerUid: owner.uid };
   }
   if (preview && claims.founder === true) {

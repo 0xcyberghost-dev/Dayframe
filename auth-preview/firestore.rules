@@ -24,11 +24,53 @@ service cloud.firestore {
         && owner.data.email == request.auth.token.email;
     }
 
-    function isFounder() {
+    function isFounderIdentity() {
       return request.auth != null
         && request.auth.token.email_verified == true
         && request.auth.token.firebase.sign_in_provider == 'google.com'
         && matchesFounderIdentity();
+    }
+
+    function activeFounderSession(session) {
+      return session.closed == false
+        && session.authTime == request.auth.token.auth_time
+        && session.lastActiveAt <= request.time
+        && request.time < session.lastActiveAt + duration.value(15, 'm');
+    }
+
+    function isFounder() {
+      return isFounderIdentity() && activeFounderSession(
+        get(/databases/$(database)/documents/founderAdminSessions/$(request.auth.uid)).data);
+    }
+
+    function freshFounderSignIn() {
+      return request.auth.token.auth_time is int
+        && request.auth.token.auth_time * 1000 <= request.time.toMillis()
+        && request.auth.token.auth_time * 1000 >= request.time.toMillis() - 120000;
+    }
+
+    match /founderAdminSessions/{uid} {
+      function ownsFounderSession() {
+        return isFounderIdentity() && request.auth.uid == uid;
+      }
+
+      function validFounderSessionWrite() {
+        let next = request.resource.data;
+        return next.keys().hasOnly(['authTime', 'lastActiveAt', 'closed'])
+          && next.authTime == request.auth.token.auth_time
+          && next.lastActiveAt == request.time && next.closed == false;
+      }
+
+      allow get: if ownsFounderSession();
+      allow create: if ownsFounderSession() && freshFounderSignIn() && validFounderSessionWrite();
+      allow update: if ownsFounderSession() && (
+        (validFounderSessionWrite() && (
+          activeFounderSession(resource.data)
+          || (freshFounderSignIn() && request.auth.token.auth_time > resource.data.authTime)
+        ))
+        || (activeFounderSession(resource.data) && request.resource.data.closed == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed']))
+      );
     }
 
     match /founderAccess/{document} {
@@ -36,7 +78,7 @@ service cloud.firestore {
     }
 
     match /founderAccessChecks/current {
-      allow get: if isFounder();
+      allow get: if isFounderIdentity();
     }
 
     match /founderFeedbackTriage/{feedbackId} {

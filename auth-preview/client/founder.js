@@ -2,12 +2,28 @@ import { getRedirectResult, GoogleAuthProvider, signInWithRedirect, signOut } fr
 import { doc, getDocFromServer } from 'firebase/firestore';
 import { accountRequest, createFounderClient, googleSignInAvailable, hosted, startAuth } from './firebase-client.js';
 import { pages, renderPage } from './founder-pages.js';
+import { startFounderSession } from './founder-session.js';
 
 const $ = id => document.getElementById(id);
 const { auth, db } = createFounderClient();
 const google = $('founder-google-sign-in');
 const leave = $('founder-sign-out');
 let redirectRead = false;
+let session;
+
+async function lockExpiredSession() {
+  session?.stop();
+  session = undefined;
+  $('page-content').replaceChildren();
+  gate('checking', 'Locking your admin session…');
+  try {
+    await signOut(auth);
+  } catch {
+    // The protected session already expired even if local sign-out fails.
+  } finally {
+    gate('signed-out', 'Your admin session expired. Sign in with Google to continue.');
+  }
+}
 
 function gate(state, detail) {
   const checking = state === 'checking';
@@ -58,6 +74,17 @@ async function checkAccess() {
     return gate(error.code === 'permission-denied' ? 'denied' : 'failed');
   }
 
+  try {
+    const token = await user.getIdTokenResult();
+    if (hosted || token.signInProvider === 'google.com') {
+      session?.stop();
+      session = await startFounderSession(db, user, token, lockExpiredSession);
+    }
+  } catch (error) {
+    if (error.code === 'permission-denied') return lockExpiredSession();
+    return gate('failed');
+  }
+
   const path = location.pathname.replace(/\/$/, '');
   const page = pages.find(item => item.path === path) ?? pages[0];
   const navigation = $('admin-navigation');
@@ -86,12 +113,23 @@ async function checkAccess() {
 $('access-retry').addEventListener('click', checkAccess);
 leave.addEventListener('click', async () => {
   leave.disabled = true;
+  gate('checking', 'Signing out…');
   try {
+    if (session) {
+      let timeout;
+      try {
+        await Promise.race([
+          session.close(),
+          new Promise(resolve => { timeout = setTimeout(resolve, 1500); })
+        ]);
+      } catch { /* The server applies expiry even if closing could not be confirmed. */ }
+      finally { clearTimeout(timeout); }
+    }
     await signOut(auth);
     location.reload();
   } catch {
-    const status = $('access').hidden ? $('page-status') : $('access-status');
-    status.textContent = 'Couldn’t sign out. Try again.';
+    $('page-content').replaceChildren();
+    gate('failed', 'Couldn’t sign out. Try again.');
     leave.disabled = false;
   }
 });
@@ -106,6 +144,13 @@ google.addEventListener('click', async () => {
     gate('signed-out', 'Couldn’t open Google sign-in. Try again.');
     google.disabled = false;
   }
+});
+
+window.addEventListener('pagehide', event => {
+  if (event.persisted) $('admin-workspace').hidden = true;
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
 });
 
 await checkAccess();

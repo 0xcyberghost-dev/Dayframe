@@ -293,6 +293,17 @@ a { color: inherit; }
   body.email-verification { display: grid; min-height: 100vh; grid-template-rows: auto 1fr; }
   .email-verification .account-entry { align-self: center; padding-block: 24px; }
 }
+@media (min-width: 861px) {
+  body:not(.email-verification) .account-entry[data-account-mode=login] {
+    width: 420px;
+    padding-block-start: max(48px, calc((100svh - 520px) / 2));
+  }
+  body:not(.email-verification) .account-entry[data-account-mode=login] h1 {
+    max-width: none;
+    font-size: 3.25rem;
+    line-height: 1.05;
+  }
+}
 
 .password-reset-dialog {
   width: min(420px, calc(100% - 32px));

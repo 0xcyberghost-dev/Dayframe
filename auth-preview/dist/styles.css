@@ -222,11 +222,6 @@
 .focus-priority-summary button{justify-self:start;margin-top:5px;white-space:normal}
 
 /* Focus / Priority Handoff Stage 03 additions */
-.focus-handoff{margin-top:15px;padding:19px;border:1px solid #e8e6fa;border-radius:14px;background:#fff;box-shadow:none}
-.focus-handoff h3{font:800 15px/1.45 'Manrope',sans-serif;margin:7px 0}
-.focus-handoff p{font-size:12px;color:#697387;margin:8px 0 13px;line-height:1.6}
-.focus-handoff button{margin:4px 8px 4px 0;white-space:normal}
-.focus-handoff button{width:100%;margin:5px 0}
 
 /* Focus / Priority Handoff Stage 03 additions */
 .focus-skip-break{margin-top:12px}
@@ -824,3 +819,34 @@ summary.availability-summary:focus-visible {
 .install-guide::backdrop { background:#1b193c66 }
 .install-guide ol { padding-left:22px }
 .install-guide li + li { margin-top:8px }
+
+.focus-priorities { background: #fff; border: 1px solid #e9e1f5; border-radius: 15px; padding: 14px; }
+.focus-priorities header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 10px; }
+.focus-priorities h2 { margin: 0; font-size: 16px; }
+.focus-priorities header span { color: #526477; font-weight: 750; }
+.focus-priorities ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.focus-priority-row {
+  width: 100%; min-height: 44px; display: flex; align-items: center; gap: 9px; padding: 8px 10px;
+  border: 1px solid #eae6f2; border-radius: 9px; background: #fff; color: #2b2943; text-align: left; font-weight: 700;
+}
+.focus-priority-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.focus-priority-row[aria-pressed="true"], button.focus-priority-row:hover { background: #f1ebfc; border-color: #d7c5f4; color: #4a2d92; }
+.focus-priority-marker { display: grid; place-items: center; width: 18px; height: 18px; flex: 0 0 18px; border-radius: 50%; border: 1px solid #b9abc9; font-size: 12px; }
+.focus-priority-row[aria-pressed="true"] .focus-priority-marker { background: #6541bf; border-color: #6541bf; color: #fff; }
+.focus-priority-row.is-done { background: #f7fcfa; color: #226b56; }
+.focus-priority-row.is-done .focus-priority-marker { border-color: #a6d9c6; }
+.focus-end-session { display: block; min-height: 44px; margin: 7px auto 0; color: #544778; }
+.focus-end-session:hover { background: #f2edfc; }
+.focus-studio-layout > .focus-outcome { margin: 0; text-align: left; }
+.focus-studio-layout > .focus-outcome h2 { margin: 0 0 10px; font-size: 1.2rem; overflow-wrap: anywhere; }
+.focus-studio-layout > .focus-outcome p { font-size: .95rem; }
+.focus-studio-layout > .focus-outcome button { justify-content: center; text-align: center; }
+
+@media (min-width: 851px) {
+  .focus-studio-layout { grid-template-rows: min-content 1fr; }
+  .focus-studio-timer, .focus-studio-layout > .focus-outcome { grid-column: 1; grid-row: 1 / span 2; }
+  .focus-priorities, .focus-history { grid-column: 2; }
+}
+@media (max-width: 850px) {
+  .focus-studio-layout { align-items: stretch; }
+}

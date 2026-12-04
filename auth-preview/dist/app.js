@@ -205,7 +205,7 @@
     priorities: Array.isArray(loadJSON(PRIORITIES_KEY, [])) ? loadJSON(PRIORITIES_KEY, []) : [],
     timetable: Array.isArray(loadJSON(TIMETABLE_KEY, [])) ? loadJSON(TIMETABLE_KEY, []).filter(p => p && typeof p.id === 'string' && typeof p.subject === 'string' && Array.isArray(p.weekdays) && p.weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && /^\d{2}:\d{2}$/.test(p.time || '') && Number(p.duration) >= 15 && Number(p.duration) <= 480) : [],
     view: 'today', selectedDate: today(), calendarMonth: today().slice(0, 7), activeArea:Object.keys(categories)[0] || 'personal', search: '',
-    focus: { duration: 25 * 60, remaining: 25 * 60, running: false, paused: false, deadline: 0, linkedTaskId: '' }
+    focus: { duration: 25 * 60, remaining: 25 * 60, running: false, paused: false, deadline: 0, linkedTaskId: '', taskDate: '' }
   };
   // Temporary UI selection; never confused with completion or persisted.
   const selectedTaskIds = new Set();
@@ -227,7 +227,6 @@
   // Ephemeral UI only: never infer task completion from elapsed time.
   let sessionOutcome = null;
   let savingFocusSession = false;
-  let priorityHandoff = null;
   let focusMode = 'work';
   const BREAK_SECONDS = 5 * 60;
 
@@ -859,31 +858,34 @@
     if (sessionOutcome.type === 'pending') return `<section class="card focus-outcome" role="status">
       ${savingFocusSession ? 'Saving your session…' : '<p>Could not save your focus session.</p><button type="button" class="primary-button" data-session-action="retry">Retry saving</button>'}</section>`;
     if (sessionOutcome.type==='break') return `<section class="card focus-outcome" role="status"><h3>Break finished</h3><p>Ready when you are. Your work is still here.</p><div class="focus-outcome-actions"><button class="primary-button" data-session-action="return">Return to focus</button></div></section>`;
-    const linked=state.tasks.find(t=>t.id===sessionOutcome.taskId);
-    const available=linked && !isDone(linked,sessionOutcome.date);
-    return `<section class="card focus-outcome" role="status" aria-live="polite"><h3>${sessionOutcome.minutes} minutes of focus logged</h3><div class="focus-outcome-actions">${available?'<button class="primary-button" data-session-action="complete">Mark task done</button>':''}<button class="outline-button" data-session-action="continue">Continue working</button><button class="outline-button" data-session-action="break">Take a 5-minute break</button></div></section>`;
+    const linked = state.tasks.find(task => task.id === sessionOutcome.taskId);
+    const available = linked && !isDone(linked, sessionOutcome.date);
+    const summary = `${sessionOutcome.minutes} min focused${sessionOutcome.taskName ? ` on ${esc(sessionOutcome.taskName)}` : ''}`;
+    return `<section class="card focus-outcome" aria-labelledby="focus-outcome-title">
+      <h2 id="focus-outcome-title">${summary}</h2>
+      ${available ? '<p>Did you finish this task?</p>' : ''}
+      <div class="focus-outcome-actions">
+        ${available ? '<button class="primary-button" data-session-action="complete">Mark task done</button>' : ''}
+        <button class="${available ? 'outline-button' : 'primary-button'}" data-session-action="continue">Keep working</button>
+        <button class="quiet-button" data-session-action="break">Take a 5-minute break</button>
+      </div></section>`;
   }
-  // Approved day-plan priorities remain the authority for handoff, not session order.
-  function getPriorityHandoff(date, justCompletedId) {
-    const ids=[...new Set(priorityIdsForDate(date))];
-    if (!ids.length) return null;
-    if (!ids.includes(justCompletedId)) return null;
-    const existing=ids.map(id=>state.tasks.find(t=>t.id===id)).filter(t=>t && occurs(t,date));
-    const done=existing.filter(t=>isDone(t,date)).length;
-    const next=existing.find(t=>!isDone(t,date));
-    return {date,completed:done,total:existing.length,nextId:next?.id||'',completedId:justCompletedId};
-  }
-  function renderPriorityHandoff() {
-    if (!priorityHandoff || priorityHandoff.date!==today()) return '';
-    const current=getPriorityHandoff(priorityHandoff.date,priorityHandoff.completedId);
-    if (!current || !current.total) return '';
-    const next=state.tasks.find(t=>t.id===current.nextId);
-    return `<section class="focus-handoff card" aria-label="Daily Compass next step" role="status">
-      <h3>${current.completed} of ${current.total} priorities complete</h3>
-      ${next ? `<p>Next priority: <strong>${esc(next.title)}</strong></p>
-        <button class="primary-button" data-priority-handoff="${esc(next.id)}">Focus on next priority</button>` :
-        `<p>You've completed your selected priorities for today.</p>`}
-      <button class="outline-button" data-view="today">View Daily Compass</button>
+  function renderFocusPriorities(priorities, date, activeId, canSelect) {
+    const done = priorities.filter(task => isDone(task, date)).length;
+    const rows = priorities.map(task => {
+      const completed = isDone(task, date);
+      const selected = !completed && task.id === activeId;
+      const content = `<span class="focus-priority-marker" aria-hidden="true">${completed || selected ? '✓' : ''}</span>
+        <span class="focus-priority-title">${esc(task.title)}</span>${completed ? '<small>Done</small>' : ''}`;
+      return `<li>${canSelect && !completed
+        ? `<button type="button" class="focus-priority-row" data-choose-focus-task="${esc(task.id)}" aria-pressed="${selected}">${content}</button>`
+        : `<div class="focus-priority-row${completed ? ' is-done' : ''}">${content}</div>`}</li>`;
+    }).join('');
+    return `<section class="focus-priorities" aria-labelledby="focus-priorities-title">
+      <header><h2 id="focus-priorities-title" tabindex="-1">Today’s priorities</h2>
+        ${priorities.length ? `<span>${done} of ${priorities.length} done</span>` : ''}</header>
+      ${priorities.length ? `<ul>${rows}</ul>`
+        : canSelect ? '<button type="button" class="outline-button" data-open-focus-compass>Choose in Daily Compass</button>' : ''}
     </section>`;
   }
   async function sessionAction(action) {
@@ -894,22 +896,29 @@
     if (action === 'retry' && sessionOutcome.type === 'pending') return saveCompletedFocusSession();
     if (action==='complete' && sessionOutcome.type==='work') {
       const t=state.tasks.find(t=>t.id===sessionOutcome.taskId);
-      if (!t || isDone(t,sessionOutcome.date)) { sessionOutcome=null;render();return; }
+      if (plannerSavePending) return;
+      if (!t || isDone(t,sessionOutcome.date)) {
+        sessionOutcome=null;state.focus.linkedTaskId='';render();
+        ($('#focus-priorities-title') || $('#timer-toggle'))?.focus();
+        return;
+      }
       if (t.repeat==='daily'||t.repeat==='weekly') t.completedDates=[...new Set([...(t.completedDates||[]),sessionOutcome.date])].sort();
       else t.completed=true;
       if (!await savePlannerChanges()) return;
-      const completedDate=sessionOutcome.date;
       sessionOutcome=null;focusMode='work';state.focus.remaining=state.focus.duration;
-      priorityHandoff=getPriorityHandoff(completedDate,t.id);
-      // Keep the user's choice explicit: never switch their selected task or start the timer.
       state.focus.linkedTaskId='';
-      render();toast('Task complete. Your progress is up to date.');return;
+      render();
+      ($('#focus-priorities-title') || $('#timer-toggle'))?.focus();
+      toast('Task complete. Your progress is up to date.');
+      return;
     }
     if (action==='continue'&&sessionOutcome.type==='work') {
-      priorityHandoff=null;sessionOutcome=null;focusMode='work';state.focus.remaining=state.focus.duration;render();return;
+      sessionOutcome=null;focusMode='work';state.focus.remaining=state.focus.duration;render();
+      $('#timer-toggle')?.focus();
+      return;
     }
     if (action==='break'&&sessionOutcome.type==='work') {
-      priorityHandoff=null;sessionOutcome=null;focusMode='break';state.focus.remaining=BREAK_SECONDS;render();return;
+      sessionOutcome=null;focusMode='break';state.focus.remaining=BREAK_SECONDS;render();return;
     }
     if (action==='return'&&sessionOutcome.type==='break') {
       sessionOutcome=null;focusMode='work';state.focus.remaining=state.focus.duration;render();
@@ -928,7 +937,6 @@
       state.focus.duration=minutes*60;
       state.focus.remaining=minutes*60;
     }
-    priorityHandoff=null;
     return true;
   }
   const FOCUS_PRESETS = [15, 25, 45];
@@ -952,7 +960,9 @@
     const recent = state.focusLog.slice(-5).reverse();
     const priorityIds = priorityIdsForDate(date);
     const available = state.tasks.filter(task => canPickFocusTask(task, date));
-    const priorities = priorityIds.map(id => available.find(task => task.id === id)).filter(Boolean);
+    const priorities = priorityIds.map(id => state.tasks.find(task => task.id === id))
+      .filter(task => task && occurs(task, date));
+    const selectablePriorities = priorities.filter(task => canPickFocusTask(task, date));
     const others = available.filter(task => !priorityIds.includes(task.id));
     const active = state.tasks.find(task => task.id === state.focus.linkedTaskId);
     const locked = focusSessionLocked();
@@ -960,36 +970,41 @@
     const paused = !state.focus.running && !sessionOutcome && state.focus.paused;
     const minutes = state.focus.duration / 60;
     const custom = !FOCUS_PRESETS.includes(minutes);
+    const showingResult = Boolean(sessionOutcome);
     const option = (id, label) => `<button class="focus-option" type="button" data-choose-focus-task="${esc(id)}"
       aria-pressed="${(active?.id || '') === id}">${esc(label)}</button>`;
     return `<section class="page-intro focus-intro"><h1>Focus Studio</h1></section>
     <div class="focus-layout focus-studio-layout">
-      <section class="timer-panel focus-studio-timer" aria-label="Focus timer"
-          data-focus-state="${onBreak ? 'break' : sessionOutcome ? 'complete' : state.focus.running ? 'active' : 'ready'}">
+      ${showingResult ? renderSessionOutcome() : ''}
+      ${(!locked || (sessionOutcome?.type === 'work' && priorities.length))
+        ? renderFocusPriorities(priorities, date, active?.id, !locked) : ''}
+      ${showingResult ? '' : `<section class="timer-panel focus-studio-timer" aria-label="Focus timer"
+          data-focus-state="${onBreak ? 'break' : state.focus.running ? 'active' : 'ready'}">
         <button id="choose-focus-task" class="focus-task-trigger" type="button" aria-haspopup="dialog" ${locked ? 'disabled' : ''}>
           <span class="focus-task-icon">${ico('clock')}</span><span class="focus-task-label"><span>${onBreak ? 'Break' : 'Focus on'}</span>
           <strong>${onBreak ? 'Rest and recharge' : esc(active?.title || 'Open session')}</strong></span>${locked ? '' : ico('chevron', 'focus-chevron')}
         </button>
         <div class="timer-ring" id="timer-ring"><div class="timer-ring-inner"><div id="timer-display" class="timer-display" role="timer"></div></div></div>
-        ${onBreak || sessionOutcome ? '' : `<div class="timer-presets" role="group" aria-label="Focus duration">
+        ${onBreak ? '' : `<div class="timer-presets" role="group" aria-label="Focus duration">
           ${FOCUS_PRESETS.map(value => `<button type="button" class="timer-preset" data-timer-preset="${value}" aria-pressed="${value === minutes}" ${locked ? 'disabled' : ''}>${value} min</button>`).join('')}
           <button type="button" class="timer-preset" id="choose-focus-duration" aria-haspopup="dialog" aria-pressed="${custom}" ${locked ? 'disabled' : ''}>${custom ? minutes + ' min' : 'Custom'}</button>
         </div>`}
-        ${sessionOutcome ? '' : `<div class="timer-actions">
+        <div class="timer-actions">
           <button class="primary-button" id="timer-toggle" type="button">${ico(state.focus.running ? 'pause' : 'play')}
             ${state.focus.running ? 'Pause' : paused ? 'Resume' : onBreak ? 'Start break' : 'Start focus'}</button>
           ${paused ? '<button class="outline-button" type="button" id="timer-reset">Reset</button>' : ''}
-        </div>`}
+        </div>
+        ${!onBreak && (state.focus.running || paused)
+          ? '<button class="quiet-button focus-end-session" type="button" id="timer-end">End session</button>' : ''}
         ${state.focus.running ? '<p class="focus-running-note">Keep this tab open while the timer runs.</p>' : ''}
-        ${renderSessionOutcome()}${renderPriorityHandoff()}
-        ${onBreak && !sessionOutcome ? '<button class="outline-button focus-skip-break" data-session-action="skip">Skip break</button>' : ''}
-      </section>
+        ${onBreak ? '<button class="outline-button focus-skip-break" data-session-action="skip">Skip break</button>' : ''}
+      </section>`}
       <aside class="focus-history" aria-label="Focus history">
         ${account?.focusHistoryUnavailable ? '<p class="focus-running-note" role="status">Could not load saved sessions. Reload to try again.</p>' : ''}
         ${todaySessions.length ? `<details class="focus-today" id="focus-today-history" ${$('#focus-today-history')?.open ? 'open' : ''}>
-          <summary><span>${ico('clock')} Today’s focus</span><span>${todayMinutes} min ${ico('chevron', 'focus-chevron')}</span></summary>
+          <summary><span>${ico('clock')} Completed today</span><span>${todayMinutes} min ${ico('chevron', 'focus-chevron')}</span></summary>
           <ul>${focusSessionRows(todaySessions)}</ul>
-        </details>` : `<div class="focus-today"><div class="focus-today-empty"><span>${ico('clock')} Today’s focus</span><span>0 min</span></div></div>`}
+        </details>` : `<div class="focus-today"><div class="focus-today-empty"><span>${ico('clock')} Completed today</span><span>0 min</span></div></div>`}
         ${recent.length ? `<details class="focus-recent" id="focus-recent-history" ${$('#focus-recent-history')?.open ? 'open' : ''}>
           <summary><span>Recent sessions</span>${ico('chevron', 'focus-chevron')}</summary>
           <ul>${focusSessionRows(recent)}</ul>
@@ -1000,8 +1015,8 @@
       <header><h2 id="focus-task-title">Focus on</h2><form method="dialog"><button class="icon-button" type="submit" aria-label="Close task picker">${ico('close')}</button></form></header>
       ${option('', 'Open session')}
       <h3>Today’s priorities</h3>
-      ${priorities.length ? priorities.map(task => option(task.id, task.title)).join('') :
-        '<button class="focus-option focus-compass-link" type="button" id="focus-open-compass">Choose in Daily Compass</button>'}
+      ${selectablePriorities.length ? selectablePriorities.map(task => option(task.id, task.title)).join('') :
+        '<button class="focus-option focus-compass-link" type="button" data-open-focus-compass>Choose in Daily Compass</button>'}
       ${others.length ? `<h3>Other tasks</h3>${others.map(task => option(task.id, task.title)).join('')}` : ''}
     </dialog>
     <dialog class="focus-sheet" id="focus-duration-sheet" aria-labelledby="focus-duration-title">
@@ -1838,7 +1853,10 @@
       state.focus.paused = true; clearInterval(timerHandle);
     } else {
       if (state.focus.remaining <= 0) state.focus.remaining = state.focus.duration;
-      if (!state.focus.paused) void account?.recordWorkspaceActivity?.('focusStarted');
+      if (!state.focus.paused) {
+        state.focus.taskDate = today();
+        void account?.recordWorkspaceActivity?.('focusStarted');
+      }
       state.focus.deadline = Date.now() + state.focus.remaining * 1000;
       state.focus.running = true;
       state.focus.paused = false;
@@ -1862,14 +1880,14 @@
       const date = fmtDate(finishedAt);
       const time = minsToTime(finishedAt.getHours() * 60 + finishedAt.getMinutes());
       const minutes = Math.round(state.focus.duration / 60);
-      sessionOutcome = { type: 'pending', id: `${finishedAt.getTime()}-${uid()}`, taskId: task?.id || '',
+      sessionOutcome = { type: 'pending', id: `${finishedAt.getTime()}-${uid()}`, taskId: task?.id || '', taskDate: state.focus.taskDate || date, taskName: task?.title || '',
         entry: { date, minutes, time, label: task?.title || 'Focus session' } };
       void saveCompletedFocusSession();
     }
   }
   async function saveCompletedFocusSession() {
     if (savingFocusSession || sessionOutcome?.type !== 'pending') return;
-    const { id, taskId, entry } = sessionOutcome;
+    const { id, taskId, taskDate, taskName, entry } = sessionOutcome;
     savingFocusSession = true;
     if (state.view === 'focus') render();
     try {
@@ -1877,7 +1895,7 @@
       state.focusLog.push(entry);
       if (!save()) return;
       void account?.recordWorkspaceActivity?.('focusFinished');
-      sessionOutcome = { type: 'work', taskId, date: entry.date, minutes: entry.minutes };
+      sessionOutcome = { type: 'work', taskId, taskName, date: taskDate, minutes: entry.minutes };
       state.focus.remaining = state.focus.duration;
     } catch {
       // Keep the original session ID so a retried save cannot add a second record.
@@ -1890,13 +1908,17 @@
     }
   }
   function updateTimerDisplay() {
-    const el = $('#timer-display'); if (!el) return;
-    const remaining = sessionOutcome ? 0 : state.focus.remaining;
+    const el = $('#timer-display');
+    if (!el) {
+      if (sessionOutcome) document.title = 'Dayframe — Your daily command center';
+      return;
+    }
+    const remaining = state.focus.remaining;
     const m = Math.floor(remaining / 60), s = remaining % 60;
     const label = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     el.textContent = label;
     const total = focusMode === 'break' ? BREAK_SECONDS : state.focus.duration;
-    const progress = sessionOutcome ? 100 : Math.round(state.focus.remaining / total * 100);
+    const progress = Math.round(remaining / total * 100);
     $('#timer-ring').style.setProperty('--ring', `${progress}%`);
     document.title = state.focus.running ? `${label} · Dayframe focus` : 'Dayframe — Your daily command center';
   }
@@ -2100,18 +2122,9 @@
       const linked=state.tasks.find(task=>task.id===t.dataset.compassFocus);
       const fromSaved=priorityIdsForDate(state.selectedDate).includes(t.dataset.compassFocus);
       if(state.selectedDate!==today() || !linked || isDone(linked,today()) || (!fromDraft&&!fromSaved)) return;
-      priorityHandoff=null;
       sessionOutcome=null;focusMode='work';
       prepareFocusTask(linked);
       setView('focus');toast('Your task is ready. Start focus when you are ready.');return;
-    }
-    if (t.dataset.priorityHandoff) {
-      if (state.focus.running || sessionOutcome || focusMode==='break') return;
-      const current=priorityHandoff && getPriorityHandoff(priorityHandoff.date,priorityHandoff.completedId);
-      const target=state.tasks.find(item=>item.id===t.dataset.priorityHandoff);
-      if (!current || current.date!==today() || current.nextId!==target?.id || isDone(target,today())) return;
-      if (!prepareFocusTask(target))return;
-      render();toast('Next priority is ready. Start focus when you are ready.');return;
     }
     if (t.dataset.setCalendarTheme) { void chooseCalendarColor(t.dataset.setCalendarTheme); return; }
     if (t.dataset.calendarPlan) { compassOpen=true;setView('today');return; }
@@ -2192,7 +2205,8 @@
       }
       return;
     }
-    if (button?.id === 'focus-open-compass') {
+    if (button?.hasAttribute('data-open-focus-compass')) {
+      $('#focus-task-sheet')?.close();
       state.selectedDate = today();
       compassOpen = true;
       compassDraft = null;
@@ -2211,10 +2225,27 @@
         if (!task || !canPickFocusTask(task, today()) || !prepareFocusTask(task)) return;
       } else {
         state.focus.linkedTaskId = '';
-        priorityHandoff = null;
       }
+      const fromPriorityList = Boolean(button.closest('.focus-priorities'));
       render();
-      $('#choose-focus-task')?.focus({preventScroll:true});
+      if (fromPriorityList) $('.focus-priorities button[aria-pressed="true"]')?.focus({preventScroll:true});
+      else $('#choose-focus-task')?.focus({preventScroll:true});
+      return;
+    }
+    if (button?.id === 'timer-end') {
+      requestConfirmation('End this focus session?', 'This session will be discarded. Your task stays open.',
+        'End session', () => {
+          if (state.focus.running) tickTimer();
+          if (sessionOutcome) {
+            $('.focus-outcome [data-session-action]')?.focus();
+            return;
+          }
+          clearInterval(timerHandle);
+          state.focus.running = state.focus.paused = false;
+          state.focus.remaining = state.focus.duration;
+          render();
+          $('#timer-toggle')?.focus();
+        }, { trigger: button, cancelLabel: 'Keep focusing' });
       return;
     }
     const action=e.target.closest('[data-session-action]');

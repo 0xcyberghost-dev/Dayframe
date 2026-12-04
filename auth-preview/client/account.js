@@ -14,6 +14,7 @@ const verificationLinkStatus = document.querySelector('#verification-link-status
 const heading = document.querySelector('#account-title');
 const originalHeading = heading.textContent;
 const accountSwitch = document.querySelector('#account-switch');
+const rateLimitMessage = 'Too many attempts. Please wait and try again later.';
 let waitingForAccount = false;
 const passwordField = form.elements.password;
 const confirmField = form.elements.confirmPassword;
@@ -71,7 +72,12 @@ if (founderPreview) handoff?.restoreForm();
 const rememberDevice = form.elements.rememberDevice;
 rememberDevice.closest('label').hidden = founderPreview;
 
-function showUser(user, message = '') {
+function showFeedback(element, message, isError = false) {
+  element.toggleAttribute('data-auth-error', isError);
+  element.textContent = message;
+}
+
+function showUser(user, message = '', isError = false) {
   if (user?.emailVerified) {
     if (handoff && !founderPreview) return handoff.open();
     location.replace(founderPreview ? '/admin' : '/planner.html');
@@ -90,9 +96,9 @@ function showUser(user, message = '') {
     if (!hosted) verifyHelp.textContent = 'Open the verification link in the preview terminal, then come back here to continue.';
   } else {
     accountSwitch.before(status);
-    verificationLinkStatus.textContent = '';
+    showFeedback(verificationLinkStatus, '');
   }
-  status.textContent = message;
+  showFeedback(status, message, isError);
   if (changed) heading.focus();
 }
 
@@ -102,11 +108,10 @@ function busy(button, action, failure, feedback = status) {
     if (button.disabled || waitingForAccount) return;
     waitingForAccount = true;
     button.disabled = true;
+    showFeedback(feedback, '');
     try { await action(); }
     catch (error) {
-      feedback.textContent = error.code === 'auth/too-many-requests'
-        ? 'Too many attempts. Wait a minute and try again.'
-        : failure;
+      showFeedback(feedback, error.code === 'auth/too-many-requests' ? rateLimitMessage : failure, true);
     }
     finally { waitingForAccount = false; button.disabled = false; }
   };
@@ -116,12 +121,11 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
   const email = form.elements.email.value.trim();
   const password = passwordField.value;
   if (creating && !passwordPolicy.validNewPassword(password)) {
-    status.textContent = 'Choose a password that meets all four requirements.';
+    showFeedback(status, 'Choose a password that meets all four requirements.', true);
     passwordField.focus();
     return;
   }
   if (creating && showMismatch()) {
-    status.textContent = '';
     confirmField.focus();
     return;
   }
@@ -148,19 +152,20 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
       catch { nameSaved = false; }
     }
     showUser(user);
+    if (!nameSaved) showFeedback(status, 'Your display name could not be saved.', true);
     try {
       await sendEmailVerification(user);
     } catch (error) {
-      if (error.code === 'auth/too-many-requests') throw error;
-      verificationLinkStatus.textContent = 'Could not send the verification email. Choose Resend link to try again.';
+      showFeedback(verificationLinkStatus, error.code === 'auth/too-many-requests'
+        ? rateLimitMessage
+        : 'Could not send the verification email. Choose Resend link to try again.', true);
       return;
     }
-    if (!hosted) verificationLinkStatus.textContent = 'Verification link generated in the terminal.';
-    if (!nameSaved) status.textContent = 'Your display name could not be saved.';
+    if (!hosted) showFeedback(verificationLinkStatus, 'Verification link generated in the terminal.');
   } else {
     await showUser(user);
   }
-}, creating ? 'Could not create your account. Check your details and try again.' :
+}, creating ? 'We couldn’t create your account.' :
   'Could not sign in. Check your email and password and try again.'));
 
 const resetDialog = document.querySelector('#password-reset-dialog');
@@ -178,7 +183,7 @@ function editResetEmail(email) {
   resetHeading.textContent = 'Reset your password';
   resetForm.hidden = false;
   resetConfirmation.hidden = true;
-  resetStatus.textContent = '';
+  showFeedback(resetStatus, '');
   resetBack.textContent = 'Cancel';
 }
 
@@ -207,11 +212,11 @@ resetForm.addEventListener('submit', async event => {
   waitingForAccount = true;
   resetEmail.disabled = sendReset.disabled = resetBack.disabled = true;
   sendReset.textContent = 'Sending…';
-  resetStatus.textContent = 'Sending reset request…';
+  showFeedback(resetStatus, 'Sending reset request…');
   try {
     try { await sendPasswordResetEmail(auth, address); }
     catch (error) { if (error.code !== 'auth/user-not-found') throw error; }
-    resetStatus.textContent = '';
+    showFeedback(resetStatus, '');
     resetAddress.textContent = address;
     resetHeading.textContent = 'Check your inbox';
     resetForm.hidden = true;
@@ -219,9 +224,9 @@ resetForm.addEventListener('submit', async event => {
     resetBack.textContent = 'Back to sign in';
     resetHeading.focus();
   } catch (error) {
-    resetStatus.textContent = error.code === 'auth/too-many-requests'
-      ? 'Too many attempts. Wait a minute and try again.'
-      : 'Could not request a reset link. Try again.';
+    showFeedback(resetStatus, error.code === 'auth/too-many-requests'
+      ? rateLimitMessage
+      : 'Could not request a reset link. Try again.', true);
   } finally {
     resetEmail.disabled = sendReset.disabled = resetBack.disabled = false;
     sendReset.textContent = 'Send reset link';
@@ -240,7 +245,7 @@ verify.addEventListener('click', busy(verify, async () => {
 const resend = document.querySelector('#resend-verification');
 resend.addEventListener('click', busy(resend, async () => {
   await sendEmailVerification(auth.currentUser);
-  verificationLinkStatus.textContent = hosted ? 'A new verification link was sent.' : 'A new verification link is in the terminal.';
+  showFeedback(verificationLinkStatus, hosted ? 'A new verification link was sent.' : 'A new verification link is in the terminal.');
 }, 'Could not send the verification link. Wait a moment and try again.', verificationLinkStatus));
 
 const leave = document.querySelector('#account-sign-out');
@@ -259,8 +264,8 @@ try {
   const expired = !user && !creating && !founderPreview && params.get('session') === 'idle';
   const restricted = !user && !creating && !founderPreview && params.get('session') === 'restricted';
   await showUser(passwordUser, restricted ? 'Workspace access is disabled for this account.'
-    : expired ? 'You were signed out after 30 minutes of inactivity.' : '');
+    : expired ? 'You were signed out after 30 minutes of inactivity.' : '', restricted);
 } catch {
   handoff?.restoreForm();
-  status.textContent = 'Could not connect to Dayframe. Reload the page and try again.';
+  showFeedback(status, 'Could not connect to Dayframe. Reload the page and try again.', true);
 }

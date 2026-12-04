@@ -269,6 +269,9 @@ a { color: inherit; }
 .account-entry .password-completion:empty { height: 0; }
 .account-submit { width: 100%; min-height: 48px; margin-top: 4px; }
 .account-entry .account-switch { margin-top: 17px; }
+.account-entry[data-account-mode=signup] #account-status[data-auth-error] { margin-bottom: 0; }
+.account-entry[data-account-mode=signup] #account-status[data-auth-error] + .account-switch { margin-top: 4px; }
+.account-entry[data-account-mode=signup] .account-switch .account-link { text-decoration: underline; }
 .account-field .account-error { color: #a11b37; }
 .account-field input[aria-invalid=true] { border-color: #a11b37; }
 /* Apply the compact layout only during email verification. */
@@ -305,3 +308,4 @@ a { color: inherit; }
 .password-reset-dialog strong { overflow-wrap: anywhere; }
 .password-reset-dialog .account-link { margin-top: 14px; padding-block: 6px; }
 #password-reset-status:not(:empty) { margin-top: 12px; }
+.account-entry p[data-auth-error] { color: #a11b37; }

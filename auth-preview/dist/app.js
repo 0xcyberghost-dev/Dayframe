@@ -367,7 +367,7 @@
       .sort((a,b)=>a.date.localeCompare(b.date));
     return true;
   }
-  function persistPriorityIds(date, taskIds) {
+  async function persistPriorityIds(date, taskIds) {
     const current = priorityIdsForDate(date);
     if (taskIds.some(id => {
       if (current.includes(id)) return false;
@@ -377,20 +377,16 @@
       toast('Choose an unfinished task for this day.');
       return false;
     }
-    const ids=[...new Set(taskIds)].filter(id=>state.tasks.some(t=>t.id===id && occurs(t,date))).slice(0,3);
-    const remaining=state.priorities.filter(row=>row.date!==date);
-    if (remaining.length>=730) {toast('The saved priority limit has been reached for this browser.');return false;}
-    state.priorities=[...remaining,{date,taskIds:ids,updatedAt:new Date().toISOString()}]
-      .sort((a,b)=>a.date.localeCompare(b.date));
-    if (!save()) {
-      compassChosen.clear();
-      for (const id of priorityIdsForDate(date)) compassChosen.add(id);
+    if (!setPriorityIdsInMemory(date, taskIds)) {
+      toast('The saved priority limit has been reached for this browser.');
       return false;
     }
+    if (!await savePlannerChanges()) return false;
+    const ids = priorityIdsForDate(date);
     const added = ids.filter(id => !current.includes(id)).length;
     if (added) void account?.recordWorkspaceActivity?.('prioritiesSaved', added);
     compassChosen.clear();
-    for(const id of ids)compassChosen.add(id);
+    for (const id of priorityIdsForDate(state.selectedDate)) compassChosen.add(id);
     lastPlanUndo=null;
     return true;
   }
@@ -479,6 +475,17 @@
     }
     const open=compassOpen;
     const approved=approvedCompassPlan(date);
+    const tasks = dailyTasks(date, false);
+    const needsTask = tasks.length === 0 && !approved;
+    const action = needsTask
+      ? '<button type="button" class="primary-button" data-add="1">Add a task</button>'
+      : `<button class="${open ? 'outline-button' : 'primary-button'}" data-compass-open="${open?'no':'yes'}">${open?'Close':'Choose priorities →'}</button>`;
+    const basic=`<div class="compass-heading"><div><span class="eyebrow">DAILY COMPASS</span>
+      <h2>What matters most ${date===today()?'today':`on ${dateLabel(date,{month:'short',day:'numeric'})}`}?</h2>
+      <p>${needsTask ? 'Add a task for this day to start choosing priorities.' : 'Choose up to 3 priorities. Scheduling is optional.'}</p></div>
+      ${action}</div>`;
+    if (needsTask) return `<section class="card compass-card" aria-label="Daily Compass">${basic}</section>`;
+
     const samePriorities=!!approved && approved.priorityTaskIds.length===compassChosen.size &&
       approved.priorityTaskIds.every(id=>compassChosen.has(id));
     const approvedFresh=!!approved && approved.sourceHash===compassSourceHash(date) && samePriorities;
@@ -498,17 +505,12 @@
       ${approvedFresh && approved.priorityTaskIds.length>0 && completedPriorities===approved.priorityTaskIds.length?
         '<p class="compass-done-note">Your priorities for this day are complete.</p>':''}
     </div>` : '';
-    const basic=`<div class="compass-heading"><div><span class="eyebrow">DAILY COMPASS</span>
-      <h2>What matters most ${date===today()?'today':`on ${dateLabel(date,{month:'short',day:'numeric'})}`}?</h2>
-      <p>Choose up to 3 priorities. Scheduling is optional.</p></div>
-      <button class="${open ? 'outline-button' : 'primary-button'}" data-compass-open="${open?'no':'yes'}">${open?'Close':'Choose priorities →'}</button></div>`;
-
     // A priority is a deliberate choice, never inferred from what remains unfinished.
     // Saved priority cards are visually distinct from the full daily agenda.
     const savedIds=priorityIdsForDate(date);
     const selectedTasks=savedIds.map(id=>state.tasks.find(t=>t.id===id))
       .filter(t=>t && occurs(t,date));
-    const candidates = dailyTasks(date, false).filter(t => !isDone(t, date));
+    const candidates = tasks.filter(t => !isDone(t, date));
     const cards=selectedTasks.map((t,index)=>{
       const done=isDone(t,date);
       const when=t.time ? `Scheduled ${formatTime(t.time)}` : 'Not scheduled';
@@ -1978,7 +1980,7 @@
       try { new Notification('Dayframe reminder', { body: item.title, tag: item.key }); } catch { toast(`Reminder: ${item.title}`); }
     }
   }
-  document.addEventListener('click', (event) => {
+  document.addEventListener('click', async (event) => {
     const t = event.target.closest('button, a[data-template]'); if (!t) return;
     if (t.hasAttribute('data-sign-out') && account) {
       requestConfirmation('Are you sure you want to sign out?', '', 'Sign out', () => {
@@ -2023,7 +2025,7 @@
       if(!task || task.repeat!=='daily' || !occurs(task,date) || isDone(task,date))return;
       const ids=priorityIdsForDate(date),selected=ids.includes(task.id);
       if(!selected&&ids.length>=3)return toast('Three priorities are already chosen. Remove one to make room.');
-      if(persistPriorityIds(date,selected?ids.filter(id=>id!==task.id):[...ids,task.id])){
+      if(await persistPriorityIds(date,selected?ids.filter(id=>id!==task.id):[...ids,task.id])){
         render();toast(selected?'Priority removed.':'Priority added.');
       }return;
     }
@@ -2034,7 +2036,7 @@
       const ids=priorityIdsForDate(date);
       const selected=ids.includes(item.id);
       if (!selected && ids.length>=3)return toast('Three priorities are already chosen. Remove one to make room.');
-      if (persistPriorityIds(date,selected ? ids.filter(id=>id!==item.id) : [...ids,item.id])){
+      if (await persistPriorityIds(date,selected ? ids.filter(id=>id!==item.id) : [...ids,item.id])){
         render();toast(selected ? 'Priority removed.' : 'Priority added.');
       }
       return;
@@ -2080,7 +2082,7 @@
       const ids=priorityIdsForDate(date);
       if(!task||!occurs(task,date)||isDone(task,date)||ids.includes(id))return;
       if(ids.length>=3)return toast('Choose up to three priorities. Remove one first.');
-      if (persistPriorityIds(date, [...ids, id])) {
+      if (await persistPriorityIds(date, [...ids, id])) {
         compassDraft = null;
         render();
         toast('Priority added.');
@@ -2090,7 +2092,7 @@
     }
     if (t.dataset.priorityRemove) {
       const ids=priorityIdsForDate(state.selectedDate).filter(id=>id!==t.dataset.priorityRemove);
-      if(persistPriorityIds(state.selectedDate,ids)){
+      if(await persistPriorityIds(state.selectedDate,ids)){
         render();toast('Priority removed. Your task remains in the agenda.');
         const next=[...document.querySelectorAll('[data-compass-choice]')]
           .find(input=>input.dataset.compassChoice===t.dataset.priorityRemove);
@@ -2108,7 +2110,7 @@
         const least=tasks.slice().sort((a,b)=>(priorityRank[b.priority]??1)-(priorityRank[a.priority]??1))[0];
         if(least){
           const reduced=[...compassChosen].filter(id=>id!==least.id);
-          if(!persistPriorityIds(state.selectedDate,reduced))return;
+          if(!await persistPriorityIds(state.selectedDate,reduced))return;
           toast(`Removed “${least.title}” from today's priorities. The task remains in the agenda.`);
         }
       }
@@ -2162,7 +2164,7 @@
       $(`[data-timer-preset="${n}"]`)?.focus({preventScroll:true});return;
     }
   });
-  $('#view-content').addEventListener('change', (e) => {
+  $('#view-content').addEventListener('change', async (e) => {
 
     if(e.target.matches('[data-compass-choice]')) {
       const id=e.target.dataset.compassChoice;
@@ -2171,7 +2173,7 @@
         if(next.size>=3){e.target.checked=false;toast('Choose up to three priorities.');return;}
         next.add(id);
       } else next.delete(id);
-      if (!persistPriorityIds(state.selectedDate, [...next])) {
+      if (!await persistPriorityIds(state.selectedDate, [...next])) {
         e.target.checked = priorityIdsForDate(state.selectedDate).includes(id);
         return;
       }

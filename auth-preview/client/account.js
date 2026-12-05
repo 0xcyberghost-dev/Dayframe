@@ -20,6 +20,7 @@ const passwordField = form.elements.password;
 const confirmField = form.elements.confirmPassword;
 const confirmError = document.querySelector('#confirm-error');
 
+const passwordChecklist = document.querySelector('#password-hint');
 const passwordRules = [...document.querySelectorAll('[data-password-rule]')];
 const passwordCompletion = document.querySelector('#password-completion');
 
@@ -36,7 +37,11 @@ function updatePasswordChecklist() {
   if (passwordCompletion.textContent !== summary) passwordCompletion.textContent = summary;
 }
 
-if (passwordCompletion) {
+if (passwordChecklist) {
+  passwordField.addEventListener('focus', () => {
+    passwordChecklist.hidden = false;
+    updatePasswordChecklist();
+  }, { once: true });
   passwordField.addEventListener('input', updatePasswordChecklist);
   passwordField.addEventListener('change', updatePasswordChecklist);
   window.addEventListener('pageshow', updatePasswordChecklist);

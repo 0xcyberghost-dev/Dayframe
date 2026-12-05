@@ -306,6 +306,15 @@ body:not(.email-verification) .account-entry[data-account-mode=login] #account-s
     font-size: 3.25rem;
     line-height: 1.05;
   }
+  body:not(.email-verification) .account-entry[data-account-mode=signup] {
+    width: 420px;
+    padding-block-start: 48px;
+  }
+  body:not(.email-verification) .account-entry[data-account-mode=signup] h1 {
+    max-width: none;
+    font-size: 3.5rem;
+    line-height: 1.05;
+  }
 }
 
 .password-reset-dialog {

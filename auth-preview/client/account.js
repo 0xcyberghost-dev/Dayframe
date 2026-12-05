@@ -166,7 +166,7 @@ form.addEventListener('submit', busy(form.querySelector('[type=submit]'), async 
     await showUser(user);
   }
 }, creating ? 'We couldn’t create your account.' :
-  'Could not sign in. Check your email and password and try again.'));
+  'Check your email and password, then try again.'));
 
 const resetDialog = document.querySelector('#password-reset-dialog');
 const resetForm = document.querySelector('#password-reset-form');

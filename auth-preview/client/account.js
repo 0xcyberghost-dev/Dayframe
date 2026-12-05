@@ -59,12 +59,12 @@ function showMismatch() {
 for (const field of [passwordField, confirmField]) field?.addEventListener('input', showMismatch);
 for (const toggle of document.querySelectorAll('[data-show-password]')) {
   const field = document.getElementById(toggle.dataset.showPassword);
-  const label = field.labels[0].textContent.toLowerCase();
+  const label = toggle.getAttribute('aria-label').slice('Show '.length);
   toggle.addEventListener('click', () => {
     const show = field.type === 'password';
     field.type = show ? 'text' : 'password';
-    toggle.textContent = show ? 'Hide' : 'Show';
     toggle.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} ${label}`);
+    toggle.querySelector('[data-eye-slash]').toggleAttribute('hidden', !show);
   });
 }
 const creating = entry.dataset.accountMode === 'signup';

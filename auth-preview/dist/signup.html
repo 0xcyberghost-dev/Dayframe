@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dayframe · Create your Dayframe account</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-  <link rel="stylesheet" href="./landing.css?v=2.4.12">
+  <link rel="stylesheet" href="./landing.css?v=2.4.13">
 </head>
 <body>
   <header class="site-header frame">
@@ -30,7 +30,11 @@
           <div class="account-label-row"><label for="password">Password</label></div>
           <div class="password-field">
             <input id="password" name="password" type="password" autocomplete="new-password" required maxlength="128" aria-describedby="password-hint" minlength="12">
-            <button class="account-link password-toggle" type="button" data-show-password="password" aria-label="Show password">Show</button>
+            <button class="account-link password-toggle" type="button" data-show-password="password" aria-controls="password" aria-label="Show password">
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path data-eye-slash d="m3 3 18 18" hidden/>
+              </svg>
+            </button>
           </div>
           <ul class="password-checklist" id="password-hint" role="list" hidden>
             <li data-password-rule="length"><span class="password-rule-icon" aria-hidden="true"></span><span>At least 12 characters<span class="password-rule-state"></span></span></li>
@@ -44,7 +48,11 @@
         <label for="confirm-password">Confirm password</label>
         <div class="password-field">
           <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required maxlength="128" aria-describedby="confirm-error">
-          <button class="account-link password-toggle" type="button" data-show-password="confirm-password" aria-label="Show confirmation password">Show</button>
+          <button class="account-link password-toggle" type="button" data-show-password="confirm-password" aria-controls="confirm-password" aria-label="Show confirmation password">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path data-eye-slash d="m3 3 18 18" hidden/>
+            </svg>
+          </button>
         </div>
         <small id="confirm-error" class="account-error" hidden>The passwords must match.</small>
       </div>

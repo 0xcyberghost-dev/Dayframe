@@ -33,7 +33,7 @@ function firebaseWebConfig() {
 }
 
 function bundle(outdir, firebaseConfig) {
-  const entryPoints = ['client/account.js', 'client/workspace.js', 'client/founder.js'];
+  const entryPoints = ['client/account.js', 'client/auth-action.js', 'client/workspace.js', 'client/founder.js'];
   buildSync({
     entryPoints,
     bundle: true,
@@ -51,7 +51,7 @@ function bundle(outdir, firebaseConfig) {
 function buildForHosting() {
   const config = firebaseWebConfig();
   const files = [
-    'index.html', 'login.html', 'signup.html', 'planner.html', 'landing.css', 'landing.js',
+    'index.html', 'login.html', 'signup.html', 'auth-action.html', 'auth-action.css', 'planner.html', 'landing.css', 'landing.js',
     'styles.css', 'workspace-boot.css', 'app.js', 'data-safety.js', 'compass-planner.js',
     'dayframe.webmanifest', 'dayframe-worker.js', 'dayframe-180.png', 'dayframe-192.png', 'dayframe-512.png',
     'dm-sans-latin-700-normal.woff2', 'dm-sans-OFL.txt', 'favicon.png'

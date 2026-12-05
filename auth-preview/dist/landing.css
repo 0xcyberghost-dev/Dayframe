@@ -239,8 +239,11 @@ a { color: inherit; }
 .account-link:hover { text-decoration: underline; }
 .account-link:disabled, .account-submit:disabled { opacity: .65; cursor: wait; }
 .password-field { position: relative; }
-.password-field input { padding-right: 70px; }
-.password-toggle { position: absolute; inset-block: 4px; right: 4px; min-width: 59px; }
+.password-field input { padding-right: 54px; }
+.password-toggle {
+  position: absolute; inset-block: 0; right: 4px; min-width: 44px;
+  display: grid; place-items: center; border-radius: 8px;
+}
 .password-checklist {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));

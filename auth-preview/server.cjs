@@ -14,11 +14,11 @@ const projectId = 'demo-dayframe-dev';
 const staticRoot = join(__dirname, 'dist');
 const adminPages = new Set(['/admin', '/admin/analytics', '/admin/feedback', '/admin/users', '/admin/health', '/admin/security', '/admin/super-admin']);
 const assets = new Set([
-  '/', '/index.html', '/login.html', '/signup.html', '/planner.html', '/admin',
-  '/landing.css', '/landing.js', '/styles.css', '/workspace-boot.css', '/app.js', '/data-safety.js',
+  '/', '/index.html', '/login.html', '/signup.html', '/auth/action', '/planner.html', '/admin',
+  '/landing.css', '/landing.js', '/auth-action.css', '/styles.css', '/workspace-boot.css', '/app.js', '/data-safety.js',
   '/compass-planner.js', '/dm-sans-latin-700-normal.woff2', '/dm-sans-OFL.txt', '/favicon.png',
   '/dayframe.webmanifest', '/dayframe-worker.js', '/dayframe-180.png', '/dayframe-192.png', '/dayframe-512.png',
-  '/generated/account.js', '/generated/workspace.js', '/generated/founder.js', '/admin.css'
+  '/generated/account.js', '/generated/auth-action.js', '/generated/workspace.js', '/generated/founder.js', '/admin.css'
 ]);
 const types = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8', '.woff2':'font/woff2', '.txt':'text/plain; charset=utf-8', '.png':'image/png', '.webmanifest':'application/manifest+json' };
@@ -70,7 +70,9 @@ function createPreviewServer(auth, db) {
         return send(response, 200, JSON.stringify(result), 'application/json; charset=utf-8');
       }
       if (request.method !== 'GET' || !(assets.has(path) || adminPages.has(path.replace(/\/$/, '')) || /^\/generated\/chunk-[A-Z0-9]{8}\.js$/.test(path))) return send(response, 404, 'Not found');
-      const file = path === '/' ? 'index.html' : adminPages.has(path.replace(/\/$/, '')) ? 'admin.html' : path.slice(1);
+      const file = path === '/' ? 'index.html'
+        : path === '/auth/action' ? 'auth-action.html'
+        : adminPages.has(path.replace(/\/$/, '')) ? 'admin.html' : path.slice(1);
       const filePath = path === '/admin.css' ? join(__dirname, file) : join(staticRoot, file);
       const body = await readFile(filePath);
       send(response, 200, body, types[extname(file)]);

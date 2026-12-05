@@ -7,8 +7,8 @@
   <meta name="description" content="Dayframe brings work, personal goals, and everyday commitments into one plan.">
   <title>Dayframe · Make time for what matters</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-  <link rel="stylesheet" href="./landing.css?v=2.5.10">
-  <script src="./landing.js" defer></script>
+  <link rel="stylesheet" href="./landing.css?v=2.5.11">
+  <script src="./landing.js?v=2.5.12" defer></script>
 </head>
 <body class="landing-page">
   <header class="site-header frame">
@@ -26,7 +26,7 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <h1 id="hero-title">Know what matters today.<br><em>Make time for it.</em></h1>
-        <p>Bring work, personal goals, and everyday commitments into one plan. Pick what matters, find time for it, and get started.</p>
+        <p>Bring work, personal goals, and everyday commitments into one plan. Add a task, choose what matters today, and give it your focus.</p>
         <div class="hero-actions">
           <a class="button primary" href="./signup.html">Start planning your day</a>
           <a class="button button-outline" href="#about">See how it works</a>
@@ -35,12 +35,12 @@
 
       <div class="hero-art">
         <div class="orbit" aria-hidden="true"></div>
-        <button class="art-mark" type="button" aria-label="Replay Dayframe logo animation">
+        <button class="art-mark" type="button" aria-label="Replay Dayframe hero animation">
           <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         </button>
         <ol class="sequence" aria-label="The Dayframe routine">
+          <li class="sequence-task"><span aria-hidden="true">+</span> Add a task</li>
           <li class="sequence-priority"><span aria-hidden="true">✓</span> Choose a priority</li>
-          <li class="sequence-time"><span aria-hidden="true">◷</span> Make time</li>
           <li class="sequence-focus"><span aria-hidden="true"></span> Start focus</li>
         </ol>
       </div>
@@ -50,29 +50,27 @@
       <h2 id="about-title">How Dayframe works</h2>
       <ol class="features">
         <li>
-          <div class="feature-illustration compass-illustration" aria-hidden="true">
-            <div class="task-row"><span class="task-marker"></span><span>Book an appointment</span></div>
-            <div class="task-row selected-task">
-              <svg class="priority-pin" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <path d="m16 3 5 5-2 1-3 4v3l-2 2-8-8 2-2h3l4-3 1-2Z"/><path d="m10 14-6 6"/>
-              </svg>
-              <strong>Catch up on email</strong>
+          <div class="feature-illustration agenda-illustration" aria-hidden="true">
+            <strong>My Day</strong>
+            <div class="illustration-task">
+              <span class="task-marker"></span>
+              <div><strong>Catch up on email</strong><small>25 minutes</small></div>
             </div>
-            <div class="task-row"><span class="task-marker"></span><span>Go for a walk</span></div>
           </div>
-          <p class="feature-name">Daily Compass</p>
-          <h3>Pick one priority</h3>
-          <p>Choose what you want to move forward today and turn it into one task you can start.</p>
+          <p class="feature-name">My Day</p>
+          <h3>Add your first task</h3>
+          <p>Pick something you want to get done, give it an estimated duration, and save it to My Day.</p>
         </li>
         <li>
-          <div class="feature-illustration calendar-illustration" aria-hidden="true">
-            <div class="timeline-row"><span>3:30 PM</span><span class="timeline-rule"></span></div>
-            <div class="timeline-block"><span class="timeline-time">4:00–4:25 PM</span><span>Catch up on email</span></div>
-            <div class="timeline-row"><span>4:30 PM</span><span class="timeline-rule"></span></div>
+          <div class="feature-illustration compass-illustration" aria-hidden="true">
+            <strong>My priorities for this day</strong>
+            <div class="illustration-task">
+              <div><strong>Catch up on email</strong><small>25 minutes · Not scheduled</small></div>
+            </div>
           </div>
-          <p class="feature-name">Calendar &amp; timetable</p>
-          <h3>Find time in your day</h3>
-          <p>See events and recurring commitments together. Choose a time that fits around what’s already planned.</p>
+          <p class="feature-name">Daily Compass</p>
+          <h3>Choose what matters today</h3>
+          <p>Pick a task from My Day as a priority. Start focusing right away or find a time for it later.</p>
         </li>
         <li>
           <div class="feature-illustration focus-illustration" aria-hidden="true">
@@ -80,8 +78,8 @@
             <strong>Catch up on email</strong>
           </div>
           <p class="feature-name">Focus Studio</p>
-          <h3>Do the work</h3>
-          <p>Start a timed session for the task you chose. When it’s done, mark it complete in My Day.</p>
+          <h3>Focus on your priority</h3>
+          <p>Open Focus Studio from your priority task. Start the timer and give that task your attention.</p>
         </li>
       </ol>
     </section>

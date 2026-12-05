@@ -115,8 +115,8 @@ a { color: inherit; }
 .sequence { pointer-events: none; position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .sequence li { position: absolute; display: flex; align-items: center; gap: .5rem; border: 1px solid #dfd1ff40; border-radius: .72rem; padding: .52rem .72rem; color: #fff; background: #34225af5; font-size: clamp(.7rem, 1.25vw, .86rem); font-weight: 650; white-space: nowrap; box-shadow: 0 .6rem 1.1rem #170f3355; }
 .sequence li span { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; background: #d4c5ff; border-radius: .35rem; color: #3f2974; font-size: .76rem; }
-.sequence-priority { top: 13%; left: 8%; }
-.sequence-time { right: 7%; top: 49%; }
+.sequence-task { top: 13%; left: 8%; }
+.sequence-priority { right: 7%; top: 49%; }
 .sequence-focus { bottom: 12%; left: 15%; }
 .sequence .sequence-focus span { background: #b8f0df; color: #125646; }
 .sequence-focus span::before { content: ""; width: 9px; height: 10px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
@@ -132,37 +132,49 @@ a { color: inherit; }
   gap: 6px; padding: 12px; border: 1px solid #e9e0f4; border-radius: 12px;
   background: #f8f5fd; color: var(--ink); font-size: .875rem; line-height: 1.2;
 }
-.task-row {
-  display: flex; align-items: center; gap: 8px; min-height: 29px;
-  padding: 4px 7px; border-radius: 6px; color: #655b73;
+.illustration-task {
+  display: flex; align-items: center; gap: 9px; padding: 10px 12px;
+  border: 1px solid #e0d5ef; border-radius: 8px; background: #fff;
 }
-.task-marker {
-  display: grid; place-items: center; flex: 0 0 15px; height: 15px;
-  border: 1px solid #b7acc8; border-radius: 4px; font-size: .7rem;
+.illustration-task small {
+  display: block; margin-top: 4px; color: #625a68; font-size: .75rem;
 }
-.selected-task { background: #e9defb; color: #412377; }
-.priority-pin { flex: 0 0 15px; color: #6746b4; }
-.timeline-row {
-  display: flex; align-items: center; gap: 8px; font-size: .8rem; color: #655b73;
-  font-variant-numeric: tabular-nums;
-}
-.timeline-rule { flex: 1; height: 1px; background: #ded4ea; }
-.timeline-block {
-  display: grid; gap: 3px; padding: 6px 8px; border: solid #ddccf5; border-width: 1px 1px 1px 3px;
-  border-left-color: #7858be; border-radius: 6px; background: #eee4fc; color: #412377;
-}
-.timeline-time { font-size: .9375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.task-marker { flex: 0 0 15px; height: 15px; border: 1px solid #a99abd; border-radius: 4px; }
+.compass-illustration .illustration-task { background: #eee5fb; color: #412377; }
 .focus-illustration {
   align-items: center; gap: 7px; background: #eff9f5; border-color: #d8efe6; color: #234b3e;
 }
 .illustration-ring {
   display: grid; place-items: center; width: 82px; aspect-ratio: 1; border-radius: 50%;
-  background: conic-gradient(#71c8a9 84%, #d7eee5 0);
+  background: #83cbb3;
 }
 .illustration-ring span {
   display: grid; place-items: center; width: 70px; aspect-ratio: 1; border-radius: 50%;
   background: #fafffc; color: #184b3a; font-size: 1.3rem; font-weight: 750;
   font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agenda-illustration.in-view .illustration-task {
+    animation: task-arrive 440ms cubic-bezier(.2,.75,.25,1) backwards;
+  }
+  .compass-illustration.in-view .illustration-task {
+    animation: priority-highlight 520ms ease-out 110ms backwards;
+  }
+  .focus-illustration.in-view .illustration-ring {
+    animation: timer-arrive 440ms cubic-bezier(.2,.75,.25,1) 220ms backwards;
+  }
+  @keyframes task-arrive {
+    from { opacity: .6; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes priority-highlight {
+    from { background-color: #fff; transform: scale(.97); }
+    to { background-color: #eee5fb; transform: scale(1); }
+  }
+  @keyframes timer-arrive {
+    from { opacity: .65; transform: scale(.88); }
+    to { opacity: 1; transform: scale(1); }
+  }
 }
 .areas { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 2rem; padding: clamp(1.5rem, 5vw, 3.5rem); border-radius: 1.6rem; background: #eee7fb; }
 .areas h2 { max-width: 15ch; }

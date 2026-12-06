@@ -850,3 +850,9 @@ summary.availability-summary:focus-visible {
 @media (max-width: 850px) {
   .focus-studio-layout { align-items: stretch; }
 }
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}

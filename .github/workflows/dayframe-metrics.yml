@@ -1,0 +1,56 @@
+name: Refresh Dayframe admin metrics
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 7:17 PM West Africa Time
+    - cron: '17 18 * * *'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: dayframe-production-metrics
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out Dayframe
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: auth-preview/package-lock.json
+
+      - name: Install refresh dependencies
+        working-directory: auth-preview
+        run: npm ci --omit=dev
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: dayframe-dev
+          workload_identity_provider: ${{ vars.DAYFRAME_METRICS_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.DAYFRAME_METRICS_SERVICE_ACCOUNT }}
+
+      - name: Refresh Firestore and GA4 metrics
+        working-directory: auth-preview
+        shell: bash
+        run: |
+          set -o pipefail
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          npm run metrics:refresh | tee "$log"
+          if ! grep -q '^GA4 website visitors in the last 30 days:' "$log"; then
+            echo "::error::The refresh did not retrieve GA4 metrics. Check the Google Analytics Data API and the service account's property access."
+            exit 1
+          fi

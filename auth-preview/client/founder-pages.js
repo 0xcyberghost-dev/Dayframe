@@ -134,21 +134,25 @@ async function overview(view, db, user) {
   ]);
   const summary = snapshot.value ?? {};
   const open = (feedback.value?.reports ?? []).filter(report => report.triage.status !== 'fixed');
-  const analyticsBox = el('section', null, 'admin-dashboard');
+  const analyticsBox = el('section', null, 'admin-dashboard admin-overview');
   const data = el('div', null, 'admin-dashboard-body');
   const dates = el('p');
   dates.setAttribute('aria-live', 'polite');
-  const filters = options(rangeOptions, 'admin-filters', 'Overview date range', 14, render);
+  const overviewRanges = rangeOptions.filter(([length]) => [1, 7, 30].includes(length));
+  const filters = options(overviewRanges, 'admin-filters', 'Overview date range', 1, render);
+  const refreshedAt = el('p', summary.generatedAt
+    ? `Last refreshed ${formatTime(summary.generatedAt)} · WAT`
+    : 'No metrics snapshot available', 'overview-refreshed');
   function render(length) {
     const selected = period(summary, length);
     dates.textContent = selected.label;
     const websiteVisitors = summary.websiteTraffic?.endDate === selected.days.at(-1)?.date
       ? summary.websiteTraffic?.periodTotals?.[length] : null;
     const cards = linkedCards([
-      ['Website visitors', websiteVisitors, 'primary', validCount(websiteVisitors) ? 'Selected period · GA4' : 'GA4 reporting unavailable', '/admin/analytics?tab=traffic'],
-      ['New sign-ups', selected.signups, '', 'Selected period', '/admin/analytics?tab=activation'],
-      ['Active planners', selected.totals.planningUsers, '', 'Selected period · tracked actions', '/admin/analytics?tab=usage'],
-      ['Open feedback', feedback.status === 'fulfilled' ? open.length : null, '', feedback.value?.cursor ? 'In latest 30 reports' : 'Current status', '/admin/feedback']
+      ['Active planners', selected.totals.planningUsers, '', 'Accounts that planned or completed work', '/admin/analytics?tab=usage'],
+      ['Website visitors', websiteVisitors, '', validCount(websiteVisitors) ? 'Unique visitors · GA4' : 'GA4 reporting unavailable', '/admin/analytics?tab=traffic'],
+      ['Total accounts', summary.registeredAccounts, '', 'Currently registered', '/admin/users'],
+      ['New sign-ups', selected.signups, '', 'Accounts created in this period', '/admin/analytics?tab=activation']
     ]);
     const chart = drawChart(selected.days, 'signups', 'Growth progression', 'New sign-ups by day · WAT');
     chart.classList.add('hero-chart');
@@ -156,10 +160,11 @@ async function overview(view, db, user) {
     if (firstPlans.some(day => validCount(day.firstPlans))) chart.append(drawChart(firstPlans, 'firstPlans', 'First useful plans', 'Completed within 24 hours of sign-up, by sign-up date'));
     data.replaceChildren(cards, chart);
   }
-  analyticsBox.append(filters, dates, data);
-  render(14);
+  analyticsBox.append(filters, dates, refreshedAt, data);
+  render(1);
   view.append(analyticsBox);
-  const attention = panel('Unresolved feedback', feedback.status === 'rejected' ? 'Feedback unavailable.' : open.length ? '' : 'No unresolved reports in the latest feedback.');
+  const attention = panel('Unresolved feedback', feedback.status === 'rejected' ? 'Feedback unavailable.'
+    : open.length ? `${open.length} unresolved in the latest feedback.` : 'No unresolved reports in the latest feedback.');
   const list = el('ul');
   for (const report of open.slice(0, 4)) {
     const item = el('li');
@@ -176,12 +181,8 @@ async function overview(view, db, user) {
     alerts.append(el('p', `Latest · ${latest.count} denied admin service requests · ${formatTime(latest.start)}`));
   }
   alerts.append(link('View signal coverage', '/admin/security'));
-  const accountTotal = panel('Lifetime registrations on record', validCount(summary.registeredAccounts)
-    ? `${summary.registeredAccounts.toLocaleString('en-GB')} accounts currently recorded by Firebase Authentication`
-    : 'Data unavailable');
-  if (summary.generatedAt) accountTotal.append(el('p', `Snapshot refreshed ${formatTime(summary.generatedAt)}`));
   const extra = el('div', null, 'admin-section-grid');
-  extra.append(accountTotal, attention, alerts);
+  extra.append(attention, alerts);
   view.append(extra);
 }
 

@@ -1,0 +1,20 @@
+# Verified browser storage identifiers and test fixtures flagged as generic API keys.
+142e0fac8174632caba185f891dc2147676df95a:dist/app.js:generic-api-key:11
+28c3200d233f8eccab32ba25d6d8a6ff293d5cc3:docs/product/DAILY_COMPASS_APPROVED_PLAN_SLICE.md:generic-api-key:20
+2c458c10d062d3174f2d68fd345bd2f847afda6c:dist/app.js:generic-api-key:10
+3aa3931ffbad15dbd742c7caab563a4499807735:dist/app.js:generic-api-key:5
+3aa3931ffbad15dbd742c7caab563a4499807735:dist/app.js:generic-api-key:7
+5989d483310ccebc8b644ec387983ce61b048e29:dist/data-safety.js:generic-api-key:9
+794cbdeff6e65c26693a8fbf79b7ee392c34cc53:auth-preview/dist/app.js:generic-api-key:10
+794cbdeff6e65c26693a8fbf79b7ee392c34cc53:auth-preview/dist/app.js:generic-api-key:11
+794cbdeff6e65c26693a8fbf79b7ee392c34cc53:auth-preview/dist/app.js:generic-api-key:5
+794cbdeff6e65c26693a8fbf79b7ee392c34cc53:auth-preview/dist/app.js:generic-api-key:7
+794cbdeff6e65c26693a8fbf79b7ee392c34cc53:auth-preview/dist/data-safety.js:generic-api-key:9
+9af20a5e8757d71d6b6d6c8faff7fa47cbd6b3ae:checkpoints/landing-v2.5.10/dist/app.js:generic-api-key:10
+9af20a5e8757d71d6b6d6c8faff7fa47cbd6b3ae:checkpoints/landing-v2.5.10/dist/app.js:generic-api-key:11
+9af20a5e8757d71d6b6d6c8faff7fa47cbd6b3ae:checkpoints/landing-v2.5.10/dist/app.js:generic-api-key:5
+9af20a5e8757d71d6b6d6c8faff7fa47cbd6b3ae:checkpoints/landing-v2.5.10/dist/app.js:generic-api-key:7
+9af20a5e8757d71d6b6d6c8faff7fa47cbd6b3ae:checkpoints/landing-v2.5.10/dist/data-safety.js:generic-api-key:9
+cf4bf83018e5b3ea2998922b76feb6d7801ff65b:tests/browser_smoke.py:generic-api-key:332
+de03a435e7c6f08e5088e5b42944b1378513b371:tests/real_origin_storage.py:generic-api-key:16
+de03a435e7c6f08e5088e5b42944b1378513b371:tests/real_origin_storage.py:generic-api-key:36

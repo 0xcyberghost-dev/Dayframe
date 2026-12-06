@@ -619,7 +619,7 @@
     const planned = tasks.reduce((n, t) => n + Number(t.duration || 0), 0) + periodsOn(date, true).reduce((n, p) => n + Number(p.duration || 0), 0);
     const focusMins = state.focusLog.filter(s => s.date === date).reduce((n, s) => n + s.minutes, 0);
     const selectedIsToday = date === today();
-    return `<div class="content-grid"><div class="main-column"><section class="welcome"><div class="eyebrow">YOUR DAILY COMMAND CENTER</div><div class="welcome-row"><div><h1>${selectedIsToday ? `${getGreeting()}${state.settings.name ? `, ${esc(state.settings.name)}` : ''} <span aria-hidden="true">✳</span>` : dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric' })}</h1></div><button class="date-jump" data-pick-date="1">${ico('calendar')} ${dateLabel(date, { month: 'short', day: 'numeric', year: 'numeric' })}</button></div><input id="date-picker-inline" class="date-input" type="date" value="${date}" aria-label="Jump to date" />${weekStrip()}</section>${quickCapturePanel()}
+    return `<div class="content-grid"><div class="main-column"><section class="welcome"><div class="eyebrow">YOUR DAILY COMMAND CENTER</div><div class="welcome-row"><div><h1>${selectedIsToday ? `${getGreeting()}${state.settings.name ? `, ${esc(state.settings.name)}` : ''} <span aria-hidden="true">✳</span>` : dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric' })}</h1></div><label class="date-jump">${ico('calendar')}<span aria-hidden="true">${dateLabel(date, { month: 'short', day: 'numeric', year: 'numeric' })}</span><input id="date-picker-inline" class="date-input" type="date" value="${date}" aria-label="Jump to date" /></label></div>${weekStrip()}</section>${quickCapturePanel()}
       <div class="stats-grid">${statCard('Tasks completed', `${p.done}<small> / ${p.total}</small>`, 'For the selected day', 'check-circle', 'lilac')}${statCard('Time planned', `${hours(planned)}`, 'Tasks and commitments', 'clock', 'peach')}${statCard('Focus logged', `${hours(focusMins)}`, 'Finished focus sessions', 'sparkles', 'mint')}</div>
       ${renderDailyCompass(date)}
       <div class="section-heading"><div><h2>${selectedIsToday ? "Today's agenda" : 'Daily agenda'}</h2><span>${tasks.length} activities ${state.search ? ' · Search results' : ''}</span></div><div class="section-tools">${selectionAction()}<button class="outline-button" data-auto-plan="1" title="Preview times for one-time unscheduled tasks">${ico('sparkles')} Auto-arrange</button>${lastArrangeUndo ? `<button class="outline-button" data-undo-arrange="1">Undo arrangement</button>` : ''}<button class="subtle-button" data-add="1">+ Add task</button></div></div>${selectionToolbar()}${taskList(tasks, date, 'No tasks for this day yet.', true)}
@@ -2155,7 +2155,6 @@
         location.reload();
       });return;
     }
-    if (t.dataset.pickDate) { const pick = $('#date-picker-inline'); if (pick) { try { pick.showPicker(); } catch { pick.focus(); pick.click(); } } return; }
     if (t.dataset.timerPreset) {
       if(focusSessionLocked()) return;
       const n=Number(t.dataset.timerPreset);

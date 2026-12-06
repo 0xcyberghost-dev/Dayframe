@@ -20,7 +20,7 @@ const ranges = [1, 3, 7, 14, 30];
 const features = ['prioritiesSaved', 'tasksCompleted', 'focusFinished'];
 const dateKey = day => new Date(day).toISOString().slice(0, 10);
 
-async function refreshFounderMetrics(db, auth, now = new Date()) {
+async function refreshFounderMetrics(db, auth, now = new Date(), loadWebsiteTraffic) {
   const owner = await db.doc('founderAccess/owner').get();
   if (!owner.exists) throw new Error('Configure founderAccess/owner before publishing metrics.');
 
@@ -212,6 +212,16 @@ async function refreshFounderMetrics(db, auth, now = new Date()) {
   const summary = { ...counts, healthIssues, healthIssuesTruncated: healthGroups.size > healthIssues.length, activityStartedOn, days, periodTotals, ...(focusStartedOn ? { focusStartedOn } : {}),
     ...(Number.isFinite(lifecycleStart) ? { lifecycleStartedAt: new Date(lifecycleStart).toISOString(),
       retention: [...weeks.values()].sort((a, b) => b.week.localeCompare(a.week)) } : {}) };
+  if (loadWebsiteTraffic) {
+    try {
+      summary.websiteTraffic = await loadWebsiteTraffic(today);
+    } catch (error) {
+      console.warn(`GA4 website visitors unavailable: ${error.message}`);
+      if (previous?.websiteTraffic) summary.websiteTraffic = previous.websiteTraffic;
+    }
+  } else if (previous?.websiteTraffic) {
+    summary.websiteTraffic = previous.websiteTraffic;
+  }
   await overview.set(summary);
   return summary;
 }
@@ -220,6 +230,49 @@ function validCompletionDate(date) {
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const value = new Date(`${date}T00:00:00Z`);
   return Number.isFinite(value.getTime()) && value.toISOString().slice(0, 10) === date;
+}
+
+async function readWebsiteTraffic(propertyId, today) {
+  const { GoogleAuth } = require('google-auth-library');
+  const client = await new GoogleAuth({
+    scopes: ['https://www.googleapis.com/auth/analytics.readonly']
+  }).getClient();
+  const url = `https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}`;
+  const endDate = dateKey(today);
+  const report = length => ({
+    dateRanges: [{ startDate: dateKey(today - (length - 1) * dayMs), endDate }],
+    metrics: [{ name: 'totalUsers' }],
+    dimensionFilter: {
+      filter: { fieldName: 'pageLocation', stringFilter: {
+        matchType: 'FULL_REGEXP', value: '^https://dayframe[.]me/(index[.]html)?([?].*)?$'
+      } }
+    }
+  });
+  const [{ data: totals }, { data: daily }] = await Promise.all([
+    client.request({ url: `${url}:batchRunReports`, method: 'POST', data: { requests: ranges.map(report) } }),
+    client.request({ url: `${url}:runReport`, method: 'POST',
+      data: { ...report(30), dimensions: [{ name: 'date' }] } })
+  ]);
+  if (totals.reports?.length !== ranges.length) throw new Error('Incomplete GA4 reporting response.');
+  function count(row) {
+    if (!row) return 0;
+    const value = Number(row.metricValues?.[0]?.value);
+    if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid GA4 visitor count.');
+    return value;
+  }
+  const days = Object.fromEntries(Array.from({ length: 30 }, (_, index) => [
+    dateKey(today - index * dayMs), 0
+  ]));
+  for (const row of daily.rows ?? []) {
+    const date = row.dimensionValues?.[0]?.value?.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+    if (Object.hasOwn(days, date)) days[date] = count(row);
+  }
+  return {
+    endDate, days,
+    periodTotals: Object.fromEntries(ranges.map((length, index) => [
+      length, count(totals.reports[index].rows?.[0])
+    ]))
+  };
 }
 
 async function main() {

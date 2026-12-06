@@ -142,8 +142,10 @@ async function overview(view, db, user) {
   function render(length) {
     const selected = period(summary, length);
     dates.textContent = selected.label;
+    const websiteVisitors = summary.websiteTraffic?.endDate === selected.days.at(-1)?.date
+      ? summary.websiteTraffic?.periodTotals?.[length] : null;
     const cards = linkedCards([
-      ['Website visitors', null, 'primary', 'Tracking not started', '/admin/analytics?tab=traffic'],
+      ['Website visitors', websiteVisitors, 'primary', validCount(websiteVisitors) ? 'Selected period · GA4' : 'GA4 reporting unavailable', '/admin/analytics?tab=traffic'],
       ['New sign-ups', selected.signups, '', 'Selected period', '/admin/analytics?tab=activation'],
       ['Active planners', selected.totals.planningUsers, '', 'Selected period · tracked actions', '/admin/analytics?tab=usage'],
       ['Open feedback', feedback.status === 'fulfilled' ? open.length : null, '', feedback.value?.cursor ? 'In latest 30 reports' : 'Current status', '/admin/feedback']
@@ -152,7 +154,6 @@ async function overview(view, db, user) {
     chart.classList.add('hero-chart');
     const firstPlans = selected.days.map(day => ({ ...day, firstPlans: day.activation?.eligible ? day.activation.planned : null }));
     if (firstPlans.some(day => validCount(day.firstPlans))) chart.append(drawChart(firstPlans, 'firstPlans', 'First useful plans', 'Completed within 24 hours of sign-up, by sign-up date'));
-    chart.append(el('p', 'Website visitor tracking has not started. Each stage shows its own count.'));
     data.replaceChildren(cards, chart);
   }
   analyticsBox.append(filters, dates, data);
@@ -199,12 +200,14 @@ async function analytics(view, db) {
     data.replaceChildren(dateInfo);
     if (coverage) data.append(el('p', coverage));
     if (active === 'traffic') {
+      const traffic = summary.websiteTraffic?.endDate === days.at(-1)?.date ? summary.websiteTraffic : null;
+      const websiteVisitors = traffic?.periodTotals?.[length];
       data.append(metricCards([
-        ['Website visitors', null, '', 'Tracking not started'],
+        ['Website visitors', websiteVisitors, '', validCount(websiteVisitors) ? 'Selected period · GA4' : 'GA4 reporting unavailable'],
         ['Signed-in users', totals.uniqueVisitors, 'visitors', 'Distinct accounts that opened Dayframe'],
         ['Active planners', totals.planningUsers, 'actions', 'Added or scheduled work, saved a priority, or completed a task']
       ]), drawChart(days, 'visitors', 'Signed-in workspace visits', 'Distinct accounts per day'),
-      table(['Date', 'Website visitors', 'Signed-in users'], [...days].reverse().map(day => [day.date, null, day.visitors]), 'Exact traffic values'),
+      table(['Date', 'Website visitors', 'Signed-in users'], [...days].reverse().map(day => [day.date, traffic?.days?.[day.date], day.visitors]), 'Exact traffic values'),
       panel('Traffic sources', 'Tracking not started for campaign, search, social, referral, and direct or unknown traffic.'),
       panel('Approximate country'));
       data.lastChild.append(table(['Country', 'Website visitors', 'Sign-ups'], [['Unknown', null, null]], 'Country totals'));

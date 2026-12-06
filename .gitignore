@@ -4,6 +4,12 @@
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+client_secret*.json
+dayframe-local-oauth*.json
+serviceAccountKey*.json
+application_default_credentials.json
 
 # ChatGPT Sites local checkout and hosting metadata
 .openai/

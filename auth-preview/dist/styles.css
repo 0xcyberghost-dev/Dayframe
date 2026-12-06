@@ -530,7 +530,7 @@ summary.availability-summary:focus-visible {
 .ampm-fields.clock-24h { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .settings-btn[aria-current="page"] { color: #564dd1; background: #eeebfc; }
 #settings-title { width: fit-content; }
-#settings-title:focus-visible { outline: 2px solid #8d80ea; outline-offset: 4px; border-radius: 4px; }
+#settings-title:focus, #view-content:focus { outline: none; }
 #settings-name-form label { color: #303953; font-size: .875rem; }
 #settings-name-form input { border-color: #aaa2dd; background: #fcfbff; }
 .settings-account-actions { justify-content: flex-start; }

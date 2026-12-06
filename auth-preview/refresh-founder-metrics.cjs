@@ -281,7 +281,16 @@ async function main() {
   }
   const app = initializeApp({ projectId, credential: applicationDefault() });
   try {
-    const summary = await refreshFounderMetrics(getFirestore(app), getAuth(app));
+    const propertyId = process.env.GA4_PROPERTY_ID ?? '565597215';
+    if (!/^\d+$/.test(propertyId)) throw new Error('GA4_PROPERTY_ID must be a numeric property ID.');
+    let websiteTraffic;
+    const summary = await refreshFounderMetrics(getFirestore(app), getAuth(app), new Date(), async today => {
+      websiteTraffic = await readWebsiteTraffic(propertyId, today);
+      return websiteTraffic;
+    });
+    if (websiteTraffic) {
+      console.log('GA4 website visitors in the last 30 days:', websiteTraffic.periodTotals[30]);
+    }
     console.log(`Updated founder metrics for ${projectId} at ${summary.generatedAt}.`);
   } finally {
     await deleteApp(app);

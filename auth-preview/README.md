@@ -52,6 +52,12 @@ The Hosting build uses the public Firebase Web SDK directly. The local emulator 
 
 Visitors can create an account and start onboarding after verifying their email. Workspace access requires a verified email and an email-and-password sign-in. Existing workspaces still use their Firebase Authentication UID. Legacy disabled access records and deletion locks continue to restrict access. Switch to the updated account-cleanup script before deploying these rules, so any account deleted going forward keeps its access block. Test a fresh sign-up and cross-account isolation after deployment.
 
+### Landing page analytics
+
+Enable Google Analytics for `dayframe-dev` and copy its web stream's `G-…` Measurement ID into `firebase.web.local.json` as `measurementId`. Running `npm run deploy:hosting` includes the Google tag on the public landing page. A build without a Measurement ID leaves tracking off.
+
+Open `https://dayframe.me/` after deployment and check **Reports → Realtime** in Google Analytics for `page_view` and `signup_click`. The latter measures clicks on the signup button. Firebase Authentication remains the source for completed registrations, and the existing founder dashboard continues to read its Firestore snapshot.
+
 ### Founder Google sign-in on the Firebase URL
 
 **Continue with Google** appears on the deployed founder page at `/admin`. It redirects in the same tab and comes back to Dayframe, which avoids popup blockers. In Firebase Authentication, enable the Google provider and confirm the exact deployed host is an authorized domain. In the Google OAuth client configured for Firebase, confirm the redirect URI matches the host, for example `https://dayframe-dev.web.app/__/auth/handler`. Dayframe uses that same host for Firebase auth helpers. See [Firebase redirect guidance](https://firebase.google.com/docs/auth/web/redirect-best-practices).

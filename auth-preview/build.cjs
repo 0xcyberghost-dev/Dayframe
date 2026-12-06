@@ -1,7 +1,7 @@
 'use strict';
 
 const { buildSync } = require('esbuild');
-const { copyFileSync, mkdtempSync, readFileSync, renameSync, rmSync } = require('node:fs');
+const { copyFileSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const projectId = 'dayframe-dev';
@@ -28,6 +28,9 @@ function firebaseWebConfig() {
   }
   if (!config.apiKey?.trim() || !config.appId?.includes(':web:')) {
     throw new Error('Copy the web apiKey and appId values from Firebase Console.');
+  }
+  if (config.measurementId && !/^G-[A-Z0-9]+$/.test(config.measurementId)) {
+    throw new Error(`Use the GA4 web stream Measurement ID (G-…) in ${file}.`);
   }
   return config;
 }
@@ -59,6 +62,12 @@ function buildForHosting() {
   const staging = mkdtempSync(join(__dirname, '.firebase-hosting-'));
   try {
     for (const file of files) copyFileSync(join(__dirname, 'dist', file), join(staging, file));
+    if (config.measurementId) {
+      const index = join(staging, 'index.html');
+      const tag = `  <script src="/landing-analytics.js" data-measurement-id="${config.measurementId}" defer></script>\n`;
+      writeFileSync(index, readFileSync(index, 'utf8').replace('</head>', tag + '</head>'));
+      copyFileSync(join(__dirname, 'dist', 'landing-analytics.js'), join(staging, 'landing-analytics.js'));
+    }
     copyFileSync(join(__dirname, 'dist', 'admin.html'), join(staging, 'admin.html'));
     copyFileSync(join(__dirname, 'admin.css'), join(staging, 'admin.css'));
     bundle(join(staging, 'generated'), config);

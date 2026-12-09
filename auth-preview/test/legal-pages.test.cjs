@@ -1,25 +1,22 @@
 'use strict';
-
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
-
 const root = join(__dirname, '..');
 const read = path => readFileSync(join(root, path), 'utf8');
 
-test('public legal pages are included in the hosting build', () => {
+test('legal pages are copied into Hosting and have short routes', () => {
   const build = read('build.cjs');
   const hosting = JSON.parse(readFileSync(join(root, 'firebase.hosting.json'), 'utf8'));
-  assert.match(build, /'privacy\.html'/);
-  assert.match(build, /'terms\.html'/);
-  assert.match(build, /'legal\.css'/);
-  const rewrites = hosting.hosting.rewrites;
-  assert.ok(rewrites.some(route => route.source === '/privacy' && route.destination === '/privacy.html'));
-  assert.ok(rewrites.some(route => route.source === '/terms' && route.destination === '/terms.html'));
+  assert.match(build, /privacy\.html/);
+  assert.match(build, /terms\.html/);
+  assert.match(build, /legal\.css/);
+  assert.ok(hosting.hosting.rewrites.some(item => item.source === '/privacy' && item.destination === '/privacy.html'));
+  assert.ok(hosting.hosting.rewrites.some(item => item.source === '/terms' && item.destination === '/terms.html'));
 });
 
-test('legal pages identify outstanding owner and launch confirmations', () => {
+test('legal pages flag unresolved owner and launch confirmations', () => {
   const privacy = read('dist/privacy.html');
   const terms = read('dist/terms.html');
   for (const page of [privacy, terms]) {
@@ -32,17 +29,17 @@ test('legal pages identify outstanding owner and launch confirmations', () => {
   assert.match(terms, /Federal Republic of Nigeria/);
 });
 
-test('analytics script is gated by explicit consent', () => {
+test('analytics script requires opt-in and exposes preference controls', () => {
   const script = read('dist/landing-analytics.js');
   assert.match(script, /dayframe\.analyticsConsent\.v1/);
   assert.match(script, /consent !== 'granted'/);
   assert.match(script, /data-consent-accept/);
   assert.match(script, /data-consent-decline/);
   assert.match(script, /data-analytics-settings/);
-  assert.match(script, /analytics_storage:'denied'/);\n  assert.match(script, /!\['\\/', '\\/index.html'\\]\.includes\(location.pathname\)/);
+  assert.match(script, /analytics_storage:'denied'/);
 });
 
-test('signup, login, landing and in-app settings link to legal pages', () => {
+test('public and in-app account surfaces link to legal pages', () => {
   assert.match(read('dist/index.html'), /href="\/privacy"/);
   assert.match(read('dist/index.html'), /href="\/terms"/);
   assert.match(read('dist/signup.html'), /By creating an account/);

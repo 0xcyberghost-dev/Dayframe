@@ -323,6 +323,7 @@ async function openWorkspace() {
   }
   install = setupDayframeInstall();
   window.dayframeAccount = {
+    uid: user.uid,
     install,
     storage: prepareLocalWorkspace(user, profile.data(), preferences?.data(), areas, tasks, events, days, focusSessions ?? []),
     focusHistoryUnavailable: focusSessions === null,

@@ -39,7 +39,7 @@ test('analytics script is gated by explicit consent', () => {
   assert.match(script, /data-consent-accept/);
   assert.match(script, /data-consent-decline/);
   assert.match(script, /data-analytics-settings/);
-  assert.match(script, /analytics_storage:'denied'/);
+  assert.match(script, /analytics_storage:'denied'/);\n  assert.match(script, /!\['\\/', '\\/index.html'\\]\.includes\(location.pathname\)/);
 });
 
 test('signup, login, landing and in-app settings link to legal pages', () => {

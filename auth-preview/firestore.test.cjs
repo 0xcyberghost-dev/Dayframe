@@ -139,6 +139,45 @@ test('planner changes accept normal fields and deny access from a second verifie
   assert.equal((await getDoc(eventRef)).exists(), false);
 });
 
+test('weekly schedule commitments persist for their verified owner only', async () => {
+  const alice = passwordContext('alice', { email_verified: true });
+  const bob = passwordContext('bob', { email_verified: true });
+  const path = 'users/alice/timetable/university-lecture';
+  const period = {
+    subject: 'University lecture',
+    weekdays: [0, 2, 4],
+    time: '09:30',
+    duration: 90,
+    location: 'Lecture theatre',
+    color: 'blue',
+    showInDay: true
+  };
+
+  await assertSucceeds(setDoc(doc(alice, path), period));
+  assert.deepEqual((await assertSucceeds(getDoc(doc(alice, path)))).data(), period);
+  await assertFails(getDoc(doc(bob, path)));
+  await assertFails(setDoc(doc(bob, path), period));
+
+  for (const patch of [
+    { subject: '   ' },
+    { weekdays: [1, 1] },
+    { weekdays: [7] },
+    { time: '25:00' },
+    { duration: 10 },
+    { color: 'not-a-dayframe-color' },
+    { showInDay: 'yes' },
+    { owner: 'bob' }
+  ]) {
+    await assertFails(setDoc(doc(alice, path), { ...period, ...patch }));
+  }
+
+  const updated = { ...period, weekdays: [1, 3], time: '10:00' };
+  await assertSucceeds(setDoc(doc(alice, path), updated));
+  assert.deepEqual((await assertSucceeds(getDoc(doc(alice, path)))).data(), updated);
+  await assertSucceeds(deleteDoc(doc(alice, path)));
+  assert.equal((await assertSucceeds(getDoc(doc(alice, path)))).exists(), false);
+});
+
 test('settings are validated and scoped to one account and feedback can only be read by the founder', async () => {
   const email = 'bob@example.test';
   const member = passwordContext('bob', { email_verified: true, email });

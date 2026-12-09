@@ -90,7 +90,7 @@
     } catch { return {}; }
   })();
   const validViews = new Set(['today', 'calendar', 'upcoming', 'all', 'timetable', 'focus', 'resources', 'workspace', 'settings', 'area']);
-  const validSavedDate = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value);
+  const validSavedDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
   const safeStore = DayframeDataSafety.createStore(account?.storage ?? localStorage);
   safeStore.recover(); // Roll back any interrupted multi-key write before reading records.
   const loadJSON = (key, fallback) => safeStore.read(key, fallback);
@@ -215,7 +215,7 @@
     timetable: Array.isArray(loadJSON(TIMETABLE_KEY, [])) ? loadJSON(TIMETABLE_KEY, []).filter(p => p && typeof p.id === 'string' && typeof p.subject === 'string' && Array.isArray(p.weekdays) && p.weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && /^\d{2}:\d{2}$/.test(p.time || '') && Number(p.duration) >= 15 && Number(p.duration) <= 480) : [],
     view: validViews.has(savedUiState.view) ? savedUiState.view : 'today',
     selectedDate: validSavedDate(savedUiState.selectedDate) ? savedUiState.selectedDate : today(),
-    calendarMonth: typeof savedUiState.calendarMonth === 'string' && /^\\d{4}-\\d{2}$/.test(savedUiState.calendarMonth) ? savedUiState.calendarMonth : today().slice(0, 7),
+    calendarMonth: typeof savedUiState.calendarMonth === 'string' && /^\d{4}-\d{2}$/.test(savedUiState.calendarMonth) ? savedUiState.calendarMonth : today().slice(0, 7),
     activeArea: Object.hasOwn(categories, savedUiState.activeArea) ? savedUiState.activeArea : (Object.keys(categories)[0] || 'personal'),
     search: '',
     focus: {

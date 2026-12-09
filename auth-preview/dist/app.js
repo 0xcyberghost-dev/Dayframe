@@ -213,7 +213,7 @@
     plans: Array.isArray(loadJSON(PLANS_KEY, [])) ? loadJSON(PLANS_KEY, []) : [],
     priorities: Array.isArray(loadJSON(PRIORITIES_KEY, [])) ? loadJSON(PRIORITIES_KEY, []) : [],
     timetable: Array.isArray(loadJSON(TIMETABLE_KEY, [])) ? loadJSON(TIMETABLE_KEY, []).filter(p => p && typeof p.id === 'string' && typeof p.subject === 'string' && Array.isArray(p.weekdays) && p.weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && /^\d{2}:\d{2}$/.test(p.time || '') && Number(p.duration) >= 15 && Number(p.duration) <= 480) : [],
-    view: validViews.has(savedUiState.view) ? savedUiState.view : 'today',
+    view: validViews.has(savedUiState.view) && (savedUiState.view !== 'area' || Object.hasOwn(categories, savedUiState.activeArea)) ? savedUiState.view : 'today',
     selectedDate: validSavedDate(savedUiState.selectedDate) ? savedUiState.selectedDate : today(),
     calendarMonth: typeof savedUiState.calendarMonth === 'string' && /^\d{4}-\d{2}$/.test(savedUiState.calendarMonth) ? savedUiState.calendarMonth : today().slice(0, 7),
     activeArea: Object.hasOwn(categories, savedUiState.activeArea) ? savedUiState.activeArea : (Object.keys(categories)[0] || 'personal'),
@@ -2660,7 +2660,7 @@
   uiStateRestored = true;
   if (onboardingScreen.hidden && Number.isFinite(savedUiState.scrollY) && savedUiState.scrollY > 0) {
     requestAnimationFrame(() => {
-      window.scrollTo({ top: Math.max(0, Math.min(savedUiState.scrollY, document.documentElement.scrollHeight)), behavior: 'instant' });
+      window.scrollTo({ top: Math.max(0, Math.min(savedUiState.scrollY, document.documentElement.scrollHeight)), behavior: 'auto' });
       persistWorkspaceUiState();
     });
   } else {

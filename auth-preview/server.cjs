@@ -14,7 +14,7 @@ const projectId = 'demo-dayframe-dev';
 const staticRoot = join(__dirname, 'dist');
 const adminPages = new Set(['/admin', '/admin/analytics', '/admin/feedback', '/admin/users', '/admin/health', '/admin/security', '/admin/super-admin']);
 const assets = new Set([
-  '/', '/index.html', '/login.html', '/signup.html', '/auth/action', '/planner.html', '/admin',
+  '/', '/index.html', '/login.html', '/signup.html', '/privacy', '/privacy.html', '/terms', '/terms.html', '/legal.css', '/auth/action', '/planner.html', '/admin',
   '/landing.css', '/landing.js', '/auth-action.css', '/styles.css', '/workspace-boot.css', '/app.js', '/data-safety.js',
   '/compass-planner.js', '/dm-sans-latin-700-normal.woff2', '/dm-sans-OFL.txt', '/favicon.png',
   '/dayframe.webmanifest', '/dayframe-worker.js', '/dayframe-180.png', '/dayframe-192.png', '/dayframe-512.png',
@@ -72,6 +72,8 @@ function createPreviewServer(auth, db) {
       if (request.method !== 'GET' || !(assets.has(path) || adminPages.has(path.replace(/\/$/, '')) || /^\/generated\/chunk-[A-Z0-9]{8}\.js$/.test(path))) return send(response, 404, 'Not found');
       const file = path === '/' ? 'index.html'
         : path === '/auth/action' ? 'auth-action.html'
+        : path === '/privacy' ? 'privacy.html'
+        : path === '/terms' ? 'terms.html'
         : adminPages.has(path.replace(/\/$/, '')) ? 'admin.html' : path.slice(1);
       const filePath = path === '/admin.css' ? join(__dirname, file) : join(staticRoot, file);
       const body = await readFile(filePath);

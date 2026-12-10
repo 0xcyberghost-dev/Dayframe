@@ -54,7 +54,7 @@ function bundle(outdir, firebaseConfig) {
 function buildForHosting() {
   const config = firebaseWebConfig();
   const files = [
-    'index.html', 'login.html', 'signup.html', 'auth-action.html', 'auth-action.css', 'planner.html', 'landing.css', 'landing.js',
+    'index.html', 'login.html', 'signup.html', 'auth-action.html', 'auth-action.css', 'planner.html', 'landing.css', 'landing.js', 'privacy.html', 'terms.html', 'legal.css', 'landing-analytics.js',
     'styles.css', 'workspace-boot.css', 'app.js', 'data-safety.js', 'compass-planner.js',
     'dayframe.webmanifest', 'dayframe-worker.js', 'dayframe-180.png', 'dayframe-192.png', 'dayframe-512.png',
     'dm-sans-latin-700-normal.woff2', 'dm-sans-OFL.txt', 'favicon.png'
@@ -66,8 +66,10 @@ function buildForHosting() {
       const index = join(staging, 'index.html');
       const tag = `  <script src="/landing-analytics.js" data-measurement-id="${config.measurementId}" defer></script>\n`;
       writeFileSync(index, readFileSync(index, 'utf8').replace('</head>', tag + '</head>'));
-      copyFileSync(join(__dirname, 'dist', 'landing-analytics.js'), join(staging, 'landing-analytics.js'));
     }
+    const privacyPage = join(staging, 'privacy.html');
+    writeFileSync(privacyPage, readFileSync(privacyPage, 'utf8')
+      .replace('__DAYFRAME_MEASUREMENT_ID__', config.measurementId || ''));
     copyFileSync(join(__dirname, 'dist', 'admin.html'), join(staging, 'admin.html'));
     copyFileSync(join(__dirname, 'admin.css'), join(staging, 'admin.css'));
     bundle(join(staging, 'generated'), config);

@@ -7,7 +7,7 @@ Dayframe is a planning and focus service available at https://dayframe.me. This 
 
 ## 1. Who is responsible
 
-Dayframe is the name of the service. The operator of Dayframe determines why and how personal information is processed and acts as the data controller for the purposes of applicable data-protection law. For privacy questions and requests, contact **hello@dayframe.me**. The operator's full legal name and business address should be supplied in the service's business/contact disclosures as soon as those details are settled; this policy does not invent a registered company or street address.
+Dayframe is operated by the individual or business responsible for the service (the “Dayframe operator”). The Dayframe operator determines why and how personal information is processed and acts as the data controller for the purposes of applicable data-protection law. For privacy questions and requests, contact **hello@dayframe.me**.
 
 ## 2. Information we handle
 
@@ -42,7 +42,7 @@ Google may process information on infrastructure in countries other than the cou
 
 ## 5. Optional website analytics and cookies
 
-Dayframe may configure Google Analytics 4 (GA4) on its public landing page to measure basic website visits and signup-button interactions. **Analytics is optional. The analytics tag must not load and analytics cookies must not be set unless you actively choose “Allow analytics.”** Choosing “Decline” does not affect your ability to use Dayframe.
+Dayframe may configure Google Analytics 4 (GA4) on public website pages to measure basic website visits and signup-button interactions. **Analytics is optional. The analytics tag must not load and analytics cookies must not be set unless you actively choose “Allow analytics.”** Choosing “Decline” does not affect your ability to use Dayframe.
 
 You can change your choice using “Manage analytics” on the landing page or the privacy page. Withdrawing consent stops future analytics events and the site will make a best effort to remove analytics cookies from the current browser. Withdrawal does not undo processing that took place before withdrawal.
 

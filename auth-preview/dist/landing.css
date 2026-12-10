@@ -37,6 +37,7 @@ a { color: inherit; }
   border-bottom: 1px solid var(--rule);
 }
 .brand {
+  color: var(--ink);
   display: inline-flex; align-items: center; gap: 13px; text-decoration: none;
   font: normal 700 2.15rem/1 'DM Sans', system-ui, sans-serif; letter-spacing: -.045em;
   white-space: nowrap;

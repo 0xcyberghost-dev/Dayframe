@@ -19,7 +19,7 @@ Email verification may be required before workspace access. We may restrict or s
 
 ## 3. Your content and workspace
 
-You retain your rights in the tasks, notes, schedules, events and other content you submit. You give Dayframe permission to host, store, process, reproduce and transmit that content only as reasonably necessary to operate, secure, maintain and improve the service and provide the features you request.
+You retain your rights in the tasks, notes, schedules, events and other content you submit. You give Dayframe permission to host, store, process, reproduce and transmit that content only as reasonably necessary to operate, secure, maintain and support the service and provide the features you request.
 
 You are responsible for the accuracy, legality and appropriateness of content you enter. Do not upload or enter content that you do not have the right to use, or that violates another person's rights or applicable law. Do not put passwords, payment-card information or highly sensitive personal information into task notes.
 

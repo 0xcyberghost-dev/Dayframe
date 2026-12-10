@@ -192,7 +192,8 @@ function editResetEmail(email) {
   resetBack.textContent = 'Cancel';
 }
 
-document.querySelector('#reset-password').addEventListener('click', () => {
+const resetPassword = document.querySelector('#reset-password');
+resetPassword?.addEventListener('click', () => {
   if (waitingForAccount || resetDialog.open) return;
   editResetEmail(form.elements.email.value.trim());
   resetDialog.showModal();

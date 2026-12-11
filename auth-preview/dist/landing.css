@@ -181,8 +181,9 @@ a{color:inherit}
 .legal-footer-links{display:flex;align-items:center;gap:clamp(14px,2.5vw,25px);flex-wrap:wrap;font-size:.82rem;font-weight:550}
 .legal-footer-links a{color:var(--muted);text-underline-offset:4px;transition:color .2s}
 .legal-footer-links a:hover{color:var(--accent)}
-.reveal-section{opacity:0;transform:translateY(20px);transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
-.reveal-section.is-visible{opacity:1;transform:translateY(0)}
+.reveal-section{opacity:1;transform:none}
+.reveal-ready .reveal-section{opacity:0;transform:translateY(20px);transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
+.reveal-ready .reveal-section.is-visible{opacity:1;transform:translateY(0)}
 @media(max-width:900px){
   .hero{grid-template-columns:minmax(0,1fr);gap:34px;padding-block:50px 70px}
   .hero-copy{max-width:620px}

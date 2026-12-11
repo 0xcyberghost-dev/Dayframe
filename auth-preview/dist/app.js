@@ -82,6 +82,15 @@
   const timeToMins = (time) => { const [h, m] = String(time || '00:00').split(':').map(Number); return h * 60 + m; };
   const minsToTime = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
   const account = window.dayframeAccount;
+  const uiStateKey = `dayframe.uiState.v1.${account?.uid || 'preview'}`;
+  const savedUiState = (() => {
+    try {
+      const value = JSON.parse(localStorage.getItem(uiStateKey) || 'null');
+      return value && value.version === 1 && typeof value === 'object' ? value : {};
+    } catch { return {}; }
+  })();
+  const validViews = new Set(['today', 'calendar', 'upcoming', 'all', 'timetable', 'focus', 'resources', 'workspace', 'settings', 'area']);
+  const validSavedDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
   const safeStore = DayframeDataSafety.createStore(account?.storage ?? localStorage);
   safeStore.recover(); // Roll back any interrupted multi-key write before reading records.
   const loadJSON = (key, fallback) => safeStore.read(key, fallback);
@@ -204,8 +213,18 @@
     plans: Array.isArray(loadJSON(PLANS_KEY, [])) ? loadJSON(PLANS_KEY, []) : [],
     priorities: Array.isArray(loadJSON(PRIORITIES_KEY, [])) ? loadJSON(PRIORITIES_KEY, []) : [],
     timetable: Array.isArray(loadJSON(TIMETABLE_KEY, [])) ? loadJSON(TIMETABLE_KEY, []).filter(p => p && typeof p.id === 'string' && typeof p.subject === 'string' && Array.isArray(p.weekdays) && p.weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && /^\d{2}:\d{2}$/.test(p.time || '') && Number(p.duration) >= 15 && Number(p.duration) <= 480) : [],
-    view: 'today', selectedDate: today(), calendarMonth: today().slice(0, 7), activeArea:Object.keys(categories)[0] || 'personal', search: '',
-    focus: { duration: 25 * 60, remaining: 25 * 60, running: false, paused: false, deadline: 0, linkedTaskId: '', taskDate: '' }
+    view: validViews.has(savedUiState.view) && (savedUiState.view !== 'area' || Object.hasOwn(categories, savedUiState.activeArea)) ? savedUiState.view : 'today',
+    selectedDate: validSavedDate(savedUiState.selectedDate) ? savedUiState.selectedDate : today(),
+    calendarMonth: typeof savedUiState.calendarMonth === 'string' && /^\d{4}-\d{2}$/.test(savedUiState.calendarMonth) ? savedUiState.calendarMonth : today().slice(0, 7),
+    activeArea: Object.hasOwn(categories, savedUiState.activeArea) ? savedUiState.activeArea : (Object.keys(categories)[0] || 'personal'),
+    search: '',
+    focus: {
+      duration: Number.isInteger(savedUiState.focusDuration) && savedUiState.focusDuration >= 300 && savedUiState.focusDuration <= 14400 ? savedUiState.focusDuration : 25 * 60,
+      remaining: Number.isInteger(savedUiState.focusDuration) && savedUiState.focusDuration >= 300 && savedUiState.focusDuration <= 14400 ? savedUiState.focusDuration : 25 * 60,
+      running: false, paused: false, deadline: 0,
+      linkedTaskId: typeof savedUiState.focusTaskId === 'string' && Array.isArray(loadedTasks) && loadedTasks.some(task => task?.id === savedUiState.focusTaskId) ? savedUiState.focusTaskId : '',
+      taskDate: ''
+    }
   };
   // Temporary UI selection; never confused with completion or persisted.
   const selectedTaskIds = new Set();
@@ -628,7 +647,7 @@
   }
   // Calendar's two presentations share the same stored task and event records.
   // The month grid is the default; the second tab is a chronological briefing.
-  let calendarMode = 'month';
+  let calendarMode = savedUiState.calendarMode === 'upcoming' ? 'upcoming' : 'month';
   let savingCalendarTheme = false;
 
   function renderCalendarColorPicker() {
@@ -682,7 +701,32 @@
     }
   }
 
-  let listingMode = 'tasks';
+  let listingMode = savedUiState.listingMode === 'events' ? 'events' : 'tasks';
+  let uiStateRestored = false;
+  let uiStateScrollTimer = null;
+  function persistWorkspaceUiState(scrollY = window.scrollY) {
+    if (!uiStateRestored) return;
+    const snapshot = {
+      version: 1,
+      view: state.view,
+      selectedDate: state.selectedDate,
+      calendarMonth: state.calendarMonth,
+      activeArea: state.activeArea,
+      listingMode,
+      calendarMode,
+      focusTaskId: state.focus.linkedTaskId,
+      focusDuration: state.focus.duration,
+      scrollY: Number.isFinite(scrollY) ? Math.max(0, Math.round(scrollY)) : 0
+    };
+    try { localStorage.setItem(uiStateKey, JSON.stringify(snapshot)); }
+    catch { /* Interface restoration is best-effort and must never block planning. */ }
+  }
+  window.addEventListener('scroll', () => {
+    if (!uiStateRestored) return;
+    clearTimeout(uiStateScrollTimer);
+    uiStateScrollTimer = setTimeout(() => persistWorkspaceUiState(), 140);
+  }, { passive: true });
+  window.addEventListener('pagehide', () => persistWorkspaceUiState());
   function calendarViewTabs() {
     return `<div class="calendar-view-tabs" role="group" aria-label="Calendar views">
       <button type="button" data-calendar-mode="month" aria-pressed="${calendarMode === 'month'}" class="${calendarMode === 'month' ? 'selected' : ''}">Calendar</button>
@@ -1121,6 +1165,7 @@
     $('#profile-name').textContent = state.settings.name ? `${state.settings.name}'s workspace` : 'Your workspace';
     $('#avatar').textContent = state.settings.name ? state.settings.name.charAt(0).toUpperCase() : 'Y';
     if (state.view === 'focus') updateTimerDisplay();
+    persistWorkspaceUiState();
   }
   const onboardingScreen = $('#onboarding-screen');
   const workspaceSurface = $('#account-workspace');
@@ -2612,5 +2657,14 @@
   appReady=true;
   const previewOnboarding = !account && new URLSearchParams(window.location?.search || '').get('onboarding') === '1';
   if ((previewOnboarding || state.settings.onboardingComplete === false) && !safeStore.issues.length && !storageFailure) openOnboarding();
+  uiStateRestored = true;
+  if (onboardingScreen.hidden && Number.isFinite(savedUiState.scrollY) && savedUiState.scrollY > 0) {
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: Math.max(0, Math.min(savedUiState.scrollY, document.documentElement.scrollHeight)), behavior: 'auto' });
+      persistWorkspaceUiState();
+    });
+  } else {
+    persistWorkspaceUiState(0);
+  }
   checkReminders();
 })();

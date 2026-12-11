@@ -1,82 +1,117 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f5fe">
-  <meta name="description" content="Dayframe brings work, personal goals, and everyday commitments into one plan.">
-  <title>Dayframe · Make time for what matters</title>
+  <meta name="theme-color" content="#f7f6fc">
+  <meta name="description" content="Dayframe brings work, personal goals, and everyday commitments into one clear plan for today.">
+  <title>Dayframe — Know what matters today. Make time for it.</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-  <link rel="stylesheet" href="./landing.css?v=2.5.11">
-  <script src="./landing.js?v=2.5.12" defer></script>
+  <link rel="manifest" href="/dayframe.webmanifest">
+  <link rel="apple-touch-icon" href="/dayframe-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./landing.css?v=3.0.0">
+  <script src="./landing.js?v=3.0.0" defer></script>
 </head>
 <body class="landing-page">
-  <header class="site-header frame">
-    <a class="brand" href="./" aria-label="Dayframe home">
-      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      <span>dayframe<span class="wordmark-dot">.</span></span>
-    </a>
-    <nav aria-label="Main navigation">
-      <a href="#about" class="about-link">How it works</a>
-      <a class="button button-outline sign-in" href="./login.html">Sign in</a>
-    </nav>
+  <header class="site-header">
+    <div class="frame header-inner">
+      <a class="brand" href="./" aria-label="Dayframe home">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>dayframe<span class="wordmark-dot">.</span></span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <a href="#about" class="about-link">How it works</a>
+        <a class="button button-outline sign-in" href="./login.html">Sign in</a>
+      </nav>
+    </div>
   </header>
 
-  <main class="frame">
-    <section class="hero" aria-labelledby="hero-title">
+  <main>
+    <section class="hero frame" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <h1 id="hero-title">Know what matters today.<br><em>Make time for it.</em></h1>
-        <p>Bring work, personal goals, and everyday commitments into one plan. Add a task, choose what matters today, and give it your focus.</p>
+        <h1 id="hero-title" class="hero-headline">
+          <span class="typing-line"><span class="typing-ghost">Know what</span><span class="typing-live-layer" data-line-index="0"></span></span>
+          <span class="typing-line"><span class="typing-ghost">matters today.</span><span class="typing-live-layer" data-line-index="1"></span></span>
+          <span class="typing-line hero-serif-line"><span class="typing-ghost">Make time for it.</span><span class="typing-live-layer" data-line-index="2"></span></span>
+          <svg class="hero-underline" viewBox="0 0 300 14" fill="none" aria-hidden="true"><path id="hero-underline-path" d="M3 10.5C74 4.2 198 2.8 297 8.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+        </h1>
+        <p class="hero-description">Bring work, personal goals, and everyday commitments into one plan. Add a task, choose what matters today, and give it your focus.</p>
         <div class="hero-actions">
           <a class="button primary" href="./signup.html" data-signup-cta="hero">Start planning your day</a>
           <a class="button button-outline" href="#about">See how it works</a>
         </div>
+        <div class="motion-controls">
+          <button type="button" id="toggle-typing-btn" aria-pressed="false">
+            <svg id="toggle-typing-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+            <span id="toggle-typing-label">Pause typing</span>
+          </button>
+          <span class="motion-separator" aria-hidden="true">•</span>
+          <span id="stage-status-caption" class="stage-caption" aria-live="polite">Step 1: Add a task</span>
+        </div>
       </div>
 
-      <div class="hero-art">
-        <div class="orbit" aria-hidden="true"></div>
-        <button class="art-mark" type="button" aria-label="Replay Dayframe hero animation">
-          <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        </button>
-        <ol class="sequence" aria-label="The Dayframe routine">
-          <li class="sequence-task"><span aria-hidden="true">+</span> Add a task</li>
-          <li class="sequence-priority"><span aria-hidden="true">✓</span> Choose a priority</li>
-          <li class="sequence-focus"><span aria-hidden="true"></span> Start focus</li>
-        </ol>
+      <div class="hero-art-wrap">
+        <div id="hero-indigo-stage" class="hero-art" aria-label="A visual preview of the Dayframe routine">
+          <div class="orbital-ring ring-one" aria-hidden="true"></div>
+          <div class="orbital-ring ring-two" aria-hidden="true"></div>
+          <div class="orbital-ring ring-three" aria-hidden="true"></div>
+          <svg class="motion-arcs" viewBox="0 0 460 460" fill="none" aria-hidden="true">
+            <path d="M90 120 C175 75 295 85 365 160" stroke="rgba(196,184,255,.28)" stroke-width="1.5"/>
+            <path d="M370 300 C310 385 165 395 95 330" stroke="rgba(196,184,255,.24)" stroke-width="1.5"/>
+          </svg>
+          <div class="tile-cluster" aria-hidden="true">
+            <span class="hero-tile tile-active" id="tile-0"></span><span class="hero-tile" id="tile-1"></span>
+            <span class="hero-tile" id="tile-2"></span><span class="hero-tile" id="tile-3"></span>
+          </div>
+          <button type="button" data-stage-step="0" class="stage-pill stage-task"><span class="pill-icon">+</span>Add a task</button>
+          <button type="button" data-stage-step="1" class="stage-pill stage-priority"><span class="pill-icon">✓</span>Choose a priority</button>
+          <button type="button" data-stage-step="2" class="stage-pill stage-focus"><span class="pill-icon">▶</span>Start focus</button>
+          <div id="stage-cursor" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" stroke="#211149" stroke-width="1.5"><path d="M4 3l16 9-7 2-3 7z"/></svg></div>
+        </div>
       </div>
     </section>
 
-    <section class="about" id="about" tabindex="-1" aria-labelledby="about-title">
-      <h2 id="about-title">How Dayframe works</h2>
+    <div class="frame section-divider" aria-hidden="true"></div>
+
+    <section class="about frame" id="about" tabindex="-1" aria-labelledby="about-title">
+      <div class="section-intro reveal-section">
+        <h2 id="about-title">How Dayframe works</h2>
+        <p>Three calm steps from what’s on your mind to focused momentum.</p>
+      </div>
       <ol class="features">
-        <li>
-          <div class="feature-illustration agenda-illustration" aria-hidden="true">
+        <li class="feature-card reveal-section">
+          <div class="feature-illustration agenda-illustration">
             <strong>My Day</strong>
-            <div class="illustration-task">
-              <span class="task-marker"></span>
-              <div><strong>Catch up on email</strong><small>25 minutes</small></div>
-            </div>
+            <button type="button" id="demo-task-check" class="demo-task">
+              <span id="demo-task-box" class="task-marker"><svg id="demo-task-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></span>
+              <span><strong id="demo-task-label">Catch up on email</strong><small>25 minutes</small></span>
+            </button>
           </div>
           <p class="feature-name">My Day</p>
           <h3>Add your first task</h3>
           <p>Pick something you want to get done, give it an estimated duration, and save it to My Day.</p>
         </li>
-        <li>
-          <div class="feature-illustration compass-illustration" aria-hidden="true">
+        <li class="feature-card reveal-section">
+          <div class="feature-illustration compass-illustration">
             <strong>My priorities for this day</strong>
-            <div class="illustration-task">
-              <div><strong>Catch up on email</strong><small>25 minutes · Not scheduled</small></div>
-            </div>
+            <button type="button" id="demo-priority-pill" class="demo-priority">
+              <span><strong>Catch up on email</strong><small id="demo-priority-sub">25 minutes · Not scheduled</small></span>
+              <span class="slot-label">Tap to slot</span>
+            </button>
           </div>
           <p class="feature-name">Daily Compass</p>
           <h3>Choose what matters today</h3>
           <p>Pick a task from My Day as a priority. Start focusing right away or find a time for it later.</p>
         </li>
-        <li>
-          <div class="feature-illustration focus-illustration" aria-hidden="true">
-            <div class="illustration-ring"><span>25:00</span></div>
+        <li class="feature-card reveal-section">
+          <button type="button" id="demo-focus-card" class="feature-illustration focus-illustration">
+            <span class="illustration-ring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-track" cx="32" cy="32" r="26"/><circle id="demo-focus-ring" class="ring-progress" cx="32" cy="32" r="26"/></svg><span id="demo-focus-time">25:00</span></span>
             <strong>Catch up on email</strong>
-          </div>
+            <small id="demo-focus-hint">Tap ring to start</small>
+          </button>
           <p class="feature-name">Focus Studio</p>
           <h3>Focus on your priority</h3>
           <p>Open Focus Studio from your priority task. Start the timer and give that task your attention.</p>
@@ -84,24 +119,22 @@
       </ol>
     </section>
 
-    <section class="areas" aria-labelledby="areas-title">
-      <div>
+    <section class="areas frame reveal-section" aria-labelledby="areas-title">
+      <div class="areas-copy">
         <h2 id="areas-title">One plan for all the parts of your life.</h2>
         <p>Group tasks into areas that fit your life. Give each area its own space, then see what needs your attention today in My Day.</p>
+        <div class="area-preview" aria-live="polite"><span id="area-preview-dot"></span><span id="area-preview-text"><strong>Classes &amp; study:</strong> Review lecture notes · 45m</span></div>
       </div>
-      <ul class="area-list" aria-label="Ways to organize your plans">
-        <li><span aria-hidden="true"></span> Classes &amp; study</li>
-        <li><span aria-hidden="true"></span> Skills &amp; learning</li>
-        <li><span aria-hidden="true"></span> Personal projects</li>
-        <li><span aria-hidden="true"></span> Everyday life</li>
-      </ul>
+      <div class="area-list" aria-label="Ways to organize your plans">
+        <button type="button" data-area="study" class="area-pill-card is-selected"><span></span>Classes &amp; study</button>
+        <button type="button" data-area="skills" class="area-pill-card"><span></span>Skills &amp; learning</button>
+        <button type="button" data-area="projects" class="area-pill-card"><span></span>Personal projects</button>
+        <button type="button" data-area="life" class="area-pill-card"><span></span>Everyday life</button>
+      </div>
     </section>
 
-    <section class="closing" aria-labelledby="closing-title">
-      <div>
-        <h2 id="closing-title">What would make today count?</h2>
-        <p>Start with one thing you want to get done.</p>
-      </div>
+    <section class="closing frame reveal-section" aria-labelledby="closing-title">
+      <div><h2 id="closing-title">What would make today count?</h2><p>Start with one thing you want to get done.</p></div>
       <a class="button primary" href="./signup.html" data-signup-cta="closing">Start planning</a>
     </section>
   </main>
@@ -111,8 +144,9 @@
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span>dayframe<span class="wordmark-dot">.</span></span>
     </a>
-    <nav class="legal-footer-links" aria-label="Legal and support"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="mailto:hello@dayframe.me">Contact</a></nav>
+    <nav class="legal-footer-links" aria-label="Legal and support">
+      <a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="mailto:hello@dayframe.me">Contact</a>
+    </nav>
   </footer>
-
 </body>
 </html>

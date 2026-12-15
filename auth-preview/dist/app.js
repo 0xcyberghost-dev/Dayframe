@@ -750,8 +750,15 @@
     const current = today();
     if (current === lastObservedLocalDate) return;
     lastObservedLocalDate = current;
-    if (selectedDateFollowsToday) state.selectedDate = current;
-    if (calendarMonthFollowsToday) state.calendarMonth = current.slice(0, 7);
+    if (selectedDateFollowsToday || state.selectedDate === current) {
+      state.selectedDate = current;
+      selectedDateFollowsToday = true;
+    }
+    const currentMonth = current.slice(0, 7);
+    if (calendarMonthFollowsToday || state.calendarMonth === currentMonth) {
+      state.calendarMonth = currentMonth;
+      calendarMonthFollowsToday = true;
+    }
     if (appReady) render();
   }
   window.addEventListener('focus', syncLocalDay);

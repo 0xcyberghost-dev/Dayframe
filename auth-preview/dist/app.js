@@ -2468,11 +2468,11 @@
     }
     return {duplicate, overlapping};
   }
-  function persistTimetablePeriod(values, editingId) {
+  async function persistTimetablePeriod(values, editingId) {
     const existing = state.timetable.find(period => period.id === editingId);
     if (existing) Object.assign(existing, values);
     else state.timetable.push({id:uid(),...values});
-    if (!save()) return; // Never claim a period was saved when browser storage failed.
+    if (!await savePlannerChanges()) return;
     closePeriod(); render(); toast(existing ? 'Commitment updated.' : 'Commitment added to your weekly schedule.');
   }
   $('#timetable-form').addEventListener('submit', e=>{
@@ -2509,9 +2509,10 @@
   $('#delete-timetable').addEventListener('click',()=>{
     const id = $('#timetable-form').elements.id.value, period = state.timetable.find(p=>p.id===id);
     if(!period)return;
-    requestConfirmation('Remove this period?', `“${period.subject}” will be removed from your weekly schedule on all selected days. Your to-do tasks will stay unchanged.`, 'Remove period',()=>{
+    requestConfirmation('Remove this period?', `“${period.subject}” will be removed from your weekly schedule on all selected days. Your to-do tasks will stay unchanged.`, 'Remove period',async()=>{
       state.timetable=state.timetable.filter(p=>p.id!==id);
-      save(); closePeriod(); render(); toast('Timetable period removed.');
+      if (!await savePlannerChanges()) return;
+      closePeriod(); render(); toast('Timetable period removed.');
     });
   });
   $('#area-form').addEventListener('submit', async e=>{

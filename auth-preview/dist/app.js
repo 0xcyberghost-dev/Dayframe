@@ -82,6 +82,21 @@
   const timeToMins = (time) => { const [h, m] = String(time || '00:00').split(':').map(Number); return h * 60 + m; };
   const minsToTime = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
   const account = window.dayframeAccount;
+  const uiStateKey = `dayframe.uiState.v1.${account?.uid || 'preview'}`;
+  const savedUiState = (() => {
+    try {
+      const value = JSON.parse(localStorage.getItem(uiStateKey) || 'null');
+      return value && value.version === 1 && typeof value === 'object' ? value : {};
+    } catch { return {}; }
+  })();
+  const validViews = new Set(['today', 'calendar', 'upcoming', 'all', 'timetable', 'focus', 'resources', 'workspace', 'settings', 'area']);
+  const validSavedDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  // Older v1 snapshots did not record whether the selected date followed today.
+  // Migrate those snapshots to the live day once; new snapshots preserve intentional date navigation.
+  let selectedDateFollowsToday = savedUiState.selectedDateFollowsToday !== false;
+  let calendarMonthFollowsToday = savedUiState.calendarMonthFollowsToday !== false;
+  if (!validSavedDate(savedUiState.selectedDate)) selectedDateFollowsToday = true;
+  if (typeof savedUiState.calendarMonth !== 'string' || !/^\d{4}-\d{2}$/.test(savedUiState.calendarMonth)) calendarMonthFollowsToday = true;
   const safeStore = DayframeDataSafety.createStore(account?.storage ?? localStorage);
   safeStore.recover(); // Roll back any interrupted multi-key write before reading records.
   const loadJSON = (key, fallback) => safeStore.read(key, fallback);
@@ -204,9 +219,29 @@
     plans: Array.isArray(loadJSON(PLANS_KEY, [])) ? loadJSON(PLANS_KEY, []) : [],
     priorities: Array.isArray(loadJSON(PRIORITIES_KEY, [])) ? loadJSON(PRIORITIES_KEY, []) : [],
     timetable: Array.isArray(loadJSON(TIMETABLE_KEY, [])) ? loadJSON(TIMETABLE_KEY, []).filter(p => p && typeof p.id === 'string' && typeof p.subject === 'string' && Array.isArray(p.weekdays) && p.weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6) && /^\d{2}:\d{2}$/.test(p.time || '') && Number(p.duration) >= 15 && Number(p.duration) <= 480) : [],
-    view: 'today', selectedDate: today(), calendarMonth: today().slice(0, 7), activeArea:Object.keys(categories)[0] || 'personal', search: '',
-    focus: { duration: 25 * 60, remaining: 25 * 60, running: false, paused: false, deadline: 0, linkedTaskId: '', taskDate: '' }
+    view: validViews.has(savedUiState.view) && (savedUiState.view !== 'area' || Object.hasOwn(categories, savedUiState.activeArea)) ? savedUiState.view : 'today',
+    selectedDate: selectedDateFollowsToday ? today() : savedUiState.selectedDate,
+    calendarMonth: calendarMonthFollowsToday ? today().slice(0, 7) : savedUiState.calendarMonth,
+    activeArea: Object.hasOwn(categories, savedUiState.activeArea) ? savedUiState.activeArea : (Object.keys(categories)[0] || 'personal'),
+    search: '',
+    focus: {
+      duration: Number.isInteger(savedUiState.focusDuration) && savedUiState.focusDuration >= 300 && savedUiState.focusDuration <= 14400 ? savedUiState.focusDuration : 25 * 60,
+      remaining: Number.isInteger(savedUiState.focusDuration) && savedUiState.focusDuration >= 300 && savedUiState.focusDuration <= 14400 ? savedUiState.focusDuration : 25 * 60,
+      running: false, paused: false, deadline: 0,
+      linkedTaskId: typeof savedUiState.focusTaskId === 'string' && Array.isArray(loadedTasks) && loadedTasks.some(task => task?.id === savedUiState.focusTaskId) ? savedUiState.focusTaskId : '',
+      taskDate: ''
+    }
   };
+  function selectDate(date) {
+    const next = validSavedDate(date) ? date : today();
+    state.selectedDate = next;
+    selectedDateFollowsToday = next === today();
+  }
+  function selectCalendarMonth(month) {
+    const next = typeof month === 'string' && /^\d{4}-\d{2}$/.test(month) ? month : today().slice(0, 7);
+    state.calendarMonth = next;
+    calendarMonthFollowsToday = next === today().slice(0, 7);
+  }
   // Temporary UI selection; never confused with completion or persisted.
   const selectedTaskIds = new Set();
   let selectingTasks = false;
@@ -628,7 +663,7 @@
   }
   // Calendar's two presentations share the same stored task and event records.
   // The month grid is the default; the second tab is a chronological briefing.
-  let calendarMode = 'month';
+  let calendarMode = savedUiState.calendarMode === 'upcoming' ? 'upcoming' : 'month';
   let savingCalendarTheme = false;
 
   function renderCalendarColorPicker() {
@@ -682,7 +717,53 @@
     }
   }
 
-  let listingMode = 'tasks';
+  let listingMode = savedUiState.listingMode === 'events' ? 'events' : 'tasks';
+  let uiStateRestored = false;
+  let uiStateScrollTimer = null;
+  function persistWorkspaceUiState(scrollY = window.scrollY) {
+    if (!uiStateRestored) return;
+    const snapshot = {
+      version: 1,
+      view: state.view,
+      selectedDate: state.selectedDate,
+      calendarMonth: state.calendarMonth,
+      selectedDateFollowsToday,
+      calendarMonthFollowsToday,
+      activeArea: state.activeArea,
+      listingMode,
+      calendarMode,
+      focusTaskId: state.focus.linkedTaskId,
+      focusDuration: state.focus.duration,
+      scrollY: Number.isFinite(scrollY) ? Math.max(0, Math.round(scrollY)) : 0
+    };
+    try { localStorage.setItem(uiStateKey, JSON.stringify(snapshot)); }
+    catch { /* Interface restoration is best-effort and must never block planning. */ }
+  }
+  window.addEventListener('scroll', () => {
+    if (!uiStateRestored) return;
+    clearTimeout(uiStateScrollTimer);
+    uiStateScrollTimer = setTimeout(() => persistWorkspaceUiState(), 140);
+  }, { passive: true });
+  window.addEventListener('pagehide', () => persistWorkspaceUiState());
+  let lastObservedLocalDate = today();
+  function syncLocalDay() {
+    const current = today();
+    if (current === lastObservedLocalDate) return;
+    lastObservedLocalDate = current;
+    if (selectedDateFollowsToday || state.selectedDate === current) {
+      state.selectedDate = current;
+      selectedDateFollowsToday = true;
+    }
+    const currentMonth = current.slice(0, 7);
+    if (calendarMonthFollowsToday || state.calendarMonth === currentMonth) {
+      state.calendarMonth = currentMonth;
+      calendarMonthFollowsToday = true;
+    }
+    if (appReady) render();
+  }
+  window.addEventListener('focus', syncLocalDay);
+  window.addEventListener('pageshow', syncLocalDay);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncLocalDay(); });
   function calendarViewTabs() {
     return `<div class="calendar-view-tabs" role="group" aria-label="Calendar views">
       <button type="button" data-calendar-mode="month" aria-pressed="${calendarMode === 'month'}" class="${calendarMode === 'month' ? 'selected' : ''}">Calendar</button>
@@ -1121,6 +1202,7 @@
     $('#profile-name').textContent = state.settings.name ? `${state.settings.name}'s workspace` : 'Your workspace';
     $('#avatar').textContent = state.settings.name ? state.settings.name.charAt(0).toUpperCase() : 'Y';
     if (state.view === 'focus') updateTimerDisplay();
+    persistWorkspaceUiState();
   }
   const onboardingScreen = $('#onboarding-screen');
   const workspaceSurface = $('#account-workspace');
@@ -1309,7 +1391,7 @@
     if (!save()) return onboardingError('Your plan couldn’t be saved. Check browser storage and try again.');
     compassDate = '';
     finishOnboarding();
-    state.selectedDate = date;
+    selectDate(date);
     state.search = '';
     $('#global-search').value = '';
     setView('today');
@@ -2133,11 +2215,11 @@
     if (t.dataset.calendarMode) { calendarMode=t.dataset.calendarMode === 'upcoming' ? 'upcoming' : 'month';render();return; }
     if (t.dataset.view) { setView(t.dataset.view); return; }
     if (t.dataset.category) { if(!categories[t.dataset.category])return;clearTaskSelection();state.activeArea=t.dataset.category;state.view='area';closeMobile();render();return; }
-    if (t.dataset.dateSelect) { clearTaskSelection(); state.selectedDate = t.dataset.dateSelect; render(); return; }
-    if (t.dataset.calendarDate) { state.selectedDate = t.dataset.calendarDate; state.calendarMonth = t.dataset.calendarDate.slice(0,7); render(); return; }
-    if (t.dataset.monthShift) { const d = parseDate(`${state.calendarMonth}-01`); d.setMonth(d.getMonth()+Number(t.dataset.monthShift)); state.calendarMonth = fmtDate(d).slice(0,7); render(); return; }
-    if (t.dataset.calendarToday) { state.selectedDate=today(); state.calendarMonth=today().slice(0,7); render(); return; }
-    if (t.dataset.weekShift) { state.selectedDate=addDays(state.selectedDate, Number(t.dataset.weekShift)); render(); return; }
+    if (t.dataset.dateSelect) { clearTaskSelection(); selectDate(t.dataset.dateSelect); render(); return; }
+    if (t.dataset.calendarDate) { selectDate(t.dataset.calendarDate); selectCalendarMonth(t.dataset.calendarDate.slice(0,7)); render(); return; }
+    if (t.dataset.monthShift) { const d = parseDate(`${state.calendarMonth}-01`); d.setMonth(d.getMonth()+Number(t.dataset.monthShift)); selectCalendarMonth(fmtDate(d).slice(0,7)); render(); return; }
+    if (t.dataset.calendarToday) { selectDate(today()); selectCalendarMonth(today().slice(0,7)); render(); return; }
+    if (t.dataset.weekShift) { selectDate(addDays(state.selectedDate, Number(t.dataset.weekShift))); render(); return; }
     if (t.dataset.addWeekly) { openTask('', {category:'learning',repeat:'weekly',duration:60}); return; }
     if (t.dataset.addEvent) { openEvent(); return; }
     if (t.dataset.editEvent) { openEvent(t.dataset.editEvent); return; }
@@ -2187,7 +2269,7 @@
       (matching || remove)?.focus({preventScroll:true});
       return;
     }
-    if (e.target.id === 'date-picker-inline') { state.selectedDate = e.target.value || today(); render(); }
+    if (e.target.id === 'date-picker-inline') { selectDate(e.target.value || today()); render(); }
   });
   $('#view-content').addEventListener('submit', (e) => {
     if(e.target.id!=='custom-focus-form')return;
@@ -2208,7 +2290,7 @@
     }
     if (button?.hasAttribute('data-open-focus-compass')) {
       $('#focus-task-sheet')?.close();
-      state.selectedDate = today();
+      selectDate(today());
       compassOpen = true;
       compassDraft = null;
       setView('today');
@@ -2353,7 +2435,7 @@
     const old=state.events.find(ev=>ev.id===f.id.value);
     if(old) Object.assign(old,values); else state.events.push({id:e.currentTarget.dataset.newRecordId,...values});
     if (!await savePlannerChanges()) return;
-    state.selectedDate=date; state.calendarMonth=date.slice(0,7);
+    selectDate(date); selectCalendarMonth(date.slice(0,7));
     closeEvent(); render(); toast(old?'Event updated.':'Event added to your calendar.');
   });
   $('#event-form').addEventListener('click', e=>{
@@ -2386,11 +2468,11 @@
     }
     return {duplicate, overlapping};
   }
-  function persistTimetablePeriod(values, editingId) {
+  async function persistTimetablePeriod(values, editingId) {
     const existing = state.timetable.find(period => period.id === editingId);
     if (existing) Object.assign(existing, values);
     else state.timetable.push({id:uid(),...values});
-    if (!save()) return; // Never claim a period was saved when browser storage failed.
+    if (!await savePlannerChanges()) return;
     closePeriod(); render(); toast(existing ? 'Commitment updated.' : 'Commitment added to your weekly schedule.');
   }
   $('#timetable-form').addEventListener('submit', e=>{
@@ -2427,9 +2509,10 @@
   $('#delete-timetable').addEventListener('click',()=>{
     const id = $('#timetable-form').elements.id.value, period = state.timetable.find(p=>p.id===id);
     if(!period)return;
-    requestConfirmation('Remove this period?', `“${period.subject}” will be removed from your weekly schedule on all selected days. Your to-do tasks will stay unchanged.`, 'Remove period',()=>{
+    requestConfirmation('Remove this period?', `“${period.subject}” will be removed from your weekly schedule on all selected days. Your to-do tasks will stay unchanged.`, 'Remove period',async()=>{
       state.timetable=state.timetable.filter(p=>p.id!==id);
-      save(); closePeriod(); render(); toast('Timetable period removed.');
+      if (!await savePlannerChanges()) return;
+      closePeriod(); render(); toast('Timetable period removed.');
     });
   });
   $('#area-form').addEventListener('submit', async e=>{
@@ -2608,9 +2691,19 @@
     if (e.key.toLowerCase() === 'n' && !isEditing && noModal) { e.preventDefault(); openTask(); }
   });
   setInterval(checkReminders,30000);
+  setInterval(syncLocalDay, 60000);
   render();
   appReady=true;
   const previewOnboarding = !account && new URLSearchParams(window.location?.search || '').get('onboarding') === '1';
   if ((previewOnboarding || state.settings.onboardingComplete === false) && !safeStore.issues.length && !storageFailure) openOnboarding();
+  uiStateRestored = true;
+  if (onboardingScreen.hidden && Number.isFinite(savedUiState.scrollY) && savedUiState.scrollY > 0) {
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: Math.max(0, Math.min(savedUiState.scrollY, document.documentElement.scrollHeight)), behavior: 'auto' });
+      persistWorkspaceUiState();
+    });
+  } else {
+    persistWorkspaceUiState(0);
+  }
   checkReminders();
 })();

@@ -37,6 +37,7 @@ a { color: inherit; }
   border-bottom: 1px solid var(--rule);
 }
 .brand {
+  color: var(--ink);
   display: inline-flex; align-items: center; gap: 13px; text-decoration: none;
   font: normal 700 2.15rem/1 'DM Sans', system-ui, sans-serif; letter-spacing: -.045em;
   white-space: nowrap;
@@ -348,3 +349,7 @@ body:not(.email-verification) .account-entry[data-account-mode=login] #account-s
 .password-reset-dialog .account-link { margin-top: 14px; padding-block: 6px; }
 #password-reset-status:not(:empty) { margin-top: 12px; }
 .account-entry p[data-auth-error] { color: #a11b37; }
+
+.account-legal{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding:0 0 28px;color:var(--muted);font-size:.88rem}.account-legal a,.legal-footer-links a,.legal-footer-links button{color:var(--accent-deep);text-underline-offset:4px}.legal-footer-links{display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-size:.9rem}.legal-footer-links button{border:0;background:none;padding:0;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:4px}.settings-legal-links{display:flex;gap:18px;flex-wrap:wrap}.settings-legal-links a,.settings-privacy-note a{color:var(--accent-deep);text-underline-offset:4px}.settings-privacy-note{margin-top:12px;color:var(--muted);font-size:.9rem}
+.analytics-consent{position:fixed;z-index:1000;inset:auto 18px 18px;max-width:760px;margin-inline:auto;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 22px;background:#fffdf9;border:1px solid #d8c9ee;border-radius:18px;box-shadow:0 18px 55px #24143d2b;color:var(--ink)}.analytics-consent[hidden]{display:none}.analytics-consent-copy{max-width:52ch}.analytics-consent-copy strong{font-size:1rem}.analytics-consent-copy p{margin:6px 0;color:var(--muted);font-size:.9rem;line-height:1.5}.analytics-consent-copy a{font-size:.85rem;color:var(--accent-deep);text-underline-offset:3px}.analytics-consent-actions{display:flex;gap:9px;flex:none}.analytics-consent-actions button{min-height:42px;padding:9px 14px;border-radius:10px;font:600 .9rem system-ui;cursor:pointer}.consent-secondary{background:#fff;border:1px solid #d8c9ee;color:var(--accent-deep)}.consent-primary{background:var(--accent);border:1px solid var(--accent);color:white}
+@media(max-width:650px){.legal-footer-links{gap:12px;font-size:.84rem}.analytics-consent{inset:auto 10px 10px;display:block;padding:17px}.analytics-consent-actions{margin-top:13px}.analytics-consent-actions button{flex:1}.account-legal{padding-inline:12px}}

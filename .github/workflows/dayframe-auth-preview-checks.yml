@@ -1,0 +1,45 @@
+name: Dayframe auth-preview build and regression tests
+
+on:
+  pull_request:
+    branches:
+      - fix/restore-weekly-and-workspace-persistence
+      - legal-pages-and-consent
+      - main
+    paths:
+      - "auth-preview/**"
+      - ".github/workflows/dayframe-auth-preview-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dayframe-auth-preview-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and Firebase emulator regression suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: auth-preview/package-lock.json
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        working-directory: auth-preview
+        run: npm ci
+      - name: Build and run unit plus Firestore rules tests
+        working-directory: auth-preview
+        run: npm test

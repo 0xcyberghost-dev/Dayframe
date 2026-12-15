@@ -1,4 +1,5 @@
 name: Dayframe auth-preview build and regression tests
+# Runs the full combined persistence + current-day restoration regression suite.
 
 on:
   pull_request:

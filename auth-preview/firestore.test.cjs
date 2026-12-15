@@ -417,3 +417,23 @@ test('an expired or closed founder session requires a new Google sign-in', async
   await assertFails(getDoc(doc(fresh, 'founderOverview/summary')));
   await assertFails(setDoc(founderSession(fresh, uid), activeSession(authTime)));
 });
+
+
+test('weekly timetable commitments are private, validated and persist through Firestore', async () => {
+  const owner = passwordContext('schedule-owner', { email_verified: true });
+  const other = passwordContext('schedule-other', { email_verified: true });
+  const path = 'users/schedule-owner/timetable';
+  const period = {
+    subject: 'Project review', weekdays: [0, 2, 4], time: '09:30',
+    duration: 60, location: 'Library', color: 'purple', showInDay: true
+  };
+  const ref = doc(owner, path, 'project-review');
+  await assertSucceeds(setDoc(ref, period));
+  assert.deepEqual((await assertSucceeds(getDoc(ref))).data(), period);
+  assert.equal((await assertSucceeds(getDocs(collection(owner, path)))).size, 1);
+  await assertFails(getDoc(doc(other, path, 'project-review')));
+  await assertFails(setDoc(doc(owner, path, 'invalid-period'), { ...period, weekdays: [7] }));
+  await assertFails(setDoc(ref, { ...period, duration: 10 }));
+  await assertSucceeds(setDoc(ref, { ...period, location: 'Study room' }));
+  await assertSucceeds(deleteDoc(ref));
+});

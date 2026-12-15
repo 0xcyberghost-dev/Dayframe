@@ -129,7 +129,7 @@ function clockTime(minutes) {
   return [Math.floor(minutes / 60), minutes % 60].map(part => String(part).padStart(2, '0')).join(':');
 }
 
-function prepareLocalWorkspace(user, profile, preferences, areas, tasks, events, days, focusSessions) {
+function prepareLocalWorkspace(user, profile, preferences, areas, tasks, events, timetable, days, focusSessions) {
   const records = new Map();
   const storage = {
     getItem: key => records.get(key) ?? null,
@@ -167,13 +167,13 @@ function prepareLocalWorkspace(user, profile, preferences, areas, tasks, events,
     const { title, areaId, date, time, durationMinutes, reminder, location } = event.data();
     return { id: event.id, title, category: category(areaId), date, time, duration: durationMinutes, reminder, location };
   }));
+  write('dayframe.timetable.v1', timetable.docs.map(period => ({ id: period.id, ...period.data() })));
   write('dayframe.focus.v1', focusSessions);
   write('dayframe.priorities.v1', days.docs.map(day => ({ date: day.id, taskIds: day.data().priorityTaskIds, updatedAt: `${day.id}T00:00:00.000Z` })));
   return storage;
 }
 
-function plannerDocuments({ areas, tasks, events }) {
-  // These are the account records only. Other planner state stays in the session.
+function plannerDocuments({ areas, tasks, events, timetable }) {
   return new Map([
     ...Object.entries(areas).map(([id, area]) => [`areas/${id}`, {
       name: area.name, color: area.color, goal: area.goal ?? ''
@@ -186,6 +186,11 @@ function plannerDocuments({ areas, tasks, events }) {
     ...events.map(event => [`events/${event.id}`, {
       title: event.title, areaId: event.category, date: event.date, time: event.time,
       durationMinutes: event.duration, reminder: event.reminder, location: event.location
+    }]),
+    ...timetable.map(period => [`timetable/${period.id}`, {
+      subject: period.subject, weekdays: period.weekdays, time: period.time,
+      duration: period.duration, location: period.location, color: period.color,
+      showInDay: period.showInDay
     }])
   ]);
 }
@@ -262,16 +267,17 @@ async function openWorkspace() {
       console.warn('Could not load focus history:', error?.code || 'unknown');
       return null;
     });
-  const [profile, preferences, areas, tasks, events, days, focusSessions] = await Promise.all([
+  const [profile, preferences, areas, tasks, events, timetable, days, focusSessions] = await Promise.all([
     getDocFromServer(profileRef),
     preferencesRequest,
     getDocsFromServer(collection(profileRef, 'areas')),
     getDocsFromServer(collection(profileRef, 'tasks')),
     getDocsFromServer(collection(profileRef, 'events')),
+    getDocsFromServer(collection(profileRef, 'timetable')),
     getDocsFromServer(collection(profileRef, 'days')),
     historyRequest
   ]);
-  const savedDocuments = new Map(Object.entries({ areas, tasks, events }).flatMap(([name, snapshot]) =>
+  const savedDocuments = new Map(Object.entries({ areas, tasks, events, timetable }).flatMap(([name, snapshot]) =>
     snapshot.docs.map(record => [`${name}/${record.id}`, record.data()])));
   if (workspaceLocked || auth.currentUser?.uid !== user.uid) return;
   function requireCurrentUser() {
@@ -323,8 +329,9 @@ async function openWorkspace() {
   }
   install = setupDayframeInstall();
   window.dayframeAccount = {
+    uid: user.uid,
     install,
-    storage: prepareLocalWorkspace(user, profile.data(), preferences?.data(), areas, tasks, events, days, focusSessions ?? []),
+    storage: prepareLocalWorkspace(user, profile.data(), preferences?.data(), areas, tasks, events, timetable, days, focusSessions ?? []),
     focusHistoryUnavailable: focusSessions === null,
     preferencesUnavailable: preferences === null,
     email: user.email,
@@ -407,7 +414,7 @@ async function openWorkspace() {
         return { completed, added, planned };
       }).catch(error => {
         const stages = new Set(changes.map(({ path }) => ({
-          tasks: 'task-save', events: 'event-save'
+          tasks: 'task-save', events: 'event-save', timetable: 'timetable-save'
         })[path.split('/')[0]]).filter(Boolean));
         for (const stage of stages) void recordWorkspaceError(stage, error);
         throw error;

@@ -2509,7 +2509,7 @@
   $('#delete-timetable').addEventListener('click',()=>{
     const id = $('#timetable-form').elements.id.value, period = state.timetable.find(p=>p.id===id);
     if(!period)return;
-    requestConfirmation('Remove this period?', `“${period.subject}” will be removed from your weekly schedule on all selected days. Your to-do tasks will stay unchanged.`, 'Remove period',()=>{
+    requestConfirmation('Remove this period?', `“${period.subject}” will be removed from your weekly schedule on all selected days. Your to-do tasks will stay unchanged.`, 'Remove period',async()=>{
       state.timetable=state.timetable.filter(p=>p.id!==id);
       if (!await savePlannerChanges()) return;
       closePeriod(); render(); toast('Timetable period removed.');

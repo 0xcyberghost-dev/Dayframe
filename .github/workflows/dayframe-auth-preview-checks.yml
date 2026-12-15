@@ -9,10 +9,6 @@ on:
     paths:
       - "auth-preview/**"
       - ".github/workflows/dayframe-auth-preview-checks.yml"
-  push:
-    branches:
-      - fix/restore-weekly-and-workspace-persistence
-      - fix/workspace-date-follow-today
   workflow_dispatch:
 
 permissions:
